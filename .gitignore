@@ -140,3 +140,5 @@ CLAUDE.md
 /.agents/skills/*
 !/.agents/skills/android-release/
 !/.agents/skills/android-release/**
+
+.qwen/

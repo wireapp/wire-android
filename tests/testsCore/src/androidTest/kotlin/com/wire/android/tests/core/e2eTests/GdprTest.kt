@@ -348,6 +348,10 @@ class GdprTest : BaseUiTest() {
             }
         }
 
+        step("And I wait for the Wire service notification to disappear") {
+            pages.conversationListPage.waitUntilWireServiceNotificationDisappears()
+        }
+
         step("Then I see conversation list") {
             pages.conversationListPage.assertConversationListVisible()
         }

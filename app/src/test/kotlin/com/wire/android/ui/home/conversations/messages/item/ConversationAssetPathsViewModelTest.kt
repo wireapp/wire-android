@@ -24,6 +24,7 @@ import com.wire.kalium.logic.data.asset.AssetTransferStatus
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.feature.asset.GetMessageAssetUseCase
 import com.wire.kalium.logic.feature.asset.MessageAssetResult
+import com.wire.kalium.logic.feature.message.linkpreview.ResolveLinkPreviewImagesUseCase
 import io.mockk.MockKAnnotations
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -251,10 +252,26 @@ class ConversationAssetPathsViewModelTest {
         coVerify(exactly = 0) { arrangement.getMessageAsset(any(), any()) }
     }
 
+    @Test
+    fun givenShownLinkPreview_whenResolvedTwiceWhileDownloading_thenImagesAreResolvedOnce() = runTest {
+        val (arrangement, viewModel) = Arrangement().arrange()
+        val download = CompletableDeferred<Unit>()
+        coEvery { arrangement.resolveLinkPreviewImages(any(), any()) } coAnswers { download.await() }
+
+        viewModel.resolveLinkPreviewImages(arrangement.conversationId, arrangement.messageId)
+        viewModel.resolveLinkPreviewImages(arrangement.conversationId, arrangement.messageId)
+        download.complete(Unit)
+
+        coVerify(exactly = 1) { arrangement.resolveLinkPreviewImages(arrangement.conversationId, arrangement.messageId) }
+    }
+
     private class Arrangement {
 
         @MockK
         lateinit var getMessageAsset: GetMessageAssetUseCase
+
+        @MockK
+        lateinit var resolveLinkPreviewImages: ResolveLinkPreviewImagesUseCase
 
         val conversationId = ConversationId("conv-value", "conv-domain")
         val messageId = "test-message-id"
@@ -296,7 +313,8 @@ class ConversationAssetPathsViewModelTest {
         fun arrange(): Pair<Arrangement, ConversationAssetPathsViewModelImpl> {
             val viewModel = ConversationAssetPathsViewModelImpl(
                 getMessageAsset = getMessageAsset,
-                dispatchers = dispatchers
+                dispatchers = dispatchers,
+                resolveLinkPreviewImagesUseCase = resolveLinkPreviewImages
             )
             return this to viewModel
         }

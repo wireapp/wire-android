@@ -17,11 +17,11 @@
  */
 package com.wire.android.feature.meetings.ui.create
 
+import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,15 +56,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import com.wire.android.feature.meetings.R
@@ -89,7 +93,6 @@ import com.wire.android.ui.common.datetime.WireDatePickerDialog
 import com.wire.android.ui.common.datetime.WireTimePickerDialog
 import com.wire.android.ui.common.datetime.asTimePickerResult
 import com.wire.android.ui.common.dimensions
-import com.wire.android.ui.common.progress.WireCircularProgressIndicator
 import com.wire.android.ui.common.rememberTopBarElevationState
 import com.wire.android.ui.common.scaffold.WireScaffold
 import com.wire.android.ui.common.spacers.VerticalSpace
@@ -114,6 +117,7 @@ import com.wire.android.util.DateAndTimeParsers
 import com.wire.android.util.EMPTY
 import com.wire.android.util.time.CurrentTimeZoneProvider
 import com.wire.kalium.logic.data.id.MeetingId
+import com.wire.kalium.logic.data.meeting.Meeting
 import com.wire.kalium.logic.data.user.ConnectionState
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.toImmutableList
@@ -122,13 +126,14 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import java.util.Date
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 import com.wire.android.ui.common.R as commonR
 
 @Composable
 fun NewMeetingContent(
-    state: NewMeetingState,
+    state: NewMeetingState.Ready,
     titleState: TextFieldState,
     passwordState: TextFieldState,
     confirmPasswordState: TextFieldState,
@@ -142,18 +147,27 @@ fun NewMeetingContent(
     onStartTimeChanged: (startTime: Instant) -> Unit = {},
     onEndTimeChanged: (endTime: Instant) -> Unit = {},
     onRepeatingIntervalChanged: (interval: MeetingItem.RepeatingInterval?) -> Unit = {},
+    hasUnsavedChanges: Boolean = false,
 ) {
     val scrollState = rememberScrollState()
     val audioPermissionCheck = audioPermissionCheckFlow(onPermissionGranted = onCreateClicked)
+    val discardConfirmationState = rememberVisibilityState<Unit>()
+    val closeDraft = {
+        if (!state.isSubmitting) {
+            if (hasUnsavedChanges) {
+                discardConfirmationState.show(Unit)
+            } else {
+                onBackPressed()
+            }
+        }
+    }
     WireScaffold(
         modifier = modifier,
         topBar = {
             WireCenterAlignedTopAppBar(
                 elevation = scrollState.rememberTopBarElevationState().value,
                 title = stringResource(type.title),
-                onNavigationPressed = {
-                    if (!state.isSubmitting) onBackPressed()
-                },
+                onNavigationPressed = closeDraft,
                 navigationIconType = NavigationIconType.Close(
                     contentDescription = R.string.content_description_new_meeting_back_icon
                 ),
@@ -204,6 +218,7 @@ fun NewMeetingContent(
                 VerticalSpace.x24()
                 ParticipantsInput(
                     participants = state.confirmedContacts,
+                    emails = state.confirmedEmails,
                     onClick = onParticipantsClicked,
                 )
                 if (type !is NewMeetingType.Edit && state.isGuestLinkSharingEnabled) {
@@ -217,28 +232,14 @@ fun NewMeetingContent(
                     )
                 }
             }
-            if (state.isSubmitting || state.initialLoading != NewMeetingState.InitialLoadingState.Loaded) {
+            if (state.isSubmitting) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .pointerInput(Unit) {
-                            detectTapGestures { /* consume the touch while submitting or loading data */ }
+                            detectTapGestures { /* consume the touch while submitting */ }
                         },
                 )
-            }
-            AnimatedVisibility(state.initialLoading != NewMeetingState.InitialLoadingState.Loaded) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(colorsScheme().background),
-                    contentAlignment = Alignment.Center
-                ) {
-                    WireCircularProgressIndicator(
-                        size = dimensions().spacing32x,
-                        strokeWidth = dimensions().spacing4x,
-                        progressColor = MaterialTheme.wireColorScheme.onBackground,
-                    )
-                }
             }
         },
         bottomBar = {
@@ -270,7 +271,27 @@ fun NewMeetingContent(
             }
         }
     )
-    BackHandler(state.isSubmitting) { /* block until submitted */ }
+    BackHandler(onBack = closeDraft)
+    VisibilityState(status = discardConfirmationState) {
+        WireDialog(
+            title = stringResource(R.string.new_meeting_discard_title),
+            text = stringResource(R.string.new_meeting_discard_message),
+            onDismiss = discardConfirmationState::dismiss,
+            optionButton1Properties = WireDialogButtonProperties(
+                text = stringResource(R.string.new_meeting_discard_action),
+                onClick = {
+                    discardConfirmationState.dismiss()
+                    onBackPressed()
+                },
+                type = WireDialogButtonType.Primary,
+                state = WireButtonState.Error,
+            ),
+            dismissButtonProperties = WireDialogButtonProperties(
+                text = stringResource(commonR.string.label_cancel),
+                onClick = discardConfirmationState::dismiss,
+            ),
+        )
+    }
 }
 
 @Composable
@@ -379,6 +400,7 @@ private fun TitleInput(
 @Composable
 private fun ParticipantsInput(
     participants: ImmutableSet<Contact>,
+    emails: Set<String>,
     onClick: () -> Unit,
 ) {
     val resources = LocalResources.current
@@ -386,7 +408,7 @@ private fun ParticipantsInput(
     val textColor = colorsScheme().onSurface
     val suffixColor = colorsScheme().secondaryText
     val textMeasurer = rememberTextMeasurer()
-    val textFieldState = rememberTextFieldState(participants.joinToString(", ") { it.name })
+    val textFieldState = rememberTextFieldState((participants.map { it.name } + emails).joinToString(", "))
     var innerTextWidthPx by remember { mutableIntStateOf(0) }
     val truncationTransformation = remember(innerTextWidthPx) {
         TextListTruncationTransformation(
@@ -401,14 +423,15 @@ private fun ParticipantsInput(
         )
     }
 
-    LaunchedEffect(participants) {
-        textFieldState.setTextAndPlaceCursorAtEnd(participants.joinToString(", ") { it.name })
+    LaunchedEffect(participants, emails) {
+        textFieldState.setTextAndPlaceCursorAtEnd((participants.map { it.name } + emails).joinToString(", "))
     }
 
     val semanticDescription = stringResource(R.string.new_meeting_participants_input_placeholder)
     WireTextField(
         textState = textFieldState,
         placeholderText = stringResource(R.string.new_meeting_participants_input_placeholder),
+        semanticDescription = semanticDescription,
         labelText = stringResource(R.string.new_meeting_participants_input_label).uppercase(),
         keyboardOptions = KeyboardOptions.DefaultEmailDone,
         state = WireTextFieldState.Default,
@@ -428,6 +451,7 @@ private fun ParticipantsInput(
         },
         inputModifier = Modifier.clearAndSetSemantics {
             contentDescription = semanticDescription
+            text = AnnotatedString(textFieldState.text.toString())
             role = Role.Button
         }
     )
@@ -443,14 +467,16 @@ private fun TimeInput(
     timePlaceholder: String,
     dateInputDisabled: Boolean = false,
 ) {
+    val timeFormat = DateFormat.getTimeFormat(LocalContext.current)
+    val formattedTime = timeFormat.format(Date(time.toEpochMilliseconds()))
     val dateTextFieldState = rememberTextFieldState(DateAndTimeParsers.meetingDate(time))
-    val timeTextFieldState = rememberTextFieldState(DateAndTimeParsers.meetingTime(time))
+    val timeTextFieldState = rememberTextFieldState(formattedTime)
     val datePickerDialogState = rememberVisibilityState<Unit>()
     val timePickerDialogState = rememberVisibilityState<Unit>()
 
-    LaunchedEffect(time) {
+    LaunchedEffect(time, formattedTime) {
         dateTextFieldState.setTextAndPlaceCursorAtEnd(DateAndTimeParsers.meetingDate(time))
-        timeTextFieldState.setTextAndPlaceCursorAtEnd(DateAndTimeParsers.meetingTime(time))
+        timeTextFieldState.setTextAndPlaceCursorAtEnd(formattedTime)
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -461,6 +487,7 @@ private fun TimeInput(
             WireTextField(
                 textState = dateTextFieldState,
                 placeholderText = datePlaceholder,
+                semanticDescription = datePlaceholder,
                 labelText = label.uppercase(),
                 keyboardOptions = KeyboardOptions.DefaultEmailDone,
                 state = when {
@@ -493,11 +520,14 @@ private fun TimeInput(
                 modifier = Modifier.weight(2f),
                 inputModifier = Modifier.clearAndSetSemantics {
                     contentDescription = datePlaceholder
+                    text = AnnotatedString(dateTextFieldState.text.toString())
+                    if (dateInputDisabled) disabled()
                     role = Role.Button
                 }
             )
             WireTextField(
                 textState = timeTextFieldState,
+                semanticDescription = timePlaceholder,
                 labelText = String.EMPTY, // Time input doesn't have a label as the date input's label already describes the field
                 keyboardOptions = KeyboardOptions.DefaultEmailDone,
                 state = if (timeError != null) WireTextFieldState.Error() else WireTextFieldState.Default,
@@ -524,6 +554,7 @@ private fun TimeInput(
                 modifier = Modifier.weight(1f),
                 inputModifier = Modifier.clearAndSetSemantics {
                     contentDescription = timePlaceholder
+                    text = AnnotatedString(timeTextFieldState.text.toString())
                     role = Role.Button
                 }
             )
@@ -664,9 +695,9 @@ fun PreviewNewMeetingScreen_MeetNow() = WireTheme {
         confirmPasswordState = rememberTextFieldState(),
         type = NewMeetingType.MeetNow,
         state = NewMeetingState.initialState(CurrentTimeProvider.Preview, CurrentTimeZoneProvider.Preview).copy(
+            meetingType = Meeting.Type.IMMEDIATE,
             confirmedIndividualContacts = buildContacts(names.size),
             continueButtonEnabled = true,
-            initialLoading = NewMeetingState.InitialLoadingState.Loaded,
         ),
     )
 }
@@ -683,7 +714,6 @@ fun PreviewNewMeetingScreen_Schedule() = WireTheme {
             startTime = getNextFullHour(CurrentTimeProvider.Preview.invoke(), CurrentTimeZoneProvider.Preview.invoke()),
             endTime = getNextFullHour(CurrentTimeProvider.Preview.invoke(), CurrentTimeZoneProvider.Preview.invoke()).plus(1.hours),
             repeatingInterval = MeetingItem.RepeatingInterval.Supported.first(),
-            initialLoading = NewMeetingState.InitialLoadingState.Loaded,
             isGuestLinkSharingEnabled = true,
         ),
     )
@@ -701,7 +731,6 @@ fun PreviewNewMeetingScreen_Edit() = WireTheme {
             startTime = getNextFullHour(CurrentTimeProvider.Preview.invoke(), CurrentTimeZoneProvider.Preview.invoke()),
             endTime = getNextFullHour(CurrentTimeProvider.Preview.invoke(), CurrentTimeZoneProvider.Preview.invoke()).plus(1.hours),
             repeatingInterval = MeetingItem.RepeatingInterval.Supported.first(),
-            initialLoading = NewMeetingState.InitialLoadingState.Loaded,
         ),
     )
 }

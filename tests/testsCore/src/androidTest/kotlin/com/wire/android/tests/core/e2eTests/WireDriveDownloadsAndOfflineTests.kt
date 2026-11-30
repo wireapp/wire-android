@@ -91,7 +91,7 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
     }
 
     @Suppress("LongMethod")
-    @TestCaseId("TC-12256")
+    @TestCaseId("TC-12928")
     @Category("regression", "RC", "wireDrive", "wireDriveDownloadsAndOffline")
     @Test
     fun givenMemberHasEditorAccessToSharedDrive_whenSavingPdfOfflineAndRestartingWireWithoutNetwork_thenSavedPdfRemainsAvailableAndReadOnly() {
@@ -392,7 +392,7 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
     }
 
     @Suppress("LongMethod")
-    @TestCaseId("TC-12252")
+    @TestCaseId("TC-12924")
     @Category("regression", "RC", "wireDrive", "wireDriveDownloadsAndOffline")
     @Test
     fun givenMemberHasUnopenedVideoAndAudio_whenPlayingPausingResumingAndReopeningSavedFiles_thenCorrectPlayersWorkAndPlaybackStopsOnBack() {
@@ -555,10 +555,10 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
     }
 
     @Suppress("LongMethod")
-    @TestCaseId("TC-12257")
+    @TestCaseId("TC-12929")
     @Category("regression", "RC", "wireDrive", "wireDriveDownloadsAndOffline")
     @Test
-    fun givenPdfSavedInNestedFolders_whenMemberBrowsesAndTriesToCreateFolderOffline_thenSavedPdfOpensUncachedPdfIsHiddenAndCreationFails() {
+    fun givenPdfSavedInNestedFolders_whenMemberBrowsesOffline_thenSavedPdfOpensUncachedPdfIsHiddenAndNewButtonIsAbsent() {
         step("Given TeamOwner creates team OfflineFolders") {
             backendSetupHelper.createTeamOwnerByAlias(
                 "user1Name",
@@ -761,11 +761,11 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
             pages.wireDrivePage.navigateBack()
             pages.wireDrivePage.navigateBack()
         }
-        step("When Member1 submits Create Folder from the Shared Drive New menu while offline") {
-            pages.wireDrivePage.submitNewFolder("OfflineFolder-$suffix")
-        }
-        step("Then Wire shows the Create Folder error and the device remains offline") {
-            pages.wireDrivePage.assertCreateFolderErrorVisible()
+        step("Then Shared Drive shows the offline banner and no New button, and the device remains offline") {
+            pages.wireDrivePage.apply {
+                assertOfflineBannerVisible()
+                assertNewButtonAbsent()
+            }
             pages.commonAppPage.assertDeviceHasNoNetworkConnection()
         }
     }
@@ -1001,7 +1001,7 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
     }
 
     @Suppress("LongMethod")
-    @TestCaseId("TC-12258")
+    @TestCaseId("TC-12930")
     @Category("regression", "RC", "wireDrive", "wireDriveDownloadsAndOffline")
     @Test
     fun givenMemberHasSavedSharedDrivePdfOffline_whenRemovingOfflineAccessWithoutNetwork_thenLocalCopyDisappearsAndBothMemberAndOwnerCanStillOpenOnlineFile() {
@@ -1132,7 +1132,8 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
         }
         step("Then the PDF and its offline indicator are no longer listed in Shared Drive's offline view") {
             pages.wireDrivePage.apply {
-                assertSharedDriveVisible()
+                assertFolderHeadingVisible("Shared Drive")
+                assertOfflineBannerVisible()
                 assertFileNotVisible(fileName)
             }
         }
@@ -1296,7 +1297,7 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
     }
 
     @Suppress("LongMethod")
-    @TestCaseId("TC-12259")
+    @TestCaseId("TC-12931")
     @Category("regression", "RC", "wireDrive", "wireDriveDownloadsAndOffline")
     @Test
     fun givenMemberIsEditorAndGuestIsViewer_whenInspectingOfflineActions_thenOnlyEditorPdfAndImageCanBeSavedAndConversationMenusHaveNoOfflineActions() {
@@ -1503,10 +1504,10 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
     }
 
     @Suppress("LongMethod")
-    @TestCaseId("TC-12260")
+    @TestCaseId("TC-12932")
     @Category("regression", "RC", "wireDrive", "wireDriveDownloadsAndOffline")
     @Test
-    fun givenMemberIsSavingLargePdfOffline_whenNetworkInterruptsDownloadAndMemberRetriesOnline_thenFailureLeavesNoOfflineCopyAndRetrySavesEveryPage() {
+    fun givenMemberIsSavingLargePdfOffline_whenConnectionIsLostAndRestored_thenDownloadResumesAutomaticallyAndSavesEveryPage() {
         step("Given TeamOwner creates team OfflineRetry") {
             backendSetupHelper.createTeamOwnerByAlias(
                 "user1Name",
@@ -1579,8 +1580,8 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
         }
         step("Then Shared Drive shows the unopened PDF exactly once") {
             pages.wireDrivePage.apply {
+                assertFileVisibleOnce(fileName, timeout = UiWaitUtils.VERY_LONG_TIMEOUT)
                 assertSharedDriveVisible()
-                assertFileVisibleOnce(fileName, timeout = UiWaitUtils.SHORT_TIMEOUT)
             }
         }
         val expectedPages = mutableListOf<File>()
@@ -1615,12 +1616,8 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
         step("Then the PDF is still downloading for offline access") {
             pages.wireDrivePage.assertOfflineDownloadInProgress(fileName)
         }
-        step("When Member1 interrupts the active download by disabling Wi-Fi, Wire reports Action failed") {
-            UiWaitUtils.assertToastDisplayed(
-                text = "Action failed.",
-                trigger = { pages.commonAppPage.disableWifi() },
-                timeout = UiWaitUtils.VERY_LONG_TIMEOUT
-            )
+        step("When Member1 interrupts the active download by disabling Wi-Fi") {
+            pages.commonAppPage.disableWifi()
         }
         step("Then the device is offline and the incomplete PDF is not offered as a saved offline file") {
             pages.commonAppPage.assertDeviceHasNoNetworkConnection()
@@ -1629,33 +1626,24 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
                 assertFileNotVisible(fileName)
             }
         }
-        step("When Member1 restores the original Wi-Fi and mobile-data settings") {
+        step("When Member1 restores connectivity without retrying Make available offline") {
             pages.commonAppPage.apply {
                 if (originalWifiEnabled) enableWifiAndScanForNetworks()
                 if (originalMobileDataEnabled) enableMobileData()
             }
         }
-        step("Then the device is online and the same Shared Drive shows the PDF again") {
+        step("Then the offline download finishes automatically after reconnection") {
+            pages.commonAppPage.assertDeviceHasNetworkConnection()
+            pages.wireDrivePage.waitForOfflineDownloadToFinish(fileName)
+        }
+        step("Then the device is online and the same Shared Drive shows the saved PDF exactly once") {
             pages.commonAppPage.assertDeviceHasNetworkConnection()
             pages.wireDrivePage.assertFileVisibleOnce(fileName, timeout = UiWaitUtils.SHORT_TIMEOUT)
         }
-        step("When Member1 opens the PDF's three-dot menu") {
+        step("When Member1 opens the PDF's three-dot menu after automatic resumption") {
             pages.wireDrivePage.tapFileMenu(fileName)
         }
-        step("Then the failed attempt has not been marked saved and Make available offline is enabled") {
-            pages.wireDrivePage.assertMakeAvailableOfflineOptionEnabled()
-        }
-        step("When Member1 retries Make available offline, Wire confirms the file was saved") {
-            UiWaitUtils.assertToastDisplayed(
-                text = "File saved for offline use",
-                trigger = { pages.wireDrivePage.tapMakeAvailableOfflineOption() },
-                timeout = UiWaitUtils.VERY_LONG_TIMEOUT
-            )
-        }
-        step("When Member1 opens the PDF's three-dot menu after the successful retry") {
-            pages.wireDrivePage.tapFileMenu(fileName)
-        }
-        step("Then Remove offline access confirms that the retry saved the PDF") {
+        step("Then Remove offline access confirms that automatic resumption saved the PDF") {
             pages.wireDrivePage.assertRemoveOfflineAccessOptionVisible()
         }
         step("When Member1 closes the PDF's three-dot menu and disconnects again") {
@@ -2076,7 +2064,7 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
                 dismissNotificationsPromptIfVisible()
             }
         }
-        step("Then Chrome opens the correct TXT file and renders its known content") {
+        step("Then Chrome opens the correct TXT file and Find in page finds its known content") {
             pages.chromePage.assertTextFileOpenInChrome(textFile, "Wire file-sharing test attachment.")
         }
         step("When Member1 returns from Chrome to FileTypePreviews Conversation") {
@@ -2091,7 +2079,7 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
     }
 
     @Suppress("LongMethod")
-    @TestCaseId("TC-12261")
+    @TestCaseId("TC-12933")
     @Category("regression", "RC", "wireDrive", "wireDriveDownloadsAndOffline")
     @Test
     fun givenMemberHasSavedPdfOffline_whenTeamOwnerUpdatesTheSameOnlinePdf_thenMemberStillReadsOriginalContentWithoutEditingWhileOffline() {

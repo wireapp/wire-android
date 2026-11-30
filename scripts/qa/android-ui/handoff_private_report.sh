@@ -52,6 +52,7 @@ if ! python3 scripts/qa/android-ui/wait_private_report.py "$REPORTING_REPOSITORY
     echo "::warning::Failed to preserve private publication diagnostics."
   fi
   echo "::error::Private reporting did not succeed. Open the private reporting workflow for details."
+  echo "Private report NOT published; see the private reporting workflow above." >> "$GITHUB_STEP_SUMMARY"
   exit 1
 fi
 report_url="${base_url%/}/runs/${report_id}/"

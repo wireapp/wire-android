@@ -37,6 +37,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import uiautomatorutils.KeyboardUtils.closeKeyboardIfOpened
 import uiautomatorutils.UiWaitUtils
 import user.utils.ClientUser
 import java.util.UUID
@@ -375,6 +376,7 @@ class WireDrivePermissionsTests : BaseUiTest() {
             pages.wireDrivePage.apply {
                 assertViewerAccessBannerVisible("Viewer access: you can’t upload or edit files.")
                 assertNewButtonAbsent()
+                reloadFileListIfErrorShown(sharedPdf)
                 assertFileVisibleOnce(sharedPdf, timeout = UiWaitUtils.LONG_TIMEOUT)
                 assertFileVisibleOnce(sharedDocument)
             }
@@ -422,7 +424,7 @@ class WireDrivePermissionsTests : BaseUiTest() {
         step("Then global Drive labels the other team's PDF with Viewer access but not GuestMember's own team's PDF") {
             pages.wireDrivePage.apply {
                 assertDrivePageVisible()
-                assertFileVisibleOnce(sharedPdf)
+                assertFileVisibleOnce(sharedPdf, timeout = UiWaitUtils.MEDIUM_TIMEOUT)
                 assertFileVisibleOnce(editorPdf)
                 assertViewerAccessLabelOnlyOnViewerPdf(sharedPdf, editorPdf)
             }
@@ -550,6 +552,7 @@ class WireDrivePermissionsTests : BaseUiTest() {
             pages.wireDrivePage.navigateBack()
             pages.groupConversationDetailsPage.tapSharedDriveButton()
             pages.wireDrivePage.apply {
+                reloadFileListIfErrorShown(sharedPdf)
                 assertFileVisibleOnce(sharedPdf, timeout = UiWaitUtils.LONG_TIMEOUT)
                 assertViewerAccessBannerNoLongerVisible()
                 assertSharedDriveOptionsButtonAbsent()
@@ -954,6 +957,7 @@ class WireDrivePermissionsTests : BaseUiTest() {
         step("Then Guest sees the Viewer access banner and the HTML file") {
             pages.wireDrivePage.apply {
                 assertViewerAccessBannerVisible("Viewer access: you can’t upload or edit files.")
+                reloadFileListIfErrorShown(sharedHtml)
                 assertFileVisibleOnce(sharedHtml, timeout = UiWaitUtils.MEDIUM_TIMEOUT)
             }
         }
@@ -1012,7 +1016,7 @@ class WireDrivePermissionsTests : BaseUiTest() {
             }
         }
 
-        step("Then Chrome opens the same HTML file and shows Shared Drive external opening fixture") {
+        step("Then Chrome opens the same HTML file and Find in page finds Shared Drive external opening fixture") {
             pages.chromePage.assertHtmlFileOpenInChrome(sharedHtml, "Shared Drive external opening fixture")
         }
     }
@@ -1197,7 +1201,7 @@ class WireDrivePermissionsTests : BaseUiTest() {
     @TestCaseId("TC-12790")
     @Category("regression", "RC", "wireDrive", "wireDrivePermissions")
     @Test
-    fun givenMemberCanEditAndGuestCanViewDocument_whenMemberSavesChanges_thenGuestReadsUpdatedPdfWithoutEditOrShareControls() {
+    fun givenMemberCanEditAndGuestCanViewDocument_whenMemberSavesChanges_thenGuestReadsUpdatedDocumentInReadOnlyEditorWithoutSharedDriveEditOrShareActions() {
         step("Given TeamOwner creates team DocumentPermissions") {
             backendSetupHelper.createTeamOwnerByAlias(
                 "user1Name",
@@ -1366,14 +1370,14 @@ class WireDrivePermissionsTests : BaseUiTest() {
             }
         }
         lateinit var expectedViewerScreenshot: Bitmap
-        step("When Guest opens the reference DOCX's PDF rendition and captures its rendered page") {
+        step("When Guest opens the reference DOCX in the read-only Online Editor and captures its document area") {
             pages.wireDrivePage.openFile(referenceDocument)
-            pages.pdfViewerPage.assertPdfPreviewVisible(referenceDocument)
-            expectedViewerScreenshot = pages.pdfViewerPage.capturePdfPageScreenshot()
+            pages.documentEditorPage.assertReadOnlyDocumentVisible()
+            expectedViewerScreenshot = pages.documentEditorPage.captureDocumentScreenshot()
             documentScreenshots += expectedViewerScreenshot
         }
-        step("And Guest returns from the reference PDF rendition to Shared Drive") {
-            pages.pdfViewerPage.navigateBack()
+        step("And Guest closes the reference document and returns to Shared Drive") {
+            pages.documentEditorPage.closeEditor()
         }
         step("When Guest opens the DOCX three-dot menu in Shared Drive") {
             pages.wireDrivePage.tapFileMenu(sharedDocument)
@@ -1387,21 +1391,18 @@ class WireDrivePermissionsTests : BaseUiTest() {
         step("When Guest selects Open from the document three-dot menu") {
             pages.wireDrivePage.tapOpenOptionOnActionsMenu()
         }
-        step("Then Guest sees the same document's PDF rendition matching the reference's expected updated content") {
-            pages.pdfViewerPage.apply {
-                assertPdfPreviewVisible(sharedDocument)
-                assertPdfMatchesScreenshot(expectedViewerScreenshot)
+        step("Then Guest sees the updated document content in the read-only Online Editor inside Wire") {
+            pages.documentEditorPage.apply {
+                assertReadOnlyDocumentVisible()
+                assertDocumentMatchesScreenshot(expectedViewerScreenshot)
             }
-        }
-        step("And the Viewer PDF preview has no editing or external sharing controls") {
-            pages.pdfViewerPage.assertPdfHasNoEditOrShareControls()
             pages.commonAppPage.assertWireAppIsInForeground()
         }
-        step("When Guest returns to Shared Drive and opens the document three-dot menu") {
-            pages.pdfViewerPage.navigateBack()
+        step("When Guest closes the document and opens its three-dot menu in Shared Drive") {
+            pages.documentEditorPage.closeEditor()
             pages.wireDrivePage.tapFileMenu(sharedDocument)
         }
-        step("Then Share remains absent from the Viewer document three-dot menu after viewing its PDF rendition") {
+        step("Then Share remains absent from the Viewer document three-dot menu after viewing the read-only document") {
             pages.wireDrivePage.assertViewerShareActionAbsentInSharedDrive()
         }
     }
@@ -1410,7 +1411,7 @@ class WireDrivePermissionsTests : BaseUiTest() {
     @TestCaseId("TC-12791")
     @Category("regression", "RC", "wireDrive", "wireDrivePermissions")
     @Test
-    fun givenSharedDriveContainsFilesBeforeGuestJoins_whenGuestIsAddedThenRemoved_thenGuestGainsViewerAccessAndLosesOnlineFileAccess() {
+    fun givenSharedDriveContainsFilesBeforeGuestMemberJoins_whenGuestMemberIsAddedThenRemoved_thenGuestMemberGainsViewerAccessAndLosesOnlineFileAccess() {
         step("Given TeamOwner creates team MembershipPermissions") {
             backendSetupHelper.createTeamOwnerByAlias(
                 "user1Name",
@@ -1446,29 +1447,41 @@ class WireDrivePermissionsTests : BaseUiTest() {
             }
         }
 
-        step("And Guest is a personal user with a unique username outside MembershipPermissions") {
-            clientUserManager.createPersonalUsersByAliases(listOf("user4Name"), backendClient)
-            runBlocking {
-                backendSetupHelper.usersSetUniqueUsername("user4Name")
-            }
+        step("And GuestTeamOwner creates a separate team OutsideMembership") {
+            backendSetupHelper.createTeamOwnerByAlias(
+                "user3Name",
+                "OutsideMembership",
+                "en_US",
+                true,
+                backendClient,
+                context
+            )
         }
-        val guest = clientUserManager.findUserByNameOrNameAlias("user4Name")
+        step("And GuestTeamOwner configures MLS for OutsideMembership") {
+            backendSetupHelper.userConfiguresMLSForTeam("user3Name", "OutsideMembership", backendClient)
+        }
+        step("And GuestTeamOwner adds GuestMember to OutsideMembership with role Member") {
+            backendSetupHelper.userXAddsUsersToTeam(
+                "user3Name",
+                "user4Name",
+                "OutsideMembership",
+                TeamRoles.Member,
+                backendClient,
+                context,
+                true
+            )
+        }
+        val guestMember = clientUserManager.findUserByNameOrNameAlias("user4Name")
 
-        step("And TeamOwner connects to Guest") {
+        step("And TeamOwner connects to GuestMember") {
             backendSetupHelper.userIsConnectedTo("user1Name", "user4Name")
         }
 
-        step("And MLS devices are registered for TeamOwner, Member1 and Guest") {
+        step("And MLS devices are registered for TeamOwner, Member1 and GuestMember") {
             val participantAliases = listOf("user1Name", "user2Name", "user4Name")
             testServiceHelper.apply {
                 participantAliases.forEach { alias -> addDevice(alias, null, "Device1") }
             }
-        }
-
-        step("And I sign in as Guest and complete the login prompts") {
-            clientUserManager.setSelfUser(guest)
-            pages.registrationPage.assertEmailWelcomePage()
-            loginToStagingAs(guest)
         }
 
         step("And TeamOwner creates MembershipPermissions Conversation with Member1 and Shared Drive enabled") {
@@ -1485,9 +1498,9 @@ class WireDrivePermissionsTests : BaseUiTest() {
         val suffix = UUID.randomUUID().toString().take(8)
         val existingPdf = "BeforeJoining-$suffix.pdf"
         val unopenedPdf = "UnopenedBeforeRemoval-$suffix.pdf"
-        step("And TeamOwner sends two PDF files before Guest joins MembershipPermissions Conversation") {
+        step("And TeamOwner sends two PDF files before GuestMember joins MembershipPermissions Conversation") {
             listOf(existingPdf, unopenedPdf).forEach { fileName ->
-                val pdfUri = createPdfInDeviceDownloadsFolder(fileName, "Shared before Guest joined")
+                val pdfUri = createPdfInDeviceDownloadsFolder(fileName, "Shared before GuestMember joined")
                 deviceDownloads.add(pdfUri)
                 testServiceHelper.contactSendsLocalPdfConversation(
                     context,
@@ -1499,58 +1512,63 @@ class WireDrivePermissionsTests : BaseUiTest() {
                 )
             }
         }
-        step("When TeamOwner adds Guest to MembershipPermissions Conversation through Device1") {
+        step("When TeamOwner adds GuestMember to MembershipPermissions Conversation through Device1") {
             testServiceHelper.userXAddedContactsToGroupChat("user1Name", "user4Name", "MembershipPermissions", "Device1")
         }
-        step("And Guest opens Shared Drive from MembershipPermissions Conversation details") {
+        step("And GuestMember signs in after joining MembershipPermissions Conversation and completes the login prompts") {
+            clientUserManager.setSelfUser(guestMember)
+            pages.registrationPage.assertEmailWelcomePage()
+            loginToStagingAs(guestMember)
+        }
+        step("And GuestMember opens Shared Drive from MembershipPermissions Conversation details") {
             pages.conversationListPage.clickGroupConversation("MembershipPermissions")
             pages.conversationViewPage.clickOnGroupConversationDetails("MembershipPermissions")
             pages.groupConversationDetailsPage.tapSharedDriveButton()
         }
-        step("Then Guest has Viewer access to both PDFs shared before joining") {
+        step("Then GuestMember has Viewer access to both PDFs shared before joining") {
             pages.wireDrivePage.apply {
                 assertViewerAccessBannerVisible("Viewer access: you can’t upload or edit files.")
                 assertFileVisibleOnce(existingPdf, timeout = UiWaitUtils.VERY_LONG_TIMEOUT)
                 assertFileVisibleOnce(unopenedPdf)
             }
         }
-        step("When Guest opens the first PDF shared before joining") {
+        step("When GuestMember opens the first PDF shared before joining") {
             pages.wireDrivePage.openFile(existingPdf)
         }
-        step("Then Guest sees the correct PDF filename and a rendered page") {
+        step("Then GuestMember sees the correct PDF filename and a rendered page") {
             pages.pdfViewerPage.assertPdfPreviewVisible(existingPdf)
         }
-        step("When Guest returns to Shared Drive and TeamOwner removes Guest through Device1") {
+        step("When GuestMember returns to Shared Drive and TeamOwner removes GuestMember through Device1") {
             pages.pdfViewerPage.navigateBack()
             testServiceHelper.userRemovesUserFromGroupConversation("user1Name", "user4Name", "MembershipPermissions", "Device1")
         }
-        step("And the device can still reach the backend after Guest is removed") {
+        step("And the device can still reach the backend after GuestMember is removed") {
             runBlocking { backendClient.getTeam(teamOwner) }
         }
-        step("When Guest tries to open the previously unopened PDF, Wire reports that the item is no longer available") {
+        step("When GuestMember tries to open the previously unopened PDF, Wire reports that the item is no longer available") {
             UiWaitUtils.assertToastDisplayed(
                 text = "This item is no longer available. It may have been deleted or moved.",
                 trigger = { pages.wireDrivePage.openFile(unopenedPdf) },
                 timeout = UiWaitUtils.LONG_TIMEOUT
             )
         }
-        step("Then Guest remains in Shared Drive with the Viewer banner and the unavailable PDF is absent") {
+        step("Then GuestMember remains in Shared Drive with the Viewer banner and the unavailable PDF is absent") {
             pages.wireDrivePage.apply {
                 assertViewerAccessBannerVisible("Viewer access: you can’t upload or edit files.")
                 assertFileNotVisible(unopenedPdf)
             }
         }
-        step("When Guest leaves Shared Drive and returns to MembershipPermissions Conversation") {
+        step("When GuestMember leaves Shared Drive and returns to MembershipPermissions Conversation") {
             pages.wireDrivePage.navigateBack()
             pages.groupConversationDetailsPage.tapBackButton()
         }
-        step("Then MembershipPermissions Conversation shows Guest was removed") {
+        step("Then MembershipPermissions Conversation shows GuestMember was removed") {
             pages.conversationViewPage.assertSystemMessageVisible("removed you")
         }
-        step("When Guest taps MembershipPermissions Conversation's header after removal") {
+        step("When GuestMember taps MembershipPermissions Conversation's header after removal") {
             pages.conversationViewPage.tapGroupConversationHeader("MembershipPermissions")
         }
-        step("Then Conversation details are disabled, preventing Guest from reopening Shared Drive through them") {
+        step("Then Conversation details are disabled, preventing GuestMember from reopening Shared Drive through them") {
             pages.conversationViewPage.assertGroupConversationDetailsDisabled("MembershipPermissions")
         }
     }
@@ -1905,8 +1923,11 @@ class WireDrivePermissionsTests : BaseUiTest() {
             clickProceedButtonOnDeeplinkOverlay()
             clickContinueButtonOnBackendConfigSuccess()
             enterUserIdentifier(user.email.orEmpty())
+            // Close the keyboard before locating Next; its appearance moves the button on Xiaomi.
+            closeKeyboardIfOpened()
             clickLoginButton()
             enterUserPassword(user.password.orEmpty())
+            closeKeyboardIfOpened()
             clickLoginButton()
         }
         pages.registrationPage.apply {

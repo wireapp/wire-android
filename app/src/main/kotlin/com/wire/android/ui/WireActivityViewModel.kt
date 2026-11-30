@@ -471,7 +471,7 @@ class WireActivityViewModel @Inject constructor(
         }
     }
 
-    @Suppress("ComplexMethod")
+    @Suppress("ComplexMethod", "LongMethod")
     fun handleDeepLink(
         intent: Intent?,
         providerAuthority: String? = null,

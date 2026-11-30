@@ -49,6 +49,7 @@ class CellViewerAccess @Inject constructor(
      * Whether to show the offboarding banner: the files belong to a drive conversation of the self user's own team,
      * which no longer has Drive. A guest is still restricted by [isViewerOnly], but sees the viewer access banner instead.
      */
+    @Suppress("ReturnCount")
     suspend fun isDriveOffboarded(context: CellScreenContext): Boolean {
         if (!isTeamDriveOffboarded(context)) return false
         val conversationId = context.rootConversationId ?: return false

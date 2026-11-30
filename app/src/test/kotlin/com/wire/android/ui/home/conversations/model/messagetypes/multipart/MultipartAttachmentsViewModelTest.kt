@@ -427,6 +427,28 @@ class MultipartAttachmentsViewModelTest {
     }
 
     @Test
+    fun `givenVideoDownloadCompleted_whenClickedDuringReadyState_thenVideoIsOpenedInPlayer`() = runTest {
+        val (arrangement, viewModel) = Arrangement().arrange()
+        val videoAttachment = testAttachmentUi.copy(
+            mimeType = "video/mp4",
+            assetType = AttachmentFileType.VIDEO,
+        )
+        val downloadedPath = "/downloads/test.mp4"
+        arrangement.sharedPathCache.setOpenLoadState(
+            videoAttachment.uuid,
+            OpenLoadState.Ready(downloadedPath.toPath()),
+        )
+        val openInVideoPlayer = mockk<OpenAttachmentCallback>(relaxed = true)
+
+        viewModel.onClick(videoAttachment.copy(openLoadState = null), mockk(), openInVideoPlayer, mockk(), mockk())
+
+        verify(exactly = 1) {
+            openInVideoPlayer.invoke(videoAttachment.copy(localPath = downloadedPath))
+        }
+        coVerify(exactly = 0) { arrangement.fileManager.openWithExternalApp(any(), any(), any(), any()) }
+    }
+
+    @Test
     fun givenNoActiveState_whenClicked_thenControllerStartIsCalled() = runTest {
         val (arrangement, viewModel) = Arrangement().arrange()
         // Not a pdf - pdfs are handed over to the internal viewer instead of being downloaded here.

@@ -32,7 +32,6 @@ import com.wire.android.feature.cells.ui.edit.OnlineEditor
 import com.wire.android.feature.cells.ui.model.CellNodeUi
 import com.wire.android.feature.cells.ui.model.NodeBottomSheetAction
 import com.wire.android.feature.cells.ui.model.OpenLoadState
-import com.wire.android.feature.cells.ui.model.pdfRenditionUrl
 import com.wire.android.feature.cells.ui.model.toUiModel
 import com.wire.android.feature.cells.ui.offline.AccountOfflineDownloads
 import com.wire.android.feature.cells.ui.offline.SessionOfflineDownloads
@@ -75,6 +74,8 @@ import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.feature.client.IsWireCellsEnabledForConversationUseCase
+import com.wire.kalium.logic.feature.client.IsWireCellsEnabledUseCase
 import com.wire.kalium.logic.feature.conversation.IsSelfUserViewerOnConversationUseCase
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.network.NetworkState
@@ -405,34 +406,18 @@ class CellViewModelTest {
     }
 
     @Test
-    fun `given editable document when clicked with viewer access then its pdf rendition is opened`() = runTest {
+    fun `given editable document when clicked with viewer access then the online editor is opened read-only`() = runTest {
         val (arrangement, viewModel) = Arrangement()
             .withLoadSuccess()
+            .withEditorUrl(EDITOR_URL)
             .arrange()
 
         viewModel.actions.test {
             viewModel.sendIntent(CellViewIntent.OnItemClick(editableDocument.copy(isViewerOnly = true).toUiModel()))
 
-            val action = awaitItem()
-            assertTrue(action is OpenPdfViewer)
-            assertEquals(PDF_RENDITION_URL, (action as OpenPdfViewer).file.pdfRenditionUrl())
+            expectNoEvents()
         }
-        coVerify(exactly = 0) { arrangement.getEditorUrlUseCase(any()) }
-    }
-
-    @Test
-    fun `given editable document without pdf rendition when clicked with viewer access then an error is shown`() = runTest {
-        // The backend has no rendition yet: still processing, failed, or the type is not convertible.
-        val (_, viewModel) = Arrangement()
-            .withLoadSuccess()
-            .arrange()
-        val withoutRendition = editableDocument.copy(isViewerOnly = true, pdfPreviewUrl = null)
-
-        viewModel.actions.test {
-            viewModel.sendIntent(CellViewIntent.OnItemClick(withoutRendition.toUiModel()))
-
-            assertEquals(ShowError(CellError.OTHER_ERROR), awaitItem())
-        }
+        coVerify(exactly = 1) { arrangement.onlineEditor.open(EDITOR_URL, true) }
     }
 
     @Test
@@ -1129,6 +1114,18 @@ class CellViewModelTest {
         advanceUntilIdle()
 
         assertFalse(viewModel.showBulkSelectionHint.value)
+    }
+
+    @Test
+    fun `given the drive was offboarded then the files are read-only and flagged as offboarded`() = runTest {
+        val (_, viewModel) = Arrangement()
+            .withConversationId("conversationId")
+            .withDriveOffboarded()
+            .arrange()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.isDriveOffboarded.value)
+        assertTrue(viewModel.isSelfUserViewerOnly.value)
     }
 
     @Test
@@ -2118,6 +2115,12 @@ class CellViewModelTest {
         lateinit var isSelfUserViewerOnConversation: IsSelfUserViewerOnConversationUseCase
 
         @MockK
+        lateinit var isWireCellsEnabled: IsWireCellsEnabledUseCase
+
+        @MockK
+        lateinit var isWireCellsEnabledForConversation: IsWireCellsEnabledForConversationUseCase
+
+        @MockK
         lateinit var userDataStore: UserDataStore
 
         @MockK
@@ -2145,6 +2148,8 @@ class CellViewModelTest {
             coEvery { getConversationNames(any()) } returns null
             coEvery { getUserNames(any()) } returns null
             coEvery { isSelfUserViewerOnConversation(any()) } returns true
+            coEvery { isWireCellsEnabled() } returns true
+            coEvery { isWireCellsEnabledForConversation(any()) } returns true
             // Unknown opens files as if there were no check.
             coEvery { checkCellNodeAvailability(any(), any()) } returns
                 CellNodeAvailability.Unknown(NetworkFailure.NoNetworkConnection(null))
@@ -2276,6 +2281,11 @@ class CellViewModelTest {
             coEvery { emptyRecycleBinUseCase(any()) } returns result
         }
 
+        /** The team no longer has Drive, while the conversation still is a drive one. */
+        fun withDriveOffboarded() = apply {
+            coEvery { isWireCellsEnabled() } returns false
+        }
+
         fun withViewerOnlyAccess() = apply {
             coEvery { isSelfUserViewerOnConversation(any()) } returns false
         }
@@ -2330,6 +2340,7 @@ class CellViewModelTest {
                 offlineFilesEnabled = true,
                 inAppImageViewerEnabled = inAppImageViewerEnabled,
                 drivePermissionsEnabled = true,
+                driveOffboardingEnabled = true,
                 driveDirectUploadEnabled = true,
                 driveBulkActionsEnabled = true,
                 driveOfflineEnabled = true,
@@ -2396,6 +2407,8 @@ class CellViewModelTest {
                 ),
                 viewerAccess = CellViewerAccess(
                     isSelfUserViewerOnConversation = isSelfUserViewerOnConversation,
+                    isWireCellsEnabled = isWireCellsEnabled,
+                    isWireCellsEnabledForConversation = isWireCellsEnabledForConversation,
                     qualifiedIdMapper = qualifiedIdMapper,
                     featureFlags = featureFlags,
                 ),

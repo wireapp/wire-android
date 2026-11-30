@@ -558,7 +558,7 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
     @TestCaseId("TC-12929")
     @Category("regression", "RC", "wireDrive", "wireDriveDownloadsAndOffline")
     @Test
-    fun givenPdfSavedInNestedFolders_whenMemberBrowsesAndTriesToCreateFolderOffline_thenSavedPdfOpensUncachedPdfIsHiddenAndCreationFails() {
+    fun givenPdfSavedInNestedFolders_whenMemberBrowsesOffline_thenSavedPdfOpensUncachedPdfIsHiddenAndNewButtonIsAbsent() {
         step("Given TeamOwner creates team OfflineFolders") {
             backendSetupHelper.createTeamOwnerByAlias(
                 "user1Name",
@@ -761,11 +761,11 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
             pages.wireDrivePage.navigateBack()
             pages.wireDrivePage.navigateBack()
         }
-        step("When Member1 submits Create Folder from the Shared Drive New menu while offline") {
-            pages.wireDrivePage.submitNewFolder("OfflineFolder-$suffix")
-        }
-        step("Then Wire shows the Create Folder error and the device remains offline") {
-            pages.wireDrivePage.assertCreateFolderErrorVisible()
+        step("Then Shared Drive shows the offline banner and no New button, and the device remains offline") {
+            pages.wireDrivePage.apply {
+                assertOfflineBannerVisible()
+                assertNewButtonAbsent()
+            }
             pages.commonAppPage.assertDeviceHasNoNetworkConnection()
         }
     }
@@ -1132,7 +1132,8 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
         }
         step("Then the PDF and its offline indicator are no longer listed in Shared Drive's offline view") {
             pages.wireDrivePage.apply {
-                assertSharedDriveVisible()
+                assertFolderHeadingVisible("Shared Drive")
+                assertOfflineBannerVisible()
                 assertFileNotVisible(fileName)
             }
         }
@@ -2063,7 +2064,7 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
                 dismissNotificationsPromptIfVisible()
             }
         }
-        step("Then Chrome opens the correct TXT file and renders its known content") {
+        step("Then Chrome opens the correct TXT file and Find in page finds its known content") {
             pages.chromePage.assertTextFileOpenInChrome(textFile, "Wire file-sharing test attachment.")
         }
         step("When Member1 returns from Chrome to FileTypePreviews Conversation") {

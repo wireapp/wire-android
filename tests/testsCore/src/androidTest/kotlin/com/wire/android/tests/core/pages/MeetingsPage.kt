@@ -394,8 +394,9 @@ class MeetingsPage(private val device: UiDevice) {
     }
 
     private fun header(date: LocalDate, today: LocalDate, locale: Locale): String {
-        // Meetings currently use textual headers; they do not render a numeric date field.
-        val dateText = date.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", locale))
+        // Meetings include the year when an occurrence is outside the current year.
+        val pattern = if (date.year != today.year) "EEEE, MMMM d, yyyy" else "EEEE, MMMM d"
+        val dateText = date.format(DateTimeFormatter.ofPattern(pattern, locale))
         val relative = when (date) {
             today -> if (locale.language == "de") "Heute" else "Today"
             today.plusDays(1) -> if (locale.language == "de") "Morgen" else "Tomorrow"

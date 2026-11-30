@@ -13,7 +13,7 @@ Start a new session after you pull, so the skill appears in the list. `<ver>` is
 
 ## Safety model
 
-- Commands that write print `PLAN: ...` and stop. That covers branches, tags and workflow dispatches, plus the local `worktree` and `cleanup` commands.
+- Commands that write print `PLAN: ...` and stop. That covers branches, tags and workflow dispatches, plus the local `worktree`, `bump-kalium` and `cleanup` commands.
 - A command writes only when `--yes` is the last argument.
 - The agent shows you the plan and asks before each `--yes` run. A yes for one beta does not cover the next.
 - A refusal (`error: ...`) means a guard failed. The agent reports it and does not work around it.
@@ -22,7 +22,8 @@ Start a new session after you pull, so the skill appears in the list. `<ver>` is
 
 1. `check <ver>` confirms the version and the previous production tags.
 2. Confirm in Jira that every ticket with Fix Version `<ver>` is Done.
-3. First beta of the cycle only: `plan <ver>`, then `cut`, then `verify <ver>`.
+3. First beta of the cycle only: `plan <ver>`, then `cut`, then `verify <ver>`. To cut at a newer Kalium than `develop` pins, bump it on `develop` by PR first (`worktree <ver> kalium-bump develop`), then run `plan` again.
+   Later Kalium bumps: land the change on `release/android-cycle-<cycle>` by a Kalium PR, then run `bump-kalium <ver>` inside a `worktree` and open a PR into `release/cycle-<cycle>`. `tag` refuses while the pin differs from the Kalium branch tip.
 4. `validate <ver>`, then `tag <ver> <n> <tip-sha>`.
 5. `tag-kalium <ver> <n>`. Push the Android tag first.
 6. Watch the `Beta release` run.

@@ -35,7 +35,8 @@ $rel help
 | `recut <ver> <new-a> <new-k> <old-a> <old-k>` | **outward, destructive** | 1d re-cut |
 | `tag <ver> <n> <tip-sha>` | **outward**, tag (signed if signing works) | 2 |
 | `tag-kalium <ver> <n>` or `<ver> prod` | **outward** | 1b, 2 |
-| `worktree <ver> <topic>` | local, dry run first | worktree flow |
+| `worktree <ver> <topic> [develop]` | local, dry run first | worktree flow, 1d |
+| `bump-kalium <ver>` | local, dry run first, run inside the worktree | worktree flow |
 | `cleanup <ver> <topic>` | local, dry run first | worktree flow |
 | `checks <ver>` | local, slow | worktree flow |
 | `prod-check <ver>` | read-only | P1, P3 |
@@ -43,7 +44,7 @@ $rel help
 | `tag <ver> prod <tip-sha>` | **outward**, starts Production | P4 |
 | `regression <ver>` | **outward**, dispatches QA | P5 |
 
-An outward command, `worktree` and `cleanup` check every guard, prints `PLAN: ...` and stops. It writes only when `--yes` is the **last** argument. So: run it without `--yes`, show the user the plan, wait for an explicit yes, then repeat it with `--yes`. A refusal (`error: ...`) means a guard failed. Report it. Do not look for a way around it.
+An outward command, `worktree`, `bump-kalium` and `cleanup` check every guard, prints `PLAN: ...` and stops. It writes only when `--yes` is the **last** argument. So: run it without `--yes`, show the user the plan, wait for an explicit yes, then repeat it with `--yes`. A refusal (`error: ...`) means a guard failed. Report it. Do not look for a way around it.
 
 ## Rules
 
@@ -82,7 +83,11 @@ Run `plan <ver>` and show the user the result. The beta builds whatever Kalium c
 - `status=ahead`: two candidates. **Suggest `kalium_pin`.** It is what `develop` builds and tests, so the app and Kalium are known to match. Offer `kalium_tip` if the user wants the newer fixes. List the `ahead` commits and name any breaking (`!`) commit. A breaking commit needs a matching app change, so say whether `develop` already has it.
 - `status=behind` or `diverged`: stop and ask.
 
-After the user chooses, run `cut <ver> <android_develop> <kalium_pin>`, show the plan, and repeat with `--yes` after approval. If a run stops after it created only one of the two branches, run it again. A branch already at the wanted commit is skipped. **Cut the Kalium branch at `kalium_pin` even when the user chose the tip.** The script refuses any other commit, because Android's branch pins `kalium_pin` until the bump lands. Move to the tip afterward through the worktree flow.
+After the user chooses:
+- **`kalium_pin`:** run `cut <ver> <android_develop> <kalium_pin>`, show the plan, and repeat with `--yes` after approval. If a run stops after it created only one of the two branches, run it again. A branch already at the wanted commit is skipped.
+- **`kalium_tip` or any newer commit:** do **not** cut yet. Run `worktree <ver> kalium-bump develop` (plan, then `--yes`). Take the commit list and the `!` commits from `plan`, not from `git log`: the submodule is shallow and hides commits. Inside the worktree, run `git -C kalium fetch --depth 1 origin <sha> && git -C kalium checkout <sha>`, then `git add kalium`, run `checks <ver>`, commit, and open a PR into `develop`. Wait for the merge, then run `plan <ver>` again. `kalium_pin` must now be the commit you chose (Kalium `develop` may have moved on, so `status` can still be `ahead`). Then run `cut <ver> <android_develop> <kalium_pin>`. `develop` takes the newer Kalium, which is intended.
+
+Each protected `release/*` branch is created once, at its final commit. Never cut and then move it. `cut` refuses a Kalium commit that `develop` does not pin.
 
 Then run `verify <ver>`, report the Kalium SHA and ask the user to confirm it is the intended commit. If it exits non-zero, stop.
 
@@ -97,13 +102,13 @@ For later betas of the same cycle, skip this step. Use the existing branches and
 
 Any change to a cycle branch needs local checks first. That covers a Kalium pointer bump and cherry-picked fixes. Work in an isolated worktree. Do not use the main checkout, whose branch and `kalium` pointer may be dirty.
 
-1. `worktree <ver> <topic>` creates `../wire-android-release-<cycle>` on `chore/release-<cycle>-<topic>` from `origin/release/cycle-<cycle>`, with the submodule and `local.properties`. Run it without `--yes` first, show the plan, then repeat with `--yes`. Nothing is pushed.
+1. `worktree <ver> <topic>` creates `../wire-android-release-<cycle>` on `chore/release-<cycle>-<topic>` from `origin/release/cycle-<cycle>`, with the submodule and `local.properties`. Run it without `--yes` first, show the plan, then repeat with `--yes`. Nothing is pushed. It refuses when the cycle branch is not on `origin` yet. Add `develop` as a third argument to base it on `origin/develop` instead (only for the Kalium bump before the cut).
 2. Make the change inside the worktree.
-   - **Kalium bump:** `cd kalium && git fetch origin && git checkout <sha>`. Show the user `git log --oneline <old>..<new>` first and name any `!` commits. If the old pin is not an ancestor of the new one, stop and ask.
+   - **Kalium bump:** first land the change on `release/android-cycle-<cycle>` by a Kalium PR (cherry-pick from Kalium `develop` if needed). Never move the Kalium branch to a `develop` SHA. Then, inside the worktree, run `$rel bump-kalium <ver>` (dry run, then `--yes`). It pins exactly the Kalium branch tip, lists the commits and the `!` commits, and refuses if the old pin is not an ancestor. Name any `!` commit to the user. Between the Kalium merge and the Android bump merge, `verify` reports MISMATCH and `tag` refuses. That is expected.
    - **Cherry-pick:** `git cherry-pick -x <sha>`. If it fails to compile, check the Kalium pin first.
 3. Inside the worktree, run `$rel checks <ver>` in the background (use the absolute path of `release.sh`). It compiles the app and its tests, runs the unit tests and `detektAll` in one Gradle invocation, online. Do not start a second Gradle build in the same worktree.
 4. Read the output. It prints the exit code, compile errors, failures, tasks that reused an earlier result and the test count. A compile failure means the tests never ran, and a green `detektAll` then proves little. `detektAll` covers `:app` only. Report the exit code, each task's result and any failures. Do not fix unrelated failures. Say what you could not run.
-   - A removed Kalium type shows up as `e: ... Unresolved reference`. Find the commit with `git -C kalium log --oneline -S<symbol> <old>..<new>`. Then either bump to its parent (after checking the old pin is an ancestor) or ask the user to bring in the matching app change. Do not patch the app on a cycle branch without asking.
+   - A removed Kalium type shows up as `e: ... Unresolved reference`. Find the commit among those `bump-kalium` listed. Then either revert or replace it on `release/android-cycle-<cycle>` by a Kalium PR and run `bump-kalium` again, or ask the user to bring in the matching app change. Never pin a Kalium commit that is not the branch tip: `tag` refuses it. Do not patch the app on a cycle branch without asking.
 5. **Land it:** after the checks are green, commit on the scratch branch (signed when possible, see Rules) and show the diff. With approval, push the scratch branch and open a PR **into `release/cycle-<cycle>`**. Merge the PR before releasing, then re-read the tip in step 2.
 6. **Clean up:** when the checks are green and the user moves on (the PR is merged, or the user drops the change), run `cleanup <ver> <topic>`, show the plan, then repeat with `--yes`. It removes the worktree and the scratch branch, locally only. It refuses if the worktree has uncommitted changes, or if the branch has commits that no remote branch contains and no merged PR has. Do not clean up while the user still waits on a review or a re-run.
 
@@ -115,7 +120,7 @@ Do not split the checks across subagents or a second Gradle run. Gradle already 
 
 **Confirm** the branch, `tip`, tag `vX.Y.Z-beta.N` and `kalium_pin` with the user. Then tag.
 
-**Tag.** `tag <ver> <n> <tip>` guards that the branch did not move, `versionName` matches, the tag is free and `<n>` is the next number. Run it, show the plan, then repeat with `--yes`. It pushes with the driver's credentials. It signs the tag when signing works. Otherwise it says so and creates the tag unsigned. A "creations being restricted" notice from the remote is the ruleset bypass warning, not a failure. A tag left behind by a failed push is reused if it is annotated and points at the tip.
+**Tag.** `tag <ver> <n> <tip>` guards that the branch did not move, `versionName` matches, the tag is free and `<n>` is the next number. It also refuses when the Kalium pin at the tip differs from the tip of `release/android-cycle-<cycle>`: land the Kalium change by PR and run `bump-kalium` first. Run it, show the plan, then repeat with `--yes`. It pushes with the driver's credentials. It signs the tag when signing works. Otherwise it says so and creates the tag unsigned. A "creations being restricted" notice from the remote is the ruleset bypass warning, not a failure. A tag left behind by a failed push is reused if it is annotated and points at the tip.
 
 **Tag Kalium.** Push the Android tag first, because the Kalium tag follows the commit it pins. Run `tag-kalium <ver> <n>`, then repeat with `--yes` after approval. It creates `android-v<ver>-beta<n>` at the Kalium commit that the Android tag pins, through the API, and checks the result.
 

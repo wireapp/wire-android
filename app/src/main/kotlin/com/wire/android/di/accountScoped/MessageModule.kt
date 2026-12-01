@@ -60,6 +60,7 @@ import com.wire.kalium.logic.feature.message.getPaginatedFlowOfMessagesByConvers
 import com.wire.kalium.logic.feature.message.getPaginatedFlowOfMessagesBySearchQueryAndConversation
 import com.wire.kalium.logic.feature.message.linkpreview.DetectLinkPreviewTargetUseCase
 import com.wire.kalium.logic.feature.message.linkpreview.GenerateLinkPreviewUseCase
+import com.wire.kalium.logic.feature.message.linkpreview.ResolveLinkPreviewImagesUseCase
 import com.wire.kalium.logic.feature.message.observePaginatedImageAssetMessageByConversationId
 import com.wire.kalium.logic.feature.sessionreset.ResetSessionUseCase
 import dev.zacsweers.metro.BindingContainer
@@ -109,6 +110,10 @@ class MessageModule {
     @Provides
     fun provideDetectLinkPreviewTargetUseCase(messageScope: MessageScope): DetectLinkPreviewTargetUseCase =
         messageScope.detectLinkPreviewTarget
+
+    @Provides
+    fun provideResolveLinkPreviewImagesUseCase(messageScope: MessageScope): ResolveLinkPreviewImagesUseCase =
+        messageScope.resolveLinkPreviewImages
 
     @Provides
     fun provideSendEditTextMessageUseCase(messageScope: MessageScope): SendEditTextMessageUseCase =

@@ -78,9 +78,12 @@ v4.37.0-47150-prod-regression-28/10/2026-run-25
 Enter a name to override it. An existing open run with that title is reused;
 otherwise a run is created.
 
-Prod deflake reuses the source run's Testiny title so results update the same
-Testiny run. The manual name input does not override the original title. Wire notifications
-link to the prepared run, including manual deflake; no link appears without a run.
+Manual deflake and automatic retries update the original Testiny run. A different
+`testinyRunName` entered for manual deflake is ignored.
+
+Wire notifications include the Testiny run link when available. If a non-Prod or
+manual deflake link lookup fails, CI warns and continues without the link.
+Prod run preparation must still succeed before tests start.
 
 ## Retry failed tests or run manual deflake
 

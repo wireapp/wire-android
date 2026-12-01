@@ -489,7 +489,14 @@ jobs:
         env:
           TESTINY_RUN_NAME_INPUT: ${{ needs.validate-and-resolve-inputs.outputs.resolvedTestinyRunName }}
           REAL_BUILD_NUMBER: ${{ steps.download_apks.outputs.REAL_BUILD_NUMBER }}
-        run: python3 scripts/qa/android-ui/prepare_testiny_run.py
+          AUTO_TESTINY_RUN: ${{ inputs.autoTestinyRun }}
+        run: |
+          if [[ "${AUTO_TESTINY_RUN}" == "true" ]]; then
+            python3 scripts/qa/android-ui/prepare_testiny_run.py
+          else
+            python3 scripts/qa/android-ui/prepare_testiny_run.py --existing-only ||
+              echo "::warning::Could not resolve the Testiny notification link; continuing tests without it."
+          fi
 
       # Build androidTest APK once and reuse it across selected devices.
       - name: Build test APK (assemble once)
@@ -963,7 +970,9 @@ jobs:
         id: prepare_testiny
         env:
           TESTINY_RUN_NAME_INPUT: ${{ steps.validate_deflake_input.outputs.effectiveTestinyRunName }}
-        run: python3 scripts/qa/android-ui/prepare_testiny_run.py --existing-only
+        run: |
+          python3 scripts/qa/android-ui/prepare_testiny_run.py --existing-only ||
+            echo "::warning::Could not resolve the source Testiny notification link; continuing deflake without it."
 
       - name: Build test APK (assemble once)
         env:

@@ -280,7 +280,11 @@ install_apks_on_devices() {
         exit 1
       fi
       python3 scripts/qa/android-ui/install_apk_xiaomi.py "${serial}" "${TEST_APP_ID}" install -r -t "${TEST_APK_PATH}"
-      ${adb_cmd} install -r -t "${TEST_SERVICES_APK_PATH}"
+      local packages
+      packages="$(${adb_cmd} shell pm list packages | tr -d '\r')"
+      if ! grep -Fxq "package:androidx.test.services" <<< "${packages}"; then
+        ${adb_cmd} install -r -t "${TEST_SERVICES_APK_PATH}"
+      fi
       if [[ -n "${ORCHESTRATOR_APK_PATH:-}" ]]; then
         ${adb_cmd} install -r -t "${ORCHESTRATOR_APK_PATH}" || true
       fi

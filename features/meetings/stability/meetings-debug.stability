@@ -73,7 +73,7 @@ internal fun com.wire.android.feature.meetings.ui.create.MeetingPasswordInput(pa
     - readOnly: STABLE (primitive type)
 
 @Composable
-public fun com.wire.android.feature.meetings.ui.create.NewMeetingContent(state: com.wire.android.feature.meetings.ui.create.NewMeetingState, titleState: androidx.compose.foundation.text.input.TextFieldState, passwordState: androidx.compose.foundation.text.input.TextFieldState, confirmPasswordState: androidx.compose.foundation.text.input.TextFieldState, type: com.wire.android.feature.meetings.ui.create.NewMeetingType, modifier: androidx.compose.ui.Modifier, onGenerateRandomPassword: kotlin.Function0<kotlin.Unit>, onBackPressed: kotlin.Function0<kotlin.Unit>, onParticipantsClicked: kotlin.Function0<kotlin.Unit>, onCreateClicked: kotlin.Function0<kotlin.Unit>, onUpdateClicked: kotlin.Function0<kotlin.Unit>, onStartTimeChanged: kotlin.Function1<@[ParameterName(name = \, onEndTimeChanged: kotlin.Function1<@[ParameterName(name = \, onRepeatingIntervalChanged: kotlin.Function1<@[ParameterName(name = \): kotlin.Unit
+public fun com.wire.android.feature.meetings.ui.create.NewMeetingContent(state: com.wire.android.feature.meetings.ui.create.NewMeetingState.Ready, titleState: androidx.compose.foundation.text.input.TextFieldState, passwordState: androidx.compose.foundation.text.input.TextFieldState, confirmPasswordState: androidx.compose.foundation.text.input.TextFieldState, type: com.wire.android.feature.meetings.ui.create.NewMeetingType, modifier: androidx.compose.ui.Modifier, onGenerateRandomPassword: kotlin.Function0<kotlin.Unit>, onBackPressed: kotlin.Function0<kotlin.Unit>, onParticipantsClicked: kotlin.Function0<kotlin.Unit>, onCreateClicked: kotlin.Function0<kotlin.Unit>, onUpdateClicked: kotlin.Function0<kotlin.Unit>, onStartTimeChanged: kotlin.Function1<@[ParameterName(name = \, onEndTimeChanged: kotlin.Function1<@[ParameterName(name = \, onRepeatingIntervalChanged: kotlin.Function1<@[ParameterName(name = \, hasUnsavedChanges: kotlin.Boolean): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -91,6 +91,7 @@ public fun com.wire.android.feature.meetings.ui.create.NewMeetingContent(state: 
     - onStartTimeChanged: STABLE (function type)
     - onEndTimeChanged: STABLE (function type)
     - onRepeatingIntervalChanged: STABLE (function type)
+    - hasUnsavedChanges: STABLE (primitive type)
 
 @Composable
 public fun com.wire.android.feature.meetings.ui.create.NewMeetingErrorDialog(error: com.wire.android.feature.meetings.ui.create.NewMeetingState.SubmitError, type: com.wire.android.feature.meetings.ui.create.NewMeetingType, isSubmitting: kotlin.Boolean, onDismiss: kotlin.Function0<kotlin.Unit>, onRetryUpdateConversationName: kotlin.Function1<@[ParameterName(name = \, contacts: kotlin.collections.List<com.wire.android.model.Contact>): kotlin.Unit
@@ -105,20 +106,25 @@ public fun com.wire.android.feature.meetings.ui.create.NewMeetingErrorDialog(err
     - contacts: RUNTIME (requires runtime check)
 
 @Composable
-internal fun com.wire.android.feature.meetings.ui.create.NewMeetingParticipantsRouteContent(newMeetingViewModel: com.wire.android.feature.meetings.ui.create.NewMeetingViewModel, onNavigateBack: kotlin.Function0<kotlin.Unit>, onOpenUserProfile: kotlin.Function1<com.wire.kalium.logic.data.id.QualifiedID, kotlin.Unit>): kotlin.Unit
+internal fun com.wire.android.feature.meetings.ui.create.NewMeetingParticipantsRouteContent(state: com.wire.android.feature.meetings.ui.create.NewMeetingState.Ready, onClose: kotlin.Function0<kotlin.Unit>, onSelect: kotlin.Function0<kotlin.Unit>, onOpenUserProfile: kotlin.Function1<com.wire.kalium.logic.data.id.QualifiedID, kotlin.Unit>, onEmailChecked: kotlin.Function2<kotlin.Boolean, kotlin.String, kotlin.Unit>, onContactChecked: kotlin.Function2<kotlin.Boolean, com.wire.android.model.Contact, kotlin.Unit>, onGroupChecked: kotlin.Function2<kotlin.Boolean, com.wire.android.search.groups.SearchGroup, kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
-    - newMeetingViewModel: UNKNOWN (interface or non-final class; concrete implementation unknown)
-    - onNavigateBack: STABLE (function type)
+    - state: STABLE (marked @Stable or @Immutable)
+    - onClose: STABLE (function type)
+    - onSelect: STABLE (function type)
     - onOpenUserProfile: STABLE (function type)
+    - onEmailChecked: STABLE (function type)
+    - onContactChecked: STABLE (function type)
+    - onGroupChecked: STABLE (function type)
 
 @Composable
-private fun com.wire.android.feature.meetings.ui.create.ParticipantsInput(participants: kotlinx.collections.immutable.ImmutableSet<com.wire.android.model.Contact>, onClick: kotlin.Function0<kotlin.Unit>): kotlin.Unit
+private fun com.wire.android.feature.meetings.ui.create.ParticipantsInput(participants: kotlinx.collections.immutable.ImmutableSet<com.wire.android.model.Contact>, emails: kotlin.collections.Set<kotlin.String>, onClick: kotlin.Function0<kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
     - participants: STABLE (known stable type)
+    - emails: RUNTIME (requires runtime check)
     - onClick: STABLE (function type)
 
 @Composable

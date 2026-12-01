@@ -457,7 +457,7 @@ jobs:
         run: make qa-ui-setup cmd=resolve-flavor
 
       - name: Configure AWS credentials (for S3)
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -757,6 +757,8 @@ jobs:
           RUN_NUMBER: ${{ github.run_number }}
           RESOLVED_TAGS: ${{ needs.validate-and-resolve-inputs.outputs.resolvedTags }}
           APK_NAME: ${{ env.NEW_APK_NAME }}
+          REPORT_PUBLICATION_OUTCOME: ${{ steps.publish_allure_report.outcome }}
+          PRIVATE_EVIDENCE_URL: ${{ steps.publish_allure_report.outputs.private_evidence_url }}
           ALLURE_REPORT_URL: ${{ steps.publish_allure_report.outputs.allure_report_url }}
           TESTS_PASSED: ${{ steps.summarize_allure_results.outputs.passed }}
           TESTS_FAILED: ${{ steps.summarize_allure_results.outputs.failed }}
@@ -931,7 +933,7 @@ jobs:
         run: make qa-ui-setup cmd=resolve-flavor
 
       - name: Configure AWS credentials (for S3)
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -1218,6 +1220,8 @@ jobs:
           RUN_NUMBER: ${{ github.run_number }}
           RESOLVED_TAGS: ${{ steps.validate_deflake_input.outputs.tags }}
           APK_NAME: ${{ env.NEW_APK_NAME }}
+          REPORT_PUBLICATION_OUTCOME: ${{ steps.publish_allure_report.outcome }}
+          PRIVATE_EVIDENCE_URL: ${{ steps.publish_allure_report.outputs.private_evidence_url }}
           ALLURE_REPORT_URL: ${{ steps.publish_allure_report.outputs.allure_report_url }}
           TESTS_SELECTED: ${{ steps.summarize_allure_results.outputs.selected }}
           TESTS_MISSING: ${{ steps.summarize_allure_results.outputs.missing }}

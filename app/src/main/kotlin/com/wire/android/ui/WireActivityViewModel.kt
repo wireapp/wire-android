@@ -50,8 +50,10 @@ import com.wire.android.ui.common.dialogs.CustomServerDetailsDialogState
 import com.wire.android.ui.common.dialogs.CustomServerDialogState
 import com.wire.android.ui.common.dialogs.CustomServerNoNetworkDialogState
 import com.wire.android.ui.joinConversation.JoinConversationViaCodeState
+import com.wire.android.ui.joinMeeting.MeetingJoinLink
 import com.wire.android.ui.sharing.sharingUris
 import com.wire.android.ui.sharing.shouldRejectSharingIntent
+import com.wire.android.ui.userprofile.qr.profileLinkShareOrigin
 import com.wire.android.ui.theme.Accent
 import com.wire.android.ui.theme.ThemeOption
 import com.wire.android.util.BackendSupportConfig
@@ -92,6 +94,7 @@ import com.wire.kalium.logic.feature.session.ObserveSessionsUseCase
 import com.wire.kalium.logic.feature.user.SelfServerConfigUseCase
 import com.wire.kalium.logic.feature.user.screenshotCensoring.ObserveScreenshotCensoringConfigResult
 import com.wire.kalium.logic.feature.user.webSocketStatus.ObservePersistentWebSocketConnectionStatusUseCase
+import com.wire.navigation.WireNavEntryId
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -110,10 +113,10 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.time.Instant
 import kotlinx.serialization.json.Json
 import java.io.InputStream
 import java.io.InputStreamReader
+import kotlin.time.Instant
 
 @Suppress("LongParameterList", "TooManyFunctions", "LargeClass")
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -468,7 +471,7 @@ class WireActivityViewModel @Inject constructor(
         }
     }
 
-    @Suppress("ComplexMethod")
+    @Suppress("ComplexMethod", "LongMethod")
     fun handleDeepLink(
         intent: Intent?,
         providerAuthority: String? = null,
@@ -490,6 +493,7 @@ class WireActivityViewModel @Inject constructor(
                 is DeepLinkResult.CustomServerConfig -> onCustomServerConfig(result.url, result.loginType)
                 is DeepLinkResult.SwitchAccountFailure.OngoingCall -> sendAction(ShowToast(R.string.cant_switch_account_in_call))
                 is DeepLinkResult.SwitchAccountFailure.Unknown -> appLogger.e("unknown deeplink failure")
+                is DeepLinkResult.JoinMeeting -> onMeetingInviteDeepLink(result)
                 is DeepLinkResult.JoinConversation -> onConversationInviteDeepLink(
                     result.code,
                     result.key,
@@ -520,7 +524,12 @@ class WireActivityViewModel @Inject constructor(
                         sendAction(ShowToast(R.string.public_share_ignored_wire_internal_files))
                         return@launch
                     }
-                    sendAction(OnShowImportMediaScreen(isSharedFromWire = hasTrustedWireShareCaller))
+                    sendAction(
+                        OnShowImportMediaScreen(
+                            isSharedFromWire = hasTrustedWireShareCaller,
+                            profileLinkShareOrigin = intent?.profileLinkShareOrigin(),
+                        )
+                    )
                 }
                 DeepLinkResult.Unknown -> {
                     sendAction(OnUnknownDeepLink)
@@ -885,6 +894,35 @@ class WireActivityViewModel @Inject constructor(
         is CurrentScreen.AuthRelated,
         is CurrentScreen.SomeOther -> true
     }
+
+    fun onJoinMeetingFlowCompleted(link: MeetingJoinLink, joined: Boolean) {
+        if (globalAppState.meetingJoinLink != link) return
+        updateGlobalAppState { it.copy(meetingJoinLink = null) }
+        if (joined) {
+            viewModelScope.launch {
+                val sessionId = link.targetSessionId ?: currentValidUserId() ?: return@launch
+                if (currentValidUserId() == sessionId) {
+                    sendAction(OpenMeetings(DeepLinkResult.OpenMeetings(sessionId)))
+                    sendAction(ShowToast(R.string.join_meeting_success))
+                }
+            }
+        }
+    }
+
+    private suspend fun onMeetingInviteDeepLink(link: DeepLinkResult.JoinMeeting) {
+        val sessionId = currentValidUserId() ?: return
+        if (link.targetSessionId != null && link.targetSessionId != sessionId) return
+        updateGlobalAppState {
+            it.copy(
+                meetingJoinLink = MeetingJoinLink(
+                    code = link.code,
+                    key = link.key,
+                    domain = link.domain,
+                    targetSessionId = sessionId,
+                )
+            )
+        }
+    }
 }
 
 sealed class CurrentSessionErrorState {
@@ -956,6 +994,7 @@ data class GlobalAppState(
     val isSessionTransitionInProgress: Boolean = false,
     val sessionTransitionReason: SessionTransitionReason? = null,
     val pendingRemovedClientRecovery: PendingRemovedClientRecovery? = null,
+    val meetingJoinLink: MeetingJoinLink? = null,
 )
 
 data class PendingRemovedClientRecovery(
@@ -1009,7 +1048,10 @@ sealed interface WireActivityViewAction
 internal data class OpenConversation(val result: DeepLinkResult.OpenConversation) : WireActivityViewAction
 internal data class OpenMeetings(val result: DeepLinkResult.OpenMeetings) : WireActivityViewAction
 internal data class OpenDriveFiles(val result: DeepLinkResult.OpenDriveFiles) : WireActivityViewAction
-internal data class OnShowImportMediaScreen(val isSharedFromWire: Boolean = false) : WireActivityViewAction
+internal data class OnShowImportMediaScreen(
+    val isSharedFromWire: Boolean = false,
+    val profileLinkShareOrigin: WireNavEntryId? = null,
+) : WireActivityViewAction
 internal data object OnAuthorizationNeeded : WireActivityViewAction
 internal data object OnUnknownDeepLink : WireActivityViewAction
 internal data class OnMigrationLogin(val result: DeepLinkResult.MigrationLogin) : WireActivityViewAction

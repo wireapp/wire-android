@@ -19,6 +19,7 @@ package com.wire.android.tests.core.pages
 
 import android.os.Build
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -27,14 +28,30 @@ import uiautomatorutils.UiWaitUtils
 
 data class ChromePage(private val device: UiDevice) {
 
+    private val profileInvitationText = UiSelectorParams(text = "You have been invited to view a user profile in Wire")
+    private val openInAppButton = UiSelectorParams(text = "Open in App")
     private val useWithoutAccountLocator = UiSelectorParams(text = "Use without an account")
     private val noThanksLocator = UiSelectorParams(textMatches = "No,? thanks")
     private val declineCookiesLocator = UiSelectorParams(text = "Decline")
+    private val chromeMenu = UiSelectorParams(resourceId = "com.android.chrome:id/menu_button")
+    private val findInPageOption = UiSelectorParams(text = "Find in page")
+    private val findQuery = UiSelectorParams(resourceId = "com.android.chrome:id/find_query")
+    private val findStatusResourceId = "com.android.chrome:id/find_status"
+    private val closeFindButton = UiSelectorParams(resourceId = "com.android.chrome:id/close_find_button")
     private val networkQualityArticleTitle = UiSelectorParams(textContains = "Check network quality")
     private val sharedDriveArticleTitle = UiSelectorParams(textContains = "Use Drive in conversations")
     private val globalDriveArticleTitle = UiSelectorParams(
         textContains = "Access all files shared across conversations (Drive)"
     )
+
+    fun tapOpenInAppOnProfileLinkPage(): ChromePage {
+        UiWaitUtils.waitElement(
+            profileInvitationText,
+            timeout = UiWaitUtils.VERY_LONG_TIMEOUT
+        )
+        UiWaitUtils.waitElement(openInAppButton).click()
+        return this
+    }
 
     fun clickUseWithoutAccount(): ChromePage {
         UiWaitUtils.waitElement(useWithoutAccountLocator).click()
@@ -130,8 +147,8 @@ data class ChromePage(private val device: UiDevice) {
             UiSelectorParams(resourceId = "com.android.chrome:id/url_bar", textContains = fileName),
             timeout = UiWaitUtils.VERY_LONG_TIMEOUT
         )
-        UiWaitUtils.waitElement(UiSelectorParams(text = expectedText), timeout = UiWaitUtils.VERY_LONG_TIMEOUT)
         assertEquals("The HTML file is not open in Chrome", "com.android.chrome", device.currentPackageName)
+        assertFileContentInChrome(expectedText)
         return this
     }
 
@@ -145,9 +162,26 @@ data class ChromePage(private val device: UiDevice) {
             UiSelectorParams(resourceId = "com.android.chrome:id/url_bar", textContains = fileName),
             timeout = UiWaitUtils.SHORT_TIMEOUT
         )
-        UiWaitUtils.waitElement(UiSelectorParams(textContains = expectedText), timeout = UiWaitUtils.SHORT_TIMEOUT)
         assertEquals("The TXT file is not open in Chrome", "com.android.chrome", device.currentPackageName)
+        assertFileContentInChrome(expectedText)
         return this
+    }
+
+    // Chrome 158 can render file content without exposing its text to UIAutomator.
+    // Native Find in page still verifies the expected text in the opened HTML or TXT file.
+    private fun assertFileContentInChrome(expectedText: String) {
+        UiWaitUtils.waitElement(chromeMenu).click()
+        UiWaitUtils.waitElement(findInPageOption).click()
+        val query = UiWaitUtils.waitElement(findQuery)
+        query.text = ""
+        UiWaitUtils.waitUntilGoneOrThrow(
+            selector = By.res(findStatusResourceId),
+            timeout = UiWaitUtils.DEFAULT_TIMEOUT,
+            errorMessage = "Chrome did not clear the previous Find in page result"
+        )
+        query.text = expectedText
+        UiWaitUtils.waitElement(UiSelectorParams(resourceId = findStatusResourceId, textMatches = "1\\s*/\\s*1"))
+        UiWaitUtils.waitElement(closeFindButton).click()
     }
 
     fun assertNetworkQualitySupportArticleVisible(): ChromePage {

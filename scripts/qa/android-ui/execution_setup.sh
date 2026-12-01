@@ -244,38 +244,71 @@ install_apks_on_devices() {
   local packages_to_uninstall="${PACKAGES_TO_UNINSTALL:-}"
   read -ra PACKAGES <<< "${packages_to_uninstall}"
 
+  # Background subshell keeps errexit active; conditional function calls would disable it.
+  local ready_devices="" ready_count=0 failed_count=0 failed_models=""
   read -ra DEVICES <<< "${DEVICE_LIST}"
   for serial in "${DEVICES[@]}"; do
-    local adb_cmd="adb -s ${serial}"
-    ${adb_cmd} wait-for-device
+    (
+      set -euo pipefail
+      local adb_cmd="adb -s ${serial}"
+      ${adb_cmd} wait-for-device
 
-    local installed
-    installed="$(${adb_cmd} shell pm list packages || true)"
-    # Remove every flavor variant the runner config says can conflict so the
-    # device starts from one predictable app installation state.
-    for pkg in "${PACKAGES[@]}"; do
-      if [[ -n "${pkg}" ]] && echo "${installed}" | grep -qx "package:${pkg}"; then
-        ${adb_cmd} uninstall "${pkg}" || true
+      local installed
+      installed="$(${adb_cmd} shell pm list packages || true)"
+      # Remove every flavor variant the runner config says can conflict so the
+      # device starts from one predictable app installation state.
+      for pkg in "${PACKAGES[@]-}"; do
+        if [[ -n "${pkg}" ]] && echo "${installed}" | grep -qx "package:${pkg}"; then
+          ${adb_cmd} uninstall "${pkg}" || true
+        fi
+      done
+
+      if [[ "${IS_UPGRADE:-}" == "true" ]]; then
+        : "${OLD_APK_PATH:?OLD_APK_PATH missing for upgrade}"
+        # Keep both APK files available on the device for the in-test upgrade
+        # flow. Remove stale copies first so retries do not reuse an older file.
+        ${adb_cmd} shell rm -f "${new_apk_device_path}" "${old_apk_device_path}" || true
+        ${adb_cmd} push "${OLD_APK_PATH}" "${old_apk_device_path}" >/dev/null
+        ${adb_cmd} push "${NEW_APK_PATH}" "${new_apk_device_path}" >/dev/null
       fi
-    done
+      # Always install the selected new APK during general setup. The upgrade
+      # phase explicitly reinstalls the old device-side APK before instrumentation.
+      python3 scripts/qa/android-ui/install_apk_xiaomi.py "${serial}" "${APP_ID}" install -r "${NEW_APK_PATH}"
 
-    if [[ "${IS_UPGRADE:-}" == "true" ]]; then
-      : "${OLD_APK_PATH:?OLD_APK_PATH missing for upgrade}"
-      # Keep both APK files available on the device for the in-test upgrade
-      # flow. Remove stale copies first so retries do not reuse an older file.
-      ${adb_cmd} shell rm -f "${new_apk_device_path}" "${old_apk_device_path}" || true
-      ${adb_cmd} push "${OLD_APK_PATH}" "${old_apk_device_path}" >/dev/null
-      ${adb_cmd} push "${NEW_APK_PATH}" "${new_apk_device_path}" >/dev/null
-    fi
-    # Always install the selected new APK during general setup. The upgrade
-    # phase explicitly reinstalls the old device-side APK before instrumentation.
-    python3 scripts/qa/android-ui/install_apk_xiaomi.py "${serial}" "${APP_ID}" install -r "${NEW_APK_PATH}"
-
-    if ! ${adb_cmd} shell pm list packages | grep -qx "package:${APP_ID}"; then
-      echo "ERROR: '${APP_ID}' not installed on ${serial}."
-      exit 1
+      if ! ${adb_cmd} shell pm list packages | tr -d '\r' | grep -qx "package:${APP_ID}"; then
+        echo "ERROR: '${APP_ID}' not installed on ${serial}."
+        exit 1
+      fi
+      python3 scripts/qa/android-ui/install_apk_xiaomi.py "${serial}" "${TEST_APP_ID}" install -r -t "${TEST_APK_PATH}"
+      ${adb_cmd} install -r -t "${TEST_SERVICES_APK_PATH}"
+      if [[ -n "${ORCHESTRATOR_APK_PATH:-}" ]]; then
+        ${adb_cmd} install -r -t "${ORCHESTRATOR_APK_PATH}" || true
+      fi
+    ) &
+    local setup_pid=$!
+    if wait "${setup_pid}"; then
+      ready_devices="${ready_devices:+${ready_devices} }${serial}"
+      ready_count=$((ready_count + 1))
+    else
+      failed_count=$((failed_count + 1))
+      local model
+      model="$(adb -s "${serial}" shell getprop ro.product.model 2>/dev/null | tr -d '\r\n' || true)"
+      model="${model:-Unknown device}"
+      failed_models="${failed_models:+${failed_models}, }${model}"
+      echo "::warning::Device ${serial} failed installation and will receive no tests. See installation output above."
     fi
   done
+  {
+    echo "DEVICE_LIST=${ready_devices}"
+    echo "DEVICE_COUNT=${ready_count}"
+    echo "DEVICE_SETUP_FAILURES=${failed_count}"
+    echo "DEVICE_SETUP_TOTAL=${#DEVICES[@]}"
+    echo "DEVICE_SETUP_EXCLUDED=${failed_models}"
+  } >> "$GITHUB_ENV"
+  if (( ${ready_count} == 0 )); then
+    echo "ERROR: No devices completed installation."
+    exit 1
+  fi
 }
 
 fetch_runtime_secrets() {

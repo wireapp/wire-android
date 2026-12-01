@@ -79,7 +79,8 @@ Enter a name to override it. An existing open run with that title is reused;
 otherwise a run is created.
 
 Prod deflake reuses the source run's Testiny title so results update the same
-Testiny run. The manual name input does not override the original title.
+Testiny run. The manual name input does not override the original title. Wire notifications
+link to the prepared run, including manual deflake; no link appears without a run.
 
 ## Retry failed tests or run manual deflake
 
@@ -262,3 +263,12 @@ instrumentation:
 ```bash
 python3 -B -m unittest discover -s scripts/qa/android-ui -p 'test_*.py'
 ```
+
+### Device installation failures
+
+Before sharding, setup installs Wire, the test APK and required Test Services on each
+selected device. Devices whose setup fails are excluded from `DEVICE_LIST` and
+`DEVICE_COUNT`; tests are distributed across the remaining devices. No ready devices
+stops execution. If the remaining tests pass, the job succeeds and the Wire notification
+warns how many devices ran and which models were excluded. Test failures still fail the job. Installation
+errors remain in the setup step logs. Optional Orchestrator behavior is unchanged.

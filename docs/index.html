@@ -1196,6 +1196,65 @@ not require the build job. See the <a href="../../scripts/dev/README_FIREBASE_DI
                 </div>
             </div>
             
+            <div class="panel panel-default">
+                <div class="panel-heading adr-accepted">
+                    <h4 class="panel-title">
+                        <a data-toggle="collapse" href="#collapse21">21. Shard UI tests on Gradle Managed Devices</a>
+
+                        
+                        <i class="adr-icon fas fa-fw fa-check"></i>
+                        
+
+                    </h4>
+                </div>
+                <div id="collapse21" class="panel-collapse collapse">
+                    <div class="panel-body"><h1>21. Shard UI tests on Gradle Managed Devices</h1>
+<p>Date: 2026-12-01</p>
+<h2>Status</h2>
+<p>Accepted</p>
+<h2>Context</h2>
+<p>The <code>UI Tests / ui-tests (31)</code> job runs <code>app/src/androidTest</code> on every PR, merge-queue run, develop push, and release build. It runs on a <code>warp-ubuntu-2404-x64-8x</code> runner with nested virtualization. It is the longest job in the PR checks.</p>
+<p>The job time grew with the suite. The runner did not get slower:</p>
+<p>| Run | Tests | Test phase |
+|---|---|---|
+| 2026-10-09 | 71 | 3.1 min |
+| 2026-11-30 | 230 | 12.0 min |</p>
+<p>The median job time went from 13.3 min to 22.9 min. #5605 moved the APK build out of the emulator step, but the job total did not change.</p>
+<p>The job ran one emulator with 2 cores, on a runner with 8 vCPUs, so the tests ran one at a time. Each test already runs in its own process through AndroidX Test Orchestrator with <code>clearPackageData=true</code>, so tests do not share app state.</p>
+<p>We looked at three other ways to run tests in parallel:</p>
+<ul>
+<li>Start several emulators with <code>reactivecircus/android-emulator-runner</code>. <code>connectedDevDebugAndroidTest</code> runs the full suite on each connected device. A split needs one Gradle run per device, and concurrent runs in one project directory compete for Gradle locks. Calling <code>adb shell am instrument</code> directly loses the JUnit XML and HTML reports.</li>
+<li>Run one shard per runner in a job matrix. Each shard repeats about 9 min of checkout, cache restore, and build, so the total Warp minutes go up.</li>
+<li>Use Marathon or Flank. Both add a tool and a config file. Gradle Managed Devices does the same job inside the Android Gradle Plugin.</li>
+</ul>
+<p>The Firebase Test Lab plugin for managed devices (<code>com.google.firebase.testlab</code>) runs tests on remote devices. It uploads the APKs to Google, so we did not consider it.</p>
+<h2>Decision</h2>
+<p>Run the UI tests on a local Gradle Managed Device with three shards, on the same runner.</p>
+<ul>
+<li><code>app/build.gradle.kts</code> declares one managed device, <code>pixel6Api31</code>. It is a Pixel 6 on API 31 with the <code>aosp-atd</code> image. Gradle starts one emulator per device per shard, so one device with three shards starts three emulators.</li>
+<li><code>make ui-tests</code> runs <code>:app:pixel6Api31DevDebugAndroidTest</code>. CI passes <code>-Pandroid.experimental.androidTest.numManagedDeviceShards</code> and <code>-Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect</code>.</li>
+<li><code>gradle-run-ui-tests.yml</code> takes a <code>shards</code> input. The default is 3. A <code>workflow_dispatch</code> trigger lets us try other shard counts.</li>
+<li>The emulator stays pinned to build <code>16428233</code>, because 37.2.13 disconnects during instrumentation tests. The job installs the emulator with <code>sdkmanager</code> and then unzips the pinned build over it. Gradle Managed Devices needs the <code>emulator/package.xml</code> that <code>sdkmanager</code> writes. The job fails if a different emulator build is installed.</li>
+<li>The job caches <code>~/.android/avd/gradle-managed</code> and the API 31 <code>aosp_atd</code> system image. The cache key includes the emulator build and the Android Gradle Plugin version.</li>
+<li><code>runAcceptanceTests</code> still runs <code>:app:connectedDevDebugAndroidTest</code>, because the Jenkins scripts <code>AR-builder.groovy</code> and <code>docker-agent/builder.sh</code> call it. <code>make ui-tests/connected</code> runs it.</li>
+<li>Results go to <code>app/build/outputs/androidTest-results/managedDevice/debug/flavors/dev/pixel6Api31/</code>, with one JUnit XML file per shard. The artifact names <code>ui-test-diagnostics-31-&lt;suffix&gt;</code> and <code>integration-tests-android_&lt;sha&gt;-&lt;suffix&gt;</code> do not change.</li>
+</ul>
+<p>The change meets its goal when the median UI test job time is 14 min or less over 20 develop push runs, with no more failures than in the 20 runs before.</p>
+<h2>Consequences</h2>
+<ul>
+<li>A local three-shard run passed all 225 testcases, with the same names as the CI run on develop at 2026-11-30. The shards took 195 s, 157 s, and 220 s.</li>
+<li>More tests add less job time, because each shard runs about a third of the suite.</li>
+<li>Three emulators use more memory than one. The 8x runner has 32 GB. If memory runs out, lower the shard count.</li>
+<li>The shard property has <code>experimental</code> in its name. An Android Gradle Plugin upgrade can change or drop it. Check it at each upgrade.</li>
+<li>Sharding splits by test, not by class. <code>MessageOptionsKeyboardTest</code> has 104 parameterized tests, and the shards share them.</li>
+<li>The test reports moved. The zip now holds <code>acceptanceTests/flavors/dev/pixel6Api31/</code> and <code>acceptanceTests/flavors/dev/allDevices/</code>. A code search of the wireapp organization found nothing that reads the old layout.</li>
+<li>Local runs need no connected device. <code>make ui-tests</code> starts its own emulator. On Apple silicon it uses the <code>arm64-v8a</code> image.</li>
+<li>The per-test Orchestrator restart still adds about 1.8 s per test. Reducing it is separate work.</li>
+</ul>
+</div>
+                </div>
+            </div>
+            
         </div>
         <footer>
             Generated with &lt;3 using ADR Viewer

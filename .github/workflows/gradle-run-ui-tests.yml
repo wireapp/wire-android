@@ -100,7 +100,9 @@ jobs:
       - name: Set up managed device
         run: |
           ./gradlew :app:pixel6Api31Setup -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
-          "${ANDROID_HOME}/emulator/emulator" -version | grep -q "${EMULATOR_BUILD}" || {
+          # Read the build id from the package metadata: `emulator -version` starts the windowed qemu,
+          # which needs libpulse. The managed device runs -no-window, so it uses the headless qemu.
+          grep -qx "Pkg.BuildId=${EMULATOR_BUILD}" "${ANDROID_HOME}/emulator/source.properties" || {
             echo "::error::Emulator build ${EMULATOR_BUILD} is not the one installed"; exit 1; }
         env:
           GITHUB_USER: ${{ github.actor }}

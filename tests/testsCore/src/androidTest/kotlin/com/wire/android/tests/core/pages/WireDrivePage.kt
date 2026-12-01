@@ -24,6 +24,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
+import io.qameta.allure.kotlin.Allure
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -57,6 +58,8 @@ data class WireDrivePage(private val device: UiDevice) {
     private val fileList = By.scrollable(true)
     private val pdfFileName = By.text(Pattern.compile(".*\\.pdf"))
     private val loadingFiles = By.text("Loading files…")
+    private val fileListError = By.text("The list of files couldn't be loaded. Please try again.")
+    private val reloadButton = UiSelectorParams(text = "Reload")
 
     fun assertDrivePageVisible(): WireDrivePage {
         UiWaitUtils.waitElement(mainNavigationButton)
@@ -272,6 +275,19 @@ data class WireDrivePage(private val device: UiDevice) {
             1,
             device.findObjects(By.text(folderName)).size
         )
+        return this
+    }
+
+    //  Recovery for the intermittent Shared Drive list error: reload once, then keep the normal file assertions.
+    fun reloadFileListIfErrorShown(fileName: String): WireDrivePage {
+        UiWaitUtils.retryUntilTimeout(UiWaitUtils.MEDIUM_TIMEOUT) {
+            device.hasObject(By.text(fileName)) || device.hasObject(fileListError)
+        }
+        if (device.hasObject(fileListError)) {
+            Allure.step("Shared Drive could not load its file list; tap Reload once") {
+                UiWaitUtils.waitElement(reloadButton).click()
+            }
+        }
         return this
     }
 

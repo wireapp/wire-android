@@ -3782,11 +3782,31 @@ public fun com.wire.android.ui.edit.EditMessageMenuOption(onEditItemClick: kotli
     - onEditItemClick: STABLE (function type)
 
 @Composable
+private fun com.wire.android.ui.edit.EditorWebView(editorUrl: kotlin.String, onClose: kotlin.Function0<kotlin.Unit>, onTitle: kotlin.Function1<kotlin.String, kotlin.Unit>, onProgress: kotlin.Function1<kotlin.Float, kotlin.Unit>, onCreated: kotlin.Function1<android.webkit.WebView, kotlin.Unit>, modifier: androidx.compose.ui.Modifier): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - editorUrl: STABLE (String is immutable)
+    - onClose: STABLE (function type)
+    - onTitle: STABLE (function type)
+    - onProgress: STABLE (function type)
+    - onCreated: STABLE (function type)
+    - modifier: STABLE (marked @Stable or @Immutable)
+
+@Composable
 public fun com.wire.android.ui.edit.MessageDetailsMenuOption(onMessageDetailsClick: kotlin.Function0<kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
     - onMessageDetailsClick: STABLE (function type)
+
+@Composable
+private fun com.wire.android.ui.edit.OnlineEditorScreen(editorUrl: kotlin.String, onClose: kotlin.Function0<kotlin.Unit>): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - editorUrl: STABLE (String is immutable)
+    - onClose: STABLE (function type)
 
 @Composable
 public fun com.wire.android.ui.edit.OpenAssetExternallyOption(onOpenClick: kotlin.Function0<kotlin.Unit>): kotlin.Unit

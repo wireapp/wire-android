@@ -25,6 +25,16 @@ import uiautomatorutils.UiSelectorParams
 import uiautomatorutils.UiWaitUtils
 
 data class DocumentEditorPage(private val device: UiDevice) {
+    private val closeEditorButton = UiSelectorParams(description = "Close")
+    private val closeChromeTabButton = UiSelectorParams(description = "Close tab")
+    private val readOnlyIndicator = UiSelectorParams(textMatches = "Read[ -]only")
+
+    fun assertReadOnlyDocumentVisible(): DocumentEditorPage {
+        UiWaitUtils.waitElement(readOnlyIndicator)
+        documentTextBounds()
+        return this
+    }
+
     fun captureDocumentScreenshot(): Bitmap = captureRenderedDocumentScreenshot(documentTextBounds())
 
     fun assertDocumentMatchesScreenshot(expected: Bitmap): DocumentEditorPage {
@@ -55,7 +65,10 @@ data class DocumentEditorPage(private val device: UiDevice) {
     }
 
     fun closeEditor(): DocumentEditorPage {
-        UiWaitUtils.waitElement(UiSelectorParams(description = "Close tab")).click()
+        // Current builds embed the editor in Wire; older builds open a Chrome tab.
+        val closeButton = UiWaitUtils.waitAnyVisible(listOf(closeEditorButton, closeChromeTabButton))
+            ?: throw AssertionError("Neither the Wire editor Close button nor Chrome Close tab button is visible")
+        closeButton.click()
         return this
     }
 }

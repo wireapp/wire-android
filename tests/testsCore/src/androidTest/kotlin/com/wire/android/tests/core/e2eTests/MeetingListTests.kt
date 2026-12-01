@@ -29,7 +29,7 @@ import kotlin.time.Duration.Companion.seconds
 @RunWith(AndroidJUnit4::class)
 @Suppress("TooManyFunctions", "MagicNumber")
 class MeetingListTests : BaseMeetingUiTest() {
-    @TestCaseId("TC-12041")
+    @TestCaseId("TC-12826")
     @Category("regression", "RC", "meetings")
     @Test
     fun givenNoMeetings_whenOpeningMeetings_thenEmptyStateIsResponsive() {
@@ -54,7 +54,7 @@ class MeetingListTests : BaseMeetingUiTest() {
         }
     }
 
-    @TestCaseId("TC-12042", "TC-12050")
+    @TestCaseId("TC-12827", "TC-12831")
     @Category("regression", "RC", "meetings")
     @Test
     fun givenInvitedScheduledAndRecurringMeetings_whenOpeningList_thenLocalGroupingOrderAndDetailsAreCorrect() {
@@ -97,7 +97,7 @@ class MeetingListTests : BaseMeetingUiTest() {
         }
     }
 
-    @TestCaseId("TC-12044")
+    @TestCaseId("TC-12828")
     @Category("regression", "RC", "meetings")
     @Test
     fun givenCompletedMeetingToday_whenLocalMidnightPasses_thenOnlyTheOldMeetingDisappears() {
@@ -138,7 +138,7 @@ class MeetingListTests : BaseMeetingUiTest() {
         }
     }
 
-    @TestCaseId("TC-12045")
+    @TestCaseId("TC-12829")
     @Category("regression", "RC", "meetings")
     @Test
     fun givenMoreThanInitialPageOfMeetings_whenScrolling_thenAllMeetingsLoadInOrderWithoutDuplicatesOrJumps() {
@@ -169,7 +169,7 @@ class MeetingListTests : BaseMeetingUiTest() {
         }
     }
 
-    @TestCaseId("TC-12047")
+    @TestCaseId("TC-12830")
     @Category("regression", "RC", "meetings")
     @Test
     fun givenMeetingListIsActive_whenHostCreatesUpdatesDeletesAndChangesWhileBackgrounded_thenListSynchronizes() {
@@ -225,7 +225,7 @@ class MeetingListTests : BaseMeetingUiTest() {
 
     // Per-app locale switching requires Android 13; CI assigns this test to a compatible phone.
     @Tag(key = "minSdk", value = "33")
-    @TestCaseId("TC-12051")
+    @TestCaseId("TC-12832")
     @Category("regression", "RC", "meetings")
     @Test
     fun givenOneMeeting_whenAppLocaleChangesFromGermanToUs_thenFormattingChangesButOccurrenceDoesNot() {
@@ -263,7 +263,7 @@ class MeetingListTests : BaseMeetingUiTest() {
         }
     }
 
-    @TestCaseId("TC-12053", "TC-12055")
+    @TestCaseId("TC-12833", "TC-12834")
     @Category("regression", "RC", "meetings")
     @Test
     fun givenUpcomingMeetings_whenCountdownReachesStartAndAppReturnsFromBackground_thenJoinStateIsCurrent() {

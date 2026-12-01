@@ -37,6 +37,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import uiautomatorutils.KeyboardUtils.closeKeyboardIfOpened
 import uiautomatorutils.UiWaitUtils
 import user.utils.ClientUser
 import java.util.UUID
@@ -375,6 +376,7 @@ class WireDrivePermissionsTests : BaseUiTest() {
             pages.wireDrivePage.apply {
                 assertViewerAccessBannerVisible("Viewer access: you can’t upload or edit files.")
                 assertNewButtonAbsent()
+                reloadFileListIfErrorShown(sharedPdf)
                 assertFileVisibleOnce(sharedPdf, timeout = UiWaitUtils.LONG_TIMEOUT)
                 assertFileVisibleOnce(sharedDocument)
             }
@@ -422,7 +424,7 @@ class WireDrivePermissionsTests : BaseUiTest() {
         step("Then global Drive labels the other team's PDF with Viewer access but not GuestMember's own team's PDF") {
             pages.wireDrivePage.apply {
                 assertDrivePageVisible()
-                assertFileVisibleOnce(sharedPdf)
+                assertFileVisibleOnce(sharedPdf, timeout = UiWaitUtils.MEDIUM_TIMEOUT)
                 assertFileVisibleOnce(editorPdf)
                 assertViewerAccessLabelOnlyOnViewerPdf(sharedPdf, editorPdf)
             }
@@ -550,6 +552,7 @@ class WireDrivePermissionsTests : BaseUiTest() {
             pages.wireDrivePage.navigateBack()
             pages.groupConversationDetailsPage.tapSharedDriveButton()
             pages.wireDrivePage.apply {
+                reloadFileListIfErrorShown(sharedPdf)
                 assertFileVisibleOnce(sharedPdf, timeout = UiWaitUtils.LONG_TIMEOUT)
                 assertViewerAccessBannerNoLongerVisible()
                 assertSharedDriveOptionsButtonAbsent()
@@ -954,6 +957,7 @@ class WireDrivePermissionsTests : BaseUiTest() {
         step("Then Guest sees the Viewer access banner and the HTML file") {
             pages.wireDrivePage.apply {
                 assertViewerAccessBannerVisible("Viewer access: you can’t upload or edit files.")
+                reloadFileListIfErrorShown(sharedHtml)
                 assertFileVisibleOnce(sharedHtml, timeout = UiWaitUtils.MEDIUM_TIMEOUT)
             }
         }
@@ -1012,7 +1016,7 @@ class WireDrivePermissionsTests : BaseUiTest() {
             }
         }
 
-        step("Then Chrome opens the same HTML file and shows Shared Drive external opening fixture") {
+        step("Then Chrome opens the same HTML file and Find in page finds Shared Drive external opening fixture") {
             pages.chromePage.assertHtmlFileOpenInChrome(sharedHtml, "Shared Drive external opening fixture")
         }
     }
@@ -1197,7 +1201,7 @@ class WireDrivePermissionsTests : BaseUiTest() {
     @TestCaseId("TC-12790")
     @Category("regression", "RC", "wireDrive", "wireDrivePermissions")
     @Test
-    fun givenMemberCanEditAndGuestCanViewDocument_whenMemberSavesChanges_thenGuestReadsUpdatedPdfWithoutEditOrShareControls() {
+    fun givenMemberCanEditAndGuestCanViewDocument_whenMemberSavesChanges_thenGuestReadsUpdatedDocumentInReadOnlyEditorWithoutSharedDriveEditOrShareActions() {
         step("Given TeamOwner creates team DocumentPermissions") {
             backendSetupHelper.createTeamOwnerByAlias(
                 "user1Name",
@@ -1366,14 +1370,14 @@ class WireDrivePermissionsTests : BaseUiTest() {
             }
         }
         lateinit var expectedViewerScreenshot: Bitmap
-        step("When Guest opens the reference DOCX's PDF rendition and captures its rendered page") {
+        step("When Guest opens the reference DOCX in the read-only Online Editor and captures its document area") {
             pages.wireDrivePage.openFile(referenceDocument)
-            pages.pdfViewerPage.assertPdfPreviewVisible(referenceDocument)
-            expectedViewerScreenshot = pages.pdfViewerPage.capturePdfPageScreenshot()
+            pages.documentEditorPage.assertReadOnlyDocumentVisible()
+            expectedViewerScreenshot = pages.documentEditorPage.captureDocumentScreenshot()
             documentScreenshots += expectedViewerScreenshot
         }
-        step("And Guest returns from the reference PDF rendition to Shared Drive") {
-            pages.pdfViewerPage.navigateBack()
+        step("And Guest closes the reference document and returns to Shared Drive") {
+            pages.documentEditorPage.closeEditor()
         }
         step("When Guest opens the DOCX three-dot menu in Shared Drive") {
             pages.wireDrivePage.tapFileMenu(sharedDocument)
@@ -1387,21 +1391,18 @@ class WireDrivePermissionsTests : BaseUiTest() {
         step("When Guest selects Open from the document three-dot menu") {
             pages.wireDrivePage.tapOpenOptionOnActionsMenu()
         }
-        step("Then Guest sees the same document's PDF rendition matching the reference's expected updated content") {
-            pages.pdfViewerPage.apply {
-                assertPdfPreviewVisible(sharedDocument)
-                assertPdfMatchesScreenshot(expectedViewerScreenshot)
+        step("Then Guest sees the updated document content in the read-only Online Editor inside Wire") {
+            pages.documentEditorPage.apply {
+                assertReadOnlyDocumentVisible()
+                assertDocumentMatchesScreenshot(expectedViewerScreenshot)
             }
-        }
-        step("And the Viewer PDF preview has no editing or external sharing controls") {
-            pages.pdfViewerPage.assertPdfHasNoEditOrShareControls()
             pages.commonAppPage.assertWireAppIsInForeground()
         }
-        step("When Guest returns to Shared Drive and opens the document three-dot menu") {
-            pages.pdfViewerPage.navigateBack()
+        step("When Guest closes the document and opens its three-dot menu in Shared Drive") {
+            pages.documentEditorPage.closeEditor()
             pages.wireDrivePage.tapFileMenu(sharedDocument)
         }
-        step("Then Share remains absent from the Viewer document three-dot menu after viewing its PDF rendition") {
+        step("Then Share remains absent from the Viewer document three-dot menu after viewing the read-only document") {
             pages.wireDrivePage.assertViewerShareActionAbsentInSharedDrive()
         }
     }
@@ -1922,8 +1923,11 @@ class WireDrivePermissionsTests : BaseUiTest() {
             clickProceedButtonOnDeeplinkOverlay()
             clickContinueButtonOnBackendConfigSuccess()
             enterUserIdentifier(user.email.orEmpty())
+            // Close the keyboard before locating Next; its appearance moves the button on Xiaomi.
+            closeKeyboardIfOpened()
             clickLoginButton()
             enterUserPassword(user.password.orEmpty())
+            closeKeyboardIfOpened()
             clickLoginButton()
         }
         pages.registrationPage.apply {

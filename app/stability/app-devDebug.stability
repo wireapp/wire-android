@@ -3773,11 +3773,31 @@ public fun com.wire.android.ui.edit.EditMessageMenuOption(onEditItemClick: kotli
     - onEditItemClick: STABLE (function type)
 
 @Composable
+private fun com.wire.android.ui.edit.EditorWebView(editorUrl: kotlin.String, onClose: kotlin.Function0<kotlin.Unit>, onTitle: kotlin.Function1<kotlin.String, kotlin.Unit>, onProgress: kotlin.Function1<kotlin.Float, kotlin.Unit>, onCreated: kotlin.Function1<android.webkit.WebView, kotlin.Unit>, modifier: androidx.compose.ui.Modifier): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - editorUrl: STABLE (String is immutable)
+    - onClose: STABLE (function type)
+    - onTitle: STABLE (function type)
+    - onProgress: STABLE (function type)
+    - onCreated: STABLE (function type)
+    - modifier: STABLE (marked @Stable or @Immutable)
+
+@Composable
 public fun com.wire.android.ui.edit.MessageDetailsMenuOption(onMessageDetailsClick: kotlin.Function0<kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
     - onMessageDetailsClick: STABLE (function type)
+
+@Composable
+private fun com.wire.android.ui.edit.OnlineEditorScreen(editorUrl: kotlin.String, onClose: kotlin.Function0<kotlin.Unit>): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - editorUrl: STABLE (String is immutable)
+    - onClose: STABLE (function type)
 
 @Composable
 public fun com.wire.android.ui.edit.OpenAssetExternallyOption(onOpenClick: kotlin.Function0<kotlin.Unit>): kotlin.Unit
@@ -4536,13 +4556,14 @@ private fun com.wire.android.ui.home.conversations.ConversationScreenTopAppBarCo
     - containerColor: STABLE (marked @Stable or @Immutable)
 
 @Composable
-public fun com.wire.android.ui.home.conversations.DownloadedAssetDialog(downloadedAssetDialogState: com.wire.android.ui.home.conversations.messages.DownloadedAssetDialogVisibilityState, onSaveFileToExternalStorage: kotlin.Function1<kotlin.String, kotlin.Unit>, onOpenFileWithExternalApp: kotlin.Function1<kotlin.String, kotlin.Unit>, hideOnAssetDownloadedDialog: kotlin.Function0<kotlin.Unit>, onPermissionPermanentlyDenied: kotlin.Function0<kotlin.Unit>): kotlin.Unit
+public fun com.wire.android.ui.home.conversations.DownloadedAssetDialog(downloadedAssetDialogState: com.wire.android.ui.home.conversations.messages.DownloadedAssetDialogVisibilityState, onSaveFileToExternalStorage: kotlin.Function1<kotlin.String, kotlin.Unit>, onOpenFileWithExternalApp: kotlin.Function1<kotlin.String, kotlin.Unit>, onOpenVideoInPlayer: kotlin.Function3<@[ParameterName(name = \, hideOnAssetDownloadedDialog: kotlin.Function0<kotlin.Unit>, onPermissionPermanentlyDenied: kotlin.Function0<kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
     - downloadedAssetDialogState: UNKNOWN (interface or non-final class; concrete implementation unknown)
     - onSaveFileToExternalStorage: STABLE (function type)
     - onOpenFileWithExternalApp: STABLE (function type)
+    - onOpenVideoInPlayer: STABLE (function type)
     - hideOnAssetDownloadedDialog: STABLE (function type)
     - onPermissionPermanentlyDenied: STABLE (function type)
 
@@ -5793,7 +5814,7 @@ public fun com.wire.android.ui.home.conversations.media.ConversationMediaButton(
     - onClick: STABLE (function type)
 
 @Composable
-internal fun com.wire.android.ui.home.conversations.media.ConversationMediaRouteScreen(conversationAssetMessagesViewModel: com.wire.android.ui.home.conversations.media.ConversationAssetMessagesViewModel, conversationMessagesViewModel: com.wire.android.ui.home.conversations.messages.ConversationMessagesViewModel, onNavigateBack: kotlin.Function0<kotlin.Unit>, onShareAssetViaWire: kotlin.Function1<android.net.Uri, kotlin.Unit>, onOpenGallery: kotlin.Function4<com.wire.kalium.logic.data.id.QualifiedID, kotlin.String, kotlin.Boolean, kotlin.String?, kotlin.Unit>): kotlin.Unit
+internal fun com.wire.android.ui.home.conversations.media.ConversationMediaRouteScreen(conversationAssetMessagesViewModel: com.wire.android.ui.home.conversations.media.ConversationAssetMessagesViewModel, conversationMessagesViewModel: com.wire.android.ui.home.conversations.messages.ConversationMessagesViewModel, onNavigateBack: kotlin.Function0<kotlin.Unit>, onShareAssetViaWire: kotlin.Function1<android.net.Uri, kotlin.Unit>, onOpenGallery: kotlin.Function4<com.wire.kalium.logic.data.id.QualifiedID, kotlin.String, kotlin.Boolean, kotlin.String?, kotlin.Unit>, onOpenVideoInPlayer: kotlin.Function3<@[ParameterName(name = \): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -5802,6 +5823,7 @@ internal fun com.wire.android.ui.home.conversations.media.ConversationMediaRoute
     - onNavigateBack: STABLE (function type)
     - onShareAssetViaWire: STABLE (function type)
     - onOpenGallery: STABLE (function type)
+    - onOpenVideoInPlayer: STABLE (function type)
 
 @Composable
 public fun com.wire.android.ui.home.conversations.media.ConversationSharedDriveButton(modifier: androidx.compose.ui.Modifier, onClick: kotlin.Function0<kotlin.Unit>): kotlin.Unit

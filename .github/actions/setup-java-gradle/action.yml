@@ -145,22 +145,24 @@ runs:
         restore-keys: |
           warp-gradle-state-${{ runner.os }}-${{ runner.arch }}-
 
+    # No restore-keys: when the build files change, the job starts with an empty
+    # build cache and saves only the entries this build produced. Restoring the
+    # previous entry would carry its unused outputs into every new save.
     - name: Restore and save Warp Gradle task outputs
       if: ${{ steps.cache_policy.outputs.enabled == 'true' && steps.cache_policy.outputs.read_only != 'true' && steps.cache_backend.outputs.warp == 'true' }}
       uses: WarpBuilds/cache@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2
       with:
         path: ~/.gradle/caches/build-cache-*
-        key: warp-gradle-build-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/gradle.properties', '**/*.versions.toml', '**/buildSrc/**/*.kt', '**/build-logic/**/*.kt') }}
-        restore-keys: |
-          warp-gradle-build-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
+        key: warp-gradle-build-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/gradle.properties', '**/*.versions.toml', '**/buildSrc/**/*.kt', '**/build-logic/**/*.kt') }}
 
     - name: Restore read-only Warp Gradle task outputs
       if: ${{ steps.cache_policy.outputs.enabled == 'true' && steps.cache_policy.outputs.read_only == 'true' && steps.cache_backend.outputs.warp == 'true' }}
       uses: WarpBuilds/cache/restore@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2
       with:
         path: ~/.gradle/caches/build-cache-*
-        key: warp-gradle-build-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/gradle.properties', '**/*.versions.toml', '**/buildSrc/**/*.kt', '**/build-logic/**/*.kt') }}
+        key: warp-gradle-build-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/gradle.properties', '**/*.versions.toml', '**/buildSrc/**/*.kt', '**/build-logic/**/*.kt') }}
         restore-keys: |
+          warp-gradle-build-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
           warp-gradle-build-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
 
     - name: Enable Gradle build cache

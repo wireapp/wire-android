@@ -125,8 +125,16 @@ private fun NodeDetailsContent(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val formattedSize = details.sizeInBytes?.let { remember(it) { FileSizeFormatter(context).formatSize(it) } }
-    val formattedModified = details.modifiedTime?.let { remember(it) { Instant.fromEpochMilliseconds(it).cellFileDateTime() } }
+    val formattedSize = details.sizeInBytes?.let { size ->
+        remember(size) {
+            FileSizeFormatter(context).formatSize(size)
+        }
+    }
+    val formattedModified = details.modifiedTime?.let { time ->
+        remember(time) {
+            Instant.fromEpochMilliseconds(time).cellFileDateTime()
+        }
+    }
     val typeLabel = if (details.isFolder) {
         stringResource(R.string.details_type_folder)
     } else {

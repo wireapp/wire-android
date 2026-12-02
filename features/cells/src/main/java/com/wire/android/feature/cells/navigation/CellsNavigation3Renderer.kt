@@ -244,10 +244,13 @@ internal fun CellsNavigation3RouteScreen(
 
         is NodeDetailsRoute -> NodeDetailsRouteScreen(
             details = route.details,
-            viewModel = nodeDetailsViewModel(NodeDetailsNavArgs(
-                    conversationId = route.details.conversationId ?: route.details.remotePath?.trim('/')?.substringBefore('/')?.takeIf { it.isNotBlank() },
+            viewModel = nodeDetailsViewModel(
+                NodeDetailsNavArgs(
+                    conversationId = route.details.conversationId
+                        ?: route.details.remotePath?.trim('/')?.substringBefore('/')?.takeIf { it.isNotBlank() },
                     ownerUserId = route.details.ownerUserId,
-                )),
+                )
+            ),
             onNavigateBack = navigateBack,
         )
 

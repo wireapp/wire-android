@@ -24,6 +24,7 @@ data class AllFilesNavigationActions(
     val openSearch: (sortCriteria: SortCriteriaNavArg?) -> Unit,
     val showPublicLink: (PublicLinkScreenData) -> Unit,
     val showAddRemoveTags: (CellNodeUi) -> Unit,
+    val showDetails: (CellNodeUi) -> Unit,
     val showImageViewer: (CellNodeUi.File) -> Unit,
     val showVideoPlayer: (CellNodeUi.File) -> Unit,
     val showAudioPlayer: (CellNodeUi.File) -> Unit,

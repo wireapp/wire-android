@@ -19,7 +19,10 @@ package com.wire.android.tests.core.pages
 
 import android.graphics.Rect
 import android.net.Uri
+import android.os.Build
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
+import com.wire.android.tests.support.UiAutomatorSetup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import uiautomatorutils.UiSelectorParams
@@ -32,6 +35,9 @@ data class ProfileQrCodePage(private val device: UiDevice) {
     private val profileLinkText = UiSelectorParams(textContains = "/user-profile/?id=")
     private val shareProfileLinkButton = UiSelectorParams(resourceId = "Share link")
     private val shareQrCodeButton = UiSelectorParams(resourceId = "Share QR link")
+    private val shareQrCodeDialog = UiSelectorParams(text = "Share QR Code")
+    private val shareWithWireButton = UiSelectorParams(text = "Share With Wire")
+    private val shareExternallyButton = UiSelectorParams(text = "Share")
 
     private fun profileUsername(username: String) = UiSelectorParams(text = "@${username.removePrefix("@")}")
 
@@ -65,6 +71,33 @@ data class ProfileQrCodePage(private val device: UiDevice) {
 
     fun tapShareQrCodeButton(): ProfileQrCodePage {
         UiWaitUtils.waitElement(shareQrCodeButton).click()
+        return this
+    }
+
+    fun selectExternalQrSharingIfRequired(): ProfileQrCodePage {
+        // Android 14 and earlier ask whether to share through Wire or another app first.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            UiWaitUtils.waitElement(shareQrCodeDialog)
+            UiWaitUtils.waitElement(shareExternallyButton).click()
+        }
+        return this
+    }
+
+    fun selectWireFromShareSheet(): ProfileQrCodePage {
+        val packageManager = InstrumentationRegistry.getInstrumentation().context.packageManager
+        val app = packageManager.getApplicationInfo(UiAutomatorSetup.appPackage, 0)
+        selectShareTarget(device, packageManager.getApplicationLabel(app).toString())
+        return this
+    }
+
+    fun selectWireQrSharingTarget(): ProfileQrCodePage {
+        // Older Android versions exclude Wire from the image chooser and provide this direct route instead.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            UiWaitUtils.waitElement(shareQrCodeDialog)
+            UiWaitUtils.waitElement(shareWithWireButton).click()
+        } else {
+            selectWireFromShareSheet()
+        }
         return this
     }
 

@@ -234,6 +234,9 @@ install_apks_on_devices() {
   : "${NEW_APK_PATH:?NEW_APK_PATH missing}"
   : "${GITHUB_ENV:?GITHUB_ENV not set}"
 
+  # Cleanup must include phones excluded from the ready-only execution list.
+  echo "DEVICE_SETUP_ALL=${DEVICE_LIST}" >> "$GITHUB_ENV"
+
   # Export stable device paths so upgrade tests can install the new APK during
   # the in-test upgrade step. CI also keeps the old APK available for setup.
   local new_apk_device_path="/data/local/tmp/Wire.new.apk"

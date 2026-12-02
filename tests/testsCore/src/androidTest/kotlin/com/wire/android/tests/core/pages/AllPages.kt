@@ -35,6 +35,7 @@ class AllPages(val device: UiDevice) {
     val conversationListPage = ConversationListPage(device)
 
     val conversationViewPage = ConversationViewPage(device)
+    val audioRecorderPage = AudioRecorderPage(device)
 
     val messageDetailsPage = MessageDetailsPage(device)
 
@@ -55,6 +56,8 @@ class AllPages(val device: UiDevice) {
     val createNewGroupPage = CreateNewGroupPage(device)
 
     val selfUserProfilePage = SelfUserProfilePage(device)
+    val profileQrCodePage = ProfileQrCodePage(device)
+    val profileShareReceiverPage = ProfileShareReceiverPage(device)
     val callingPage = CallingPage(device)
 
     val wireDrivePage = WireDrivePage(device)

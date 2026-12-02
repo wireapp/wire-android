@@ -49,6 +49,7 @@
     <string name="label_try_again">Try Again</string>
     <string name="label_done">Done</string>
     <string name="label_message_sent_failure">Message could not be sent due to connectivity issues.</string>
+    <string name="error_conversation_unavailable_on_send">This conversation may no longer be available. If it’s a group, choose Leave from the conversation menu.</string>
     <string name="label_message_edit_sent_failure">The edited message could not be sent due to connectivity issues.</string>
     <string name="label_message_sent_remotely_failure">Message could not be sent, as the backend of %s could not be reached.</string>
     <string name="label_message_edit_sent_remotely_failure">The edited message could not be sent, as the backend of %s could not be reached.</string>
@@ -2043,4 +2044,15 @@ In group conversations, the group admin can overwrite this setting.</string>
     </plurals>
     <string name="startup_account_limit_logout">Log out of this account</string>
     <string name="startup_account_limit_later">Later</string>
+    <string name="join_meeting_title">Join meeting</string>
+    <string name="join_meeting_password_title">Enter meeting password</string>
+    <string name="join_meeting_password_description">Enter the password shared with the meeting link.</string>
+    <string name="join_meeting_password_label">Meeting password</string>
+    <string name="join_meeting_learn_more">Learn more about guest links</string>
+    <string name="join_meeting_failure_description">Unable to join the meeting.</string>
+    <string name="join_meeting_not_found_title">Meeting not found</string>
+    <string name="join_meeting_not_found_description">This meeting link has expired or is no longer valid.</string>
+    <string name="join_meeting_unavailable_title">Meeting link unavailable</string>
+    <string name="join_meeting_unavailable_description">Joining meeting through a link is not supported.</string>
+    <string name="join_meeting_success">Joined meeting</string>
 </resources>

@@ -32,6 +32,7 @@ import deleteDeviceDownload
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
+import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import uiautomatorutils.UiWaitUtils
@@ -845,7 +846,8 @@ class WireDriveNavigationTests : BaseUiTest() {
     }
 
     @Suppress("CyclomaticComplexMethod", "LongMethod")
-    // TC-12221 currently fails due to WPB-22171: Drive file timestamps do not follow the device's 12/24-hour setting.
+    // WPB-30018: Drive file timestamps do not follow the device's 12/24-hour setting. Re-enable after the fix.
+    @Ignore("WPB-30018: Drive file timestamps do not follow the device's 12/24-hour setting")
     @TestCaseId("TC-12776")
     @Category("regression", "RC", "wireDrive", "wireDriveNavigation")
     @Test

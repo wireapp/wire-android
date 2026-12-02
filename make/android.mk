@@ -2,7 +2,7 @@
 WORK_PROFILE = $(shell adb shell pm list users | grep "Managed Profile")
 WORK_PROFILE_ID = $(shell echo "$(WORK_PROFILE)" | awk -F'[:{}]' '{print $$2}')
 
-.PHONY: lint style unit-tests unit-tests/build-logic unit-tests/source ui-tests
+.PHONY: lint style unit-tests unit-tests/build-logic unit-tests/source ui-tests ui-tests/connected
 .PHONY: build-dev build-prod-apk build-prod-bundle build-prod
 .PHONY: compose-stability screenshots-verify screenshots-update baseline-profile
 
@@ -21,7 +21,13 @@ unit-tests/build-logic:
 unit-tests/source:
 	$(GRADLE) testCoverage
 
+# Runs on a Gradle Managed Device. Extra Gradle arguments go in UI_TEST_GRADLE_ARGS,
+# for example -Pandroid.experimental.androidTest.numManagedDeviceShards=3.
 ui-tests:
+	$(GRADLE) :app:pixel6Api31DevDebugAndroidTest $(UI_TEST_GRADLE_ARGS)
+
+# Runs on the connected device or emulator instead.
+ui-tests/connected:
 	$(GRADLE) runAcceptanceTests
 
 build-dev:

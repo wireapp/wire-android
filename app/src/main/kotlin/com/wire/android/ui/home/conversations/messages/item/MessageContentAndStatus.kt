@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -231,6 +232,11 @@ private fun MessageContent(
             } ?: false
             Column {
                 message.linkPreviews.firstOrNull()?.let { preview ->
+                    if (preview.image != null && preview.image?.assetDataPath == null) {
+                        LaunchedEffect(message.conversationId, message.header.messageId) {
+                            conversationAssetPathsViewModel.resolveLinkPreviewImages(message.conversationId, message.header.messageId)
+                        }
+                    }
                     LinkPreviewCard(
                         preview = preview,
                         isAvailable = !message.isPending && message.isAvailable,

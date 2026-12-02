@@ -83,21 +83,29 @@ internal fun mediaNavigation3Entries(
                     )
                 )
             },
-        ) { conversationId, messageId, selfAsset, cellAssetId ->
+            onOpenVideoInPlayer = { localPath, contentUrl, fileName ->
+                runtime.navigator.navigate(
+                    com.wire.navigation.WireNavigationCommand(
+                        VideoPlayerRoute(route.sessionId, localPath, contentUrl, fileName)
+                    )
+                )
+            },
+            onOpenGallery = { conversationId, messageId, selfAsset, cellAssetId ->
             runtime.navigator.navigate(
                 com.wire.navigation.WireNavigationCommand(
                     MediaGalleryRoute(
-                        route.sessionId,
-                        conversationId.toMediaConversationId(),
-                        messageId,
-                        selfAsset,
-                        false,
-                        false,
-                        cellAssetId,
+                        sessionId = route.sessionId,
+                        conversationId = conversationId.toMediaConversationId(),
+                        messageId = messageId,
+                        isSelfAsset = selfAsset,
+                        isEphemeral = false,
+                        messageOptionsEnabled = false,
+                        cellAssetId = cellAssetId,
                     )
                 )
             )
-        }
+        },
+        )
     }
     wireEntry<ImagesPreviewRoute>(presentation = WireEntryPresentation.PopUp) { route ->
         ImagesPreviewRouteScreen(

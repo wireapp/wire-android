@@ -6,6 +6,22 @@ on:
       artifact-suffix:
         required: true
         type: string
+      shards:
+        description: Number of emulators the tests are split across
+        required: false
+        type: number
+        default: 3
+  workflow_dispatch:
+    inputs:
+      artifact-suffix:
+        required: false
+        type: string
+        default: manual
+      shards:
+        description: Number of emulators the tests are split across
+        required: false
+        type: number
+        default: 3
 
 permissions:
   contents: read
@@ -62,37 +78,41 @@ jobs:
           GITHUB_USER: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: AVD cache
+      # Gradle Managed Devices uses the emulator from the SDK, so install the pinned build first.
+      - name: Install pinned emulator build
+        # sdkmanager writes the emulator package.xml that AGP needs; the zip then replaces the binaries.
+        run: |
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install emulator > /dev/null
+          curl -fo emulator.zip "https://dl.google.com/android/repository/emulator-linux_x64-${EMULATOR_BUILD}.zip"
+          unzip -o -q emulator.zip -d "${ANDROID_HOME}"
+          rm emulator.zip
+          echo "AGP_VERSION=$(sed -n 's/^android-gradlePlugin = "\(.*\)"/\1/p' gradle/libs.versions.toml)" >> "$GITHUB_ENV"
+
+      - name: Managed device cache
         uses: WarpBuilds/cache@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2
-        id: avd-cache
         with:
           path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: ${{ runner.os }}-avd-${{ matrix.api-level }}-google_apis-x86_64-${{ env.EMULATOR_BUILD }}
+            ~/.android/avd/gradle-managed
+            /usr/local/lib/android/sdk/system-images/android-${{ matrix.api-level }}/aosp_atd
+          key: ${{ runner.os }}-gmd-pixel6Api31-${{ matrix.api-level }}-aosp-atd-x86_64-${{ env.EMULATOR_BUILD }}-agp-${{ env.AGP_VERSION }}
 
-      - name: create AVD and generate snapshot for caching
-        if: steps.avd-cache.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
-        with:
-          api-level: ${{ matrix.api-level }}
-          target: google_apis
-          arch: x86_64
-          force-avd-creation: false
-          emulator-build: ${{ env.EMULATOR_BUILD }}
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: true
-          script: echo "Generated AVD snapshot for caching."
-
-      - name: Android Instrumentation Tests
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
-        with:
-          api-level: ${{ matrix.api-level }}
-          target: google_apis
-          arch: x86_64
-          emulator-build: ${{ env.EMULATOR_BUILD }}
-          script: make ui-tests
+      # Creates the AVD and downloads the system image unless the cache restored them.
+      - name: Set up managed device
+        run: |
+          ./gradlew :app:pixel6Api31Setup -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+          # Read the build id from the package metadata: `emulator -version` starts the windowed qemu,
+          # which needs libpulse. The managed device runs -no-window, so it uses the headless qemu.
+          grep -qx "Pkg.BuildId=${EMULATOR_BUILD}" "${ANDROID_HOME}/emulator/source.properties" || {
+            echo "::error::Emulator build ${EMULATOR_BUILD} is not the one installed"; exit 1; }
         env:
+          GITHUB_USER: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Gradle starts one emulator per shard and merges the results into a single report.
+      - name: Android Instrumentation Tests
+        run: make ui-tests UI_TEST_GRADLE_ARGS="-Pandroid.experimental.androidTest.numManagedDeviceShards=${SHARDS} -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect"
+        env:
+          SHARDS: ${{ inputs.shards }}
           GITHUB_USER: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -112,7 +132,7 @@ jobs:
       - name: Copy test results to simplified directory
         run: |
           mkdir -p acceptanceTests/flavors
-          cp -r app/build/reports/androidTests/connected/debug/flavors/* acceptanceTests/flavors/
+          cp -r app/build/reports/androidTests/managedDevice/debug/flavors/* acceptanceTests/flavors/
 
       - name: Zip test results
         run: |

@@ -221,8 +221,12 @@ class MultipartAttachmentsViewModelImpl @AssistedInject constructor(
         if (currentLoadState != null) {
             when (currentLoadState) {
                 is OpenLoadState.Loading -> openFileDownloadController.cancel(attachment.uuid, viewModelScope)
-                is OpenLoadState.Ready -> openFileAtPath(currentLoadState.localPath.toString(), attachment)
-                OpenLoadState.Error -> startDownload(attachment)
+                is OpenLoadState.Ready -> openFileAtPath(
+                    localPath = currentLoadState.localPath.toString(),
+                    attachment = attachment,
+                    openInVideoPlayer = openInVideoPlayer,
+                )
+                OpenLoadState.Error -> startDownload(attachment, openInVideoPlayer)
             }
             return
         }
@@ -247,7 +251,7 @@ class MultipartAttachmentsViewModelImpl @AssistedInject constructor(
 
             attachment.localFileAvailable() -> openLocalFile(attachment)
             attachment.canOpenWithUrl() -> openUrl(attachment)
-            else -> startDownload(attachment)
+            else -> startDownload(attachment, openInVideoPlayer)
         }
     }
 
@@ -270,7 +274,16 @@ class MultipartAttachmentsViewModelImpl @AssistedInject constructor(
         }
     }
 
-    private fun openFileAtPath(localPath: String, attachment: MultipartAttachmentUi) {
+    private fun openFileAtPath(
+        localPath: String,
+        attachment: MultipartAttachmentUi,
+        openInVideoPlayer: (MultipartAttachmentUi) -> Unit,
+    ) {
+        if (attachment.isVideo()) {
+            openInVideoPlayer(attachment.copy(localPath = localPath))
+            return
+        }
+
         fileManager.openWithExternalApp(
             assetDataPath = localPath.toPath(),
             assetName = attachment.fileName ?: "",
@@ -291,13 +304,16 @@ class MultipartAttachmentsViewModelImpl @AssistedInject constructor(
         }
     }
 
-    private fun startDownload(attachment: MultipartAttachmentUi) {
+    private fun startDownload(
+        attachment: MultipartAttachmentUi,
+        openInVideoPlayer: (MultipartAttachmentUi) -> Unit,
+    ) {
         openFileDownloadController.start(
             scope = viewModelScope,
             cellNode = attachment.toCellNode(conversationId.toString()),
             onOpenFile = { cellNode ->
                 val localPath = cellNode.localPath ?: return@start
-                openFileAtPath(localPath, attachment)
+                openFileAtPath(localPath, attachment, openInVideoPlayer)
             },
             onError = { error ->
                 appLogger.e("Download failed for ${attachment.uuid}: $error", tag = "MultipartAttachmentsViewModel")

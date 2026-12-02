@@ -26,12 +26,14 @@ import com.wire.android.ui.common.WireDialogButtonProperties
 import com.wire.android.ui.common.WireDialogButtonType
 import com.wire.android.ui.home.conversations.messages.DownloadedAssetDialogVisibilityState
 import com.wire.android.util.permission.rememberWriteStoragePermissionFlow
+import com.wire.kalium.logic.data.asset.AttachmentType
 
 @Composable
 fun DownloadedAssetDialog(
     downloadedAssetDialogState: DownloadedAssetDialogVisibilityState,
     onSaveFileToExternalStorage: (String) -> Unit,
     onOpenFileWithExternalApp: (String) -> Unit,
+    onOpenVideoInPlayer: (localPath: String?, contentUrl: String?, fileName: String?) -> Unit,
     hideOnAssetDownloadedDialog: () -> Unit,
     onPermissionPermanentlyDenied: () -> Unit
 ) {
@@ -53,7 +55,18 @@ fun DownloadedAssetDialog(
             optionButton1Properties = WireDialogButtonProperties(
                 text = stringResource(R.string.asset_download_dialog_open_text),
                 type = WireDialogButtonType.Primary,
-                onClick = { onOpenFileWithExternalApp(messageId) }
+                onClick = {
+                    if (downloadedAssetDialogState.assetData.assetType == AttachmentType.VIDEO) {
+                        hideOnAssetDownloadedDialog()
+                        onOpenVideoInPlayer(
+                            downloadedAssetDialogState.assetData.dataPath.toString(),
+                            null,
+                            assetName,
+                        )
+                    } else {
+                        onOpenFileWithExternalApp(messageId)
+                    }
+                }
             ),
             optionButton2Properties = WireDialogButtonProperties(
                 text = stringResource(R.string.asset_download_dialog_save_text),

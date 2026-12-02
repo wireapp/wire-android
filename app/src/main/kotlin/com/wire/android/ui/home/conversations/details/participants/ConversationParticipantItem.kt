@@ -64,6 +64,7 @@ import kotlin.time.Clock
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.plus
 
+@Suppress("CyclomaticComplexMethod")
 @Composable
 fun ConversationParticipantItem(
     uiParticipant: UIParticipant,

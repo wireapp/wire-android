@@ -43,6 +43,8 @@ import com.wire.android.feature.cells.ui.search.SearchNavArgs
 import com.wire.android.feature.cells.ui.tags.AddRemoveTagsNavArgs
 import com.wire.android.feature.cells.ui.tags.AddRemoveTagsViewModel
 import com.wire.android.feature.cells.ui.upload.UploadStatusViewModel
+import com.wire.android.feature.cells.ui.details.NodeDetailsNavArgs
+import com.wire.android.feature.cells.ui.details.NodeDetailsViewModel
 import com.wire.android.feature.cells.ui.versioning.VersionHistoryViewModel
 import com.wire.android.feature.cells.ui.versioning.VersionHistoryNavArgs
 
@@ -105,6 +107,10 @@ internal fun addRemoveTagsViewModel(navArgs: AddRemoveTagsNavArgs): AddRemoveTag
 @Composable
 internal fun versionHistoryViewModel(navArgs: VersionHistoryNavArgs): VersionHistoryViewModel =
     wireAssistedMetroViewModel<VersionHistoryViewModel, CellsManualViewModelFactory> { versionHistory(navArgs) }
+
+@Composable
+internal fun nodeDetailsViewModel(navArgs: NodeDetailsNavArgs): NodeDetailsViewModel =
+    wireAssistedMetroViewModel<NodeDetailsViewModel, CellsManualViewModelFactory> { nodeDetails(navArgs) }
 
 @Composable
 internal fun cellImageViewerViewModel(navArgs: CellImageViewerNavArgs): CellImageViewerViewModel =

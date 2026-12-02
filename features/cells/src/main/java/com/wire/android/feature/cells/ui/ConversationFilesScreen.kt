@@ -580,6 +580,7 @@ internal fun ConversationFilesScreenContent(
                     showRenameScreen = navigation::rename,
                     showAddRemoveTagsScreen = navigation::tags,
                     showVersionHistoryScreen = navigation::versionHistory,
+                    showDetailsScreen = navigation::details,
                     showUploadStatusBottomSheet = { uploadStatusSheetState.show() },
                     showImageViewer = navigation::image,
                     showVideoViewer = navigation::video,

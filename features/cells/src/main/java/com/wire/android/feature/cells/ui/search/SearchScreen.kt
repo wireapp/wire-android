@@ -210,6 +210,7 @@ internal fun SearchRouteScreen(
                 showRenameScreen = navigation::rename,
                 showAddRemoveTagsScreen = navigation::tags,
                 showVersionHistoryScreen = navigation::versionHistory,
+                showDetailsScreen = navigation::details,
                 showImageViewer = navigation::image,
                 showVideoViewer = navigation::video,
                 showAudioPlayer = navigation::audio,

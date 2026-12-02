@@ -50,6 +50,10 @@ import com.wire.android.feature.cells.ui.search.sort.SortCriteriaNavArg
 import com.wire.android.feature.cells.ui.searchCellViewModel
 import com.wire.android.feature.cells.ui.searchScreenViewModel
 import com.wire.android.feature.cells.ui.tags.AddRemoveTagsRouteScreen
+import com.wire.android.feature.cells.ui.details.NodeDetailsNavArgs
+import com.wire.android.feature.cells.ui.details.NodeDetailsRouteScreen
+import com.wire.android.feature.cells.ui.nodeDetailsViewModel
+import com.wire.android.feature.cells.ui.details.toNodeDetails
 import com.wire.android.feature.cells.ui.versionHistoryViewModel
 import com.wire.android.feature.cells.ui.versioning.VersionHistoryRouteScreen
 import com.wire.android.pdfviewer.PdfDocumentSource
@@ -238,6 +242,18 @@ internal fun CellsNavigation3RouteScreen(
             versionHistoryViewModel = versionHistoryViewModel(route.toScreenArgs()),
         )
 
+        is NodeDetailsRoute -> NodeDetailsRouteScreen(
+            details = route.details,
+            viewModel = nodeDetailsViewModel(
+                NodeDetailsNavArgs(
+                    conversationId = route.details.conversationId
+                        ?: route.details.remotePath?.trim('/')?.substringBefore('/')?.takeIf { it.isNotBlank() },
+                    ownerUserId = route.details.ownerUserId,
+                )
+            ),
+            onNavigateBack = navigateBack,
+        )
+
         is CellImageViewerRoute -> CellImageViewerScreenContent(
             localPath = route.localPath,
             contentUrl = route.contentUrl,
@@ -396,6 +412,10 @@ private class Navigation3CellsFilesNavigation(
 
     override fun versionHistory(uuid: String, fileName: String) {
         runtime.navigator.navigate(WireNavigationCommand(VersionHistoryRoute(sessionId, uuid, fileName)))
+    }
+
+    override fun details(node: CellNodeUi) {
+        runtime.navigator.navigate(WireNavigationCommand(NodeDetailsRoute(sessionId, node.toNodeDetails())))
     }
 
     override fun image(file: CellNodeUi.File) {

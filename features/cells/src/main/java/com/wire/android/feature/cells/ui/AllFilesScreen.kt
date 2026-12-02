@@ -209,6 +209,7 @@ fun AllFilesScreen(
                 showBulkMoveToFolderScreen = { _, _ -> },
                 showRenameScreen = {},
                 showAddRemoveTagsScreen = navigationActions.showAddRemoveTags,
+                showDetailsScreen = navigationActions.showDetails,
                 isRefreshing = viewModel.isPullToRefresh.collectAsState(),
                 onRefresh = { viewModel.onPullToRefresh() },
                 showImageViewer = navigationActions.showImageViewer,

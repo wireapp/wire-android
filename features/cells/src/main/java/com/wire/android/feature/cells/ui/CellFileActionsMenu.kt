@@ -55,7 +55,7 @@ class CellFileActionsMenu @Inject constructor(
                 }
             }
         }
-        return when {
+        val actions = when {
             isRecycleBin -> recycleBinActions()
 
             isAllFiles || isSearching -> {
@@ -78,6 +78,13 @@ class CellFileActionsMenu @Inject constructor(
 
             else -> emptyList()
         }
+
+        val showDetails = !isRecycleBin &&
+                actions.isNotEmpty() &&
+                cellNode is CellNodeUi.File &&
+                !cellNode.isOpenLoading &&
+                !cellNode.isOfflineDownloadPending()
+        return if (showDetails) actions + NodeMenuItem(NodeBottomSheetAction.DETAILS) else actions
     }
 
     private fun recycleBinActions(): List<NodeMenuItem> = listOf(
@@ -245,6 +252,7 @@ class CellFileActionsMenu @Inject constructor(
             NodeBottomSheetAction.DELETE -> Action(ShowDeleteConfirmation(node = node, isPermanentDelete = false))
             NodeBottomSheetAction.EDIT -> Edit(node)
             NodeBottomSheetAction.VERSION_HISTORY -> Action(ShowVersionHistoryScreen(node.uuid, node.name ?: ""))
+            NodeBottomSheetAction.DETAILS -> Action(ShowDetailsScreen(node))
             NodeBottomSheetAction.CANCEL_LOADING -> CancelLoading(node)
             NodeBottomSheetAction.CANCEL_DOWNLOAD -> CancelDownload(node)
             NodeBottomSheetAction.MAKE_AVAILABLE_OFFLINE -> {

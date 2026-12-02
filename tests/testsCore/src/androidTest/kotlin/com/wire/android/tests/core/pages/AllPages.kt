@@ -35,6 +35,7 @@ class AllPages(val device: UiDevice) {
     val conversationListPage = ConversationListPage(device)
 
     val conversationViewPage = ConversationViewPage(device)
+    val audioRecorderPage = AudioRecorderPage(device)
 
     val messageDetailsPage = MessageDetailsPage(device)
 

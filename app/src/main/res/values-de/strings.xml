@@ -40,6 +40,7 @@
     <string name="label_try_again">Erneut versuchen</string>
     <string name="label_done">Fertig</string>
     <string name="label_message_sent_failure">Nachricht konnte aufgrund von Verbindungsproblemen nicht gesendet werden.</string>
+    <string name="error_conversation_unavailable_on_send">Diese Unterhaltung ist möglicherweise nicht mehr verfügbar. Wenn es sich um eine Gruppe handelt, wählen Sie im Unterhaltungsmenü die Option „Verlassen“ aus.</string>
     <string name="label_message_edit_sent_failure">Bearbeitete Nachricht konnte aufgrund von Verbindungsproblemen nicht gesendet werden.</string>
     <string name="label_message_sent_remotely_failure">Nachricht nicht gesendet, da das Backend %s nicht erreichbar ist.</string>
     <string name="label_message_edit_sent_remotely_failure">Bearbeitete Nachricht nicht gesendet, da das Backend %s nicht erreichbar ist.</string>

@@ -42,6 +42,7 @@
     <string name="connection_request_ignore_error">Kontaktanfrage konnte nicht ignoriert werden</string>
     <string name="error_unblocking_user">Benutzer konnte nicht freigegeben werden</string>
     <string name="conversation_viewer_access_banner">Betrachter-Zugriff: Sie können keine Dateien hochladen oder bearbeiten.</string>
+    <string name="conversation_drive_offboarded_banner">Geteiltes Drive ist deaktiviert. Sie können in dieser Unterhaltung keine Dateien mehr teilen, aber Sie können vorhandene Dateien weiterhin lesen, bis sie endgültig gelöscht werden.</string>
     <string name="content_description_close_button">Schließen</string>
     <string name="content_description_close">Schließen</string>
     <string name="content_description_menu_button">Hauptnavigation</string>

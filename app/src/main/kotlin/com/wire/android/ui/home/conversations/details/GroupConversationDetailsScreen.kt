@@ -178,7 +178,12 @@ internal fun GroupConversationDetailsRouteScreen(
         },
         onEditSelfDeletingMessages = actions.onEditSelfDeletingMessages,
         onEditGroupName = actions.onEditGroupName,
-        onSharedDriveClicked = { actions.onSharedDriveClicked(groupOptions.isSelfUserViewerOnly) },
+        onSharedDriveClicked = {
+            actions.onSharedDriveClicked(
+                groupOptions.isSelfUserViewerOnly,
+                groupOptions.conversationTeamId,
+            )
+        },
         isWireCellEnabled = groupOptions.isWireCellEnabled,
         onSearchConversationMessagesClick = {
             actions.onSearchConversationMessages(
@@ -217,7 +222,7 @@ internal data class GroupConversationDetailsRouteScreenActions(
     val onChannelAccess: (ChannelAccessType, ChannelAddPermissionType) -> Unit,
     val onEditSelfDeletingMessages: () -> Unit,
     val onEditGroupName: () -> Unit,
-    val onSharedDriveClicked: (Boolean) -> Unit,
+    val onSharedDriveClicked: (Boolean, String?) -> Unit,
     val onSearchConversationMessages: (Boolean, String) -> Unit,
     val onConversationMedia: (Boolean, String) -> Unit,
     val onMoveToFolder: (ConversationFoldersNavArgs, onMessage: (String) -> Unit) -> Unit,

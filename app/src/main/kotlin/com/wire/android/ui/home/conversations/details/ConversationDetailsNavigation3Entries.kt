@@ -123,6 +123,7 @@ internal fun conversationDetailsNavigation3Entries(
         SharedDrivePermissionsRouteScreen(
             viewModel = groupConversationParticipantsViewModel(it.toViewModelArgs()),
             isSelfUserViewerOnly = it.isSelfUserViewerOnly,
+            conversationTeamId = it.conversationTeamId,
             onBackPressed = runtime.navigator::goBack,
         )
     }
@@ -290,13 +291,14 @@ private fun GroupConversationDetailsNavigation3Entry(
                     EditConversationNameNavigation3ResultType,
                 )?.value
             },
-            onSharedDriveClicked = { isSelfUserViewerOnly ->
+            onSharedDriveClicked = { isSelfUserViewerOnly, conversationTeamId ->
                 runtime.navigator.navigate(
                     WireNavigationCommand(
                         SharedDrivePermissionsRoute(
                             route.sessionId,
                             route.conversationId,
                             isSelfUserViewerOnly,
+                            conversationTeamId,
                         )
                     )
                 )

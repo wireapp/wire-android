@@ -33,7 +33,6 @@ import com.wire.android.ui.common.scaffold.WireScaffold
 import com.wire.android.ui.common.topappbar.NavigationIconType
 import com.wire.android.ui.common.topappbar.WireCenterAlignedTopAppBar
 import com.wire.android.ui.home.conversations.details.options.GroupConversationOptionsItem
-import com.wire.android.ui.home.conversationslist.model.Membership
 import com.wire.android.ui.home.settings.SwitchState
 import com.wire.android.ui.theme.wireColorScheme
 import com.wire.android.ui.theme.wireDimensions
@@ -43,11 +42,13 @@ import com.wire.android.ui.theme.wireTypography
 internal fun SharedDrivePermissionsRouteScreen(
     viewModel: GroupConversationParticipantsViewModel,
     isSelfUserViewerOnly: Boolean,
+    conversationTeamId: String?,
     onBackPressed: () -> Unit,
 ) {
     SharedDrivePermissionsContent(
         groupParticipantsState = viewModel.groupParticipantsState,
         isSelfUserViewerOnly = isSelfUserViewerOnly,
+        conversationTeamId = conversationTeamId,
         onBackPressed = onBackPressed,
     )
 }
@@ -56,6 +57,7 @@ internal fun SharedDrivePermissionsRouteScreen(
 private fun SharedDrivePermissionsContent(
     groupParticipantsState: GroupConversationParticipantsState,
     isSelfUserViewerOnly: Boolean,
+    conversationTeamId: String?,
     onBackPressed: () -> Unit,
 ) {
     val members = groupParticipantsState.data.admins + groupParticipantsState.data.participants
@@ -80,7 +82,13 @@ private fun SharedDrivePermissionsContent(
             item {
                 GroupConversationOptionsItem(
                     title = stringResource(R.string.conversation_options_shared_drive_label),
-                    subtitle = stringResource(R.string.conversation_options_shared_drive_description),
+                    subtitle = stringResource(
+                        if (isSelfUserViewerOnly) {
+                            R.string.shared_drive_permissions_viewer_access
+                        } else {
+                            R.string.shared_drive_permissions_editor_access
+                        }
+                    ),
                 switchState = SwitchState.Disabled(value = true),
                 arrowType = com.wire.android.ui.home.conversations.details.options.ArrowType.NONE,
                 clickable = Clickable(enabled = false),
@@ -129,18 +137,14 @@ private fun SharedDrivePermissionsContent(
                     clickable = Clickable(enabled = false),
                     showRightArrow = false,
                     showVerificationLabels = false,
+                    showMembershipLabel = false,
                     trailingContent = {
                         Text(
                             text = stringResource(
-                                if (participant.membership in setOf(
-                                        Membership.Guest,
-                                        Membership.External,
-                                        Membership.Federated,
-                                    )
-                                ) {
-                                    R.string.shared_drive_permissions_viewer
-                                } else {
+                                if (participant.teamId == conversationTeamId) {
                                     R.string.shared_drive_permissions_editor
+                                } else {
+                                    R.string.shared_drive_permissions_viewer
                                 }
                             ),
                             style = MaterialTheme.wireTypography.body01,

@@ -86,6 +86,7 @@ data class SharedDrivePermissionsRoute(
     override val sessionId: WireSessionId,
     override val conversationId: ConversationDetailsId,
     val isSelfUserViewerOnly: Boolean,
+    val conversationTeamId: String?,
     override val entryId: WireNavEntryId = WireNavEntryId.random(),
 ) : ConversationDetailsRoute {
     override val routeId = ROUTE_ID

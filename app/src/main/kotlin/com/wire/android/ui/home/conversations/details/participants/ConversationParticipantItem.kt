@@ -73,6 +73,7 @@ fun ConversationParticipantItem(
     showRightArrow: Boolean = true,
     trailingContent: (@Composable () -> Unit)? = null,
     showVerificationLabels: Boolean = true,
+    showMembershipLabel: Boolean = true,
 ) {
     RowItemTemplate(
         modifier = modifier,
@@ -107,12 +108,14 @@ fun ConversationParticipantItem(
                             )
                     )
                 }
-                UserBadge(
-                    membership = uiParticipant.membership,
-                    connectionState = uiParticipant.connectionState,
-                    startPadding = dimensions().spacing6x,
-                    isDeleted = uiParticipant.isDeleted
-                )
+                if (showMembershipLabel) {
+                    UserBadge(
+                        membership = uiParticipant.membership,
+                        connectionState = uiParticipant.connectionState,
+                        startPadding = dimensions().spacing6x,
+                        isDeleted = uiParticipant.isDeleted
+                    )
+                }
 
                 if (showVerificationLabels && uiParticipant.isMLSVerified) MLSVerifiedIcon()
                 if (showVerificationLabels && uiParticipant.isProteusVerified) ProteusVerifiedIcon()

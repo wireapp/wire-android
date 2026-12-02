@@ -149,8 +149,8 @@ internal fun VideoPlayerContent(
     onToggleMute: () -> Unit,
     onSeek: (Long) -> Unit,
     onNavigateBack: () -> Unit,
-    onOpenWithExternalApp: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onOpenWithExternalApp: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val view = LocalView.current

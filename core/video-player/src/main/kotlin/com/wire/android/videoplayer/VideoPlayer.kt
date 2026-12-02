@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -119,6 +120,10 @@ fun VideoPlayer(
     viewModel: VideoPlayerViewModel = videoPlayerViewModel(localPath, contentUrl, fileName),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val pausePlayback = viewModel::pause
+    LifecycleResumeEffect(pausePlayback) {
+        onPauseOrDispose { pausePlayback() }
+    }
     VideoPlayerContent(
         player = viewModel.player,
         state = state,

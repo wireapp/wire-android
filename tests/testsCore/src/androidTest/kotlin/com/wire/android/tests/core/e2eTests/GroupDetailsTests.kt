@@ -66,6 +66,14 @@ class GroupDetailsTests : BaseUiTest() {
             teamOwner = clientUserManager.findUserByNameOrNameAlias("user1Name")
         }
 
+        step("And TeamOwner unlocks and enables Apps for GroupDeletion") {
+            backendSetupHelper.userEnablesAppsForTeam(
+                "user1Name",
+                "GroupDeletion",
+                backendClient
+            )
+        }
+
         step("And MLS devices are registered for all participants") {
             testServiceHelper.apply {
                 addDevice("user1Name", null, "Device1")

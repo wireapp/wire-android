@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Release helper for wire-android, betas and production. One entry point, one subcommand per step. Run `release.sh help`.
 #
-# Commands that write (cut, recut, tag, tag-kalium, regression, worktree, cleanup) check every guard, print their plan and stop.
+# Commands that write (cut, recut, tag, tag-kalium, regression, worktree, bump-kalium, cleanup) check every guard, print their plan and stop.
 # They write to GitHub only when --yes is the LAST argument. Get the user's approval first.
 set -euo pipefail
 
@@ -28,7 +28,9 @@ release.sh <command> [args] [--yes]    outward-facing: dry run unless --yes is t
   tag <ver> prod <tip-sha>          production tag v<ver>; the push publishes the release and starts Production
   tag-kalium <ver> prod             production tag android-v<ver> at the commit v<ver> pins
   regression <ver>                  dispatch QA Android Prod Regression RC for the build Production deployed
-  worktree <ver> <topic>            local only: isolated worktree on chore/release-<cycle>-<topic>
+  worktree <ver> <topic> [develop]  local only: isolated worktree on chore/release-<cycle>-<topic>, from release/cycle-<cycle>
+                                    or, with "develop", from origin/develop (to bump Kalium before the cut)
+  bump-kalium <ver>                 local only, run inside that worktree: pin kalium at the tip of release/android-cycle-<cycle>
   cleanup <ver> <topic>             local only: remove that worktree and branch once nothing in them is unsaved
 release.sh <command> [args]            local
   checks <ver>                      compile, unit tests and detekt in the worktree (slow, run in background)
@@ -104,7 +106,7 @@ cmd_check() {
 }
 
 cmd_plan() {
-  local ver=${1:-} cycle a pin tip ahead abranch kbranch btags
+  local ver=${1:-} cycle a pin tip ahead abranch kbranch btags status
   need_ver "$ver"; cycle=$(cycle_of "$ver"); root
   git fetch -q origin develop
   a=$(git rev-parse origin/develop)
@@ -113,7 +115,9 @@ cmd_plan() {
   need_sha "$pin"; need_sha "$tip"
   echo "android_develop=$a"; echo "kalium_pin=$pin"; echo "kalium_tip=$tip"
   echo "== kalium pin...tip"
-  gh api "repos/$KALIUM_REPO/compare/$pin...$tip" --jq '"status=\(.status) ahead=\(.ahead_by)"'
+  status=$(gh api "repos/$KALIUM_REPO/compare/$pin...$tip" --jq '"status=\(.status) ahead=\(.ahead_by)"')
+  echo "$status"
+  [[ $status != status=ahead* ]] || echo "To cut at a newer Kalium: open a PR that bumps kalium on develop to it, merge it, then run plan again."
   ahead=$(gh api "repos/$KALIUM_REPO/compare/$pin...$tip" --jq .ahead_by)
   # The compare API lists at most 250 commits. Beyond that the breaking-commit list below is incomplete.
   [[ $ahead -le 250 ]] || echo "WARNING: $ahead commits ahead. The API shows only 250, so the lists below are incomplete."
@@ -165,12 +169,13 @@ cmd_validate() {
   SOURCE_BRANCH="release/cycle-$cycle" SOURCE_COMMIT=FETCH_HEAD make beta-release/validate-source
 }
 
-# Both cut and recut need the Kalium commit to be the pin of Android develop. A Kalium bump comes later, by PR.
+# Both cut and recut need the Kalium commit to be the pin of Android develop. Each protected release branch is created once, at its
+# final commit. To cut at a newer Kalium, bump the pointer on develop by PR first. This guard stops a cut before that PR merges.
 require_develop_state() { # android-sha kalium-sha
   git fetch -q origin develop
   [[ $(git rev-parse origin/develop) == "$1" ]] || die "develop moved. Run plan again."
   [[ $(git ls-tree origin/develop kalium | awk '{print $3}') == "$2" ]] \
-    || die "$2 is not the Kalium commit that Android develop pins. Cut at the pin, then bump."
+    || die "$2 is not the Kalium commit that Android develop pins. To cut at a newer Kalium, bump the kalium pointer on develop by PR first, then run plan again."
 }
 
 cmd_cut() {
@@ -223,7 +228,7 @@ report_signature() {
 }
 
 cmd_tag() {
-  local ver=${1:-} n=${2:-} expected=${3:-} cycle tag msg effect tip peeled last
+  local ver=${1:-} n=${2:-} expected=${3:-} cycle tag msg effect tip peeled last pin ktip
   need_ver "$ver"; need_sha "$expected"; cycle=$(cycle_of "$ver"); root
   if [[ $n == prod ]]; then
     tag="v$ver"; msg="Release of the Android client $ver"
@@ -238,6 +243,9 @@ cmd_tag() {
   tip=$(git rev-parse FETCH_HEAD)
   [[ $tip == "$expected" ]] || die "branch tip is $tip, expected $expected. The branch moved. Validate again."
   [[ $(version_at FETCH_HEAD) == "$ver" ]] || die "versionName at the tip is $(version_at FETCH_HEAD), expected $ver."
+  pin=$(git ls-tree FETCH_HEAD kalium | awk '{print $3}')
+  ktip=$(git ls-remote --heads "$KALIUM_URL" "release/android-cycle-$cycle" | awk '{print $1}')
+  [[ -n $pin && $pin == "$ktip" ]] || die "Kalium pin '$pin' at the tip differs from the Kalium branch tip '$ktip'. Land the Kalium change by PR and run bump-kalium first. See release.sh verify."
   [[ $n != prod ]] || notes_at FETCH_HEAD "$ver" || die "release notes for $ver are missing or too long at the tip. See release.sh prod-check."
   if git show-ref --verify --quiet "refs/tags/$tag"; then   # left behind by a failed push
     [[ $(git cat-file -t "refs/tags/$tag") == tag ]] || die "local tag $tag is lightweight. Inspect it. Do not delete it blindly."
@@ -286,19 +294,56 @@ cmd_tag_kalium() {
 }
 
 cmd_worktree() {
-  local ver=${1:-} topic=${2:-} cycle main wt branch
+  local ver=${1:-} topic=${2:-} mode=${3:-} cycle main wt branch base
   need_ver "$ver"; [[ $topic =~ ^[a-z0-9-]+$ ]] || die "topic must be lowercase letters, digits and dashes"
+  [[ -z $mode || $mode == develop ]] || die "third argument must be 'develop' or empty, got '$mode'"
   cycle=$(cycle_of "$ver"); root; main=$PWD; wt="$main/../wire-android-release-$cycle"
+  if [[ $mode == develop ]]; then base=develop; else base="release/cycle-$cycle"; fi
+  require_present "$base does not exist on origin. Cut it first, or use the develop mode to bump Kalium before the cut." --heads origin "$base"
   [[ ! -e $wt ]] || die "$wt already exists"
   branch="chore/release-$cycle-$topic"
   ! git show-ref --verify --quiet "refs/heads/$branch" || die "local branch $branch already exists"
-  confirm "create worktree $wt on new local branch $branch from origin/release/cycle-$cycle, with the kalium submodule (local only, nothing is pushed)"
-  git fetch -q origin "release/cycle-$cycle"
-  git worktree add --no-track "$wt" -b "$branch" "origin/release/cycle-$cycle"   # no upstream: a bare "git push" must never reach the cycle branch
+  confirm "create worktree $wt on new local branch $branch from origin/$base, with the kalium submodule (local only, nothing is pushed)"
+  git fetch -q origin "$base"
+  git worktree add --no-track "$wt" -b "$branch" "origin/$base"   # no upstream: a bare "git push" must never reach the base branch
   cd "$wt"
   git submodule update --init --depth 1 --single-branch -- kalium
   if [[ -f $main/local.properties ]]; then cp "$main/local.properties" .; fi
   echo "worktree: $wt"
+}
+
+# Local only. Run inside a worktree from "worktree". Pins kalium at the tip of the Kalium cycle branch, which must already hold
+# the change (landed there by its own Kalium PR). The Android pin follows the Kalium branch, never the other way round.
+cmd_bump_kalium() {
+  local ver=${1:-} cycle branch old new cmp status staged
+  need_ver "$ver"; cycle=$(cycle_of "$ver"); root
+  [[ -e kalium/.git ]] || die "the kalium submodule is not initialized here. Run this inside a worktree from release.sh worktree."
+  branch=$(git branch --show-current)
+  [[ $branch == chore/release-$cycle-* ]] || die "current branch is '$branch'. Run this on the chore/release-$cycle-<topic> branch that release.sh worktree created."
+  staged=$(git diff --cached --name-only)
+  [[ -z $staged || $staged == kalium ]] || die "staged changes other than kalium: $staged. Commit or unstage them first, so the bump stays alone."
+  old=$(git ls-tree HEAD kalium | awk '{print $3}')
+  new=$(git ls-remote --heads "$KALIUM_URL" "release/android-cycle-$cycle" | awk '{print $1}')
+  [[ -n $new ]] || die "Kalium branch release/android-cycle-$cycle does not exist"
+  need_sha "$old"; need_sha "$new"
+  if [[ $old == "$new" ]]; then echo "Pin already equals the Kalium branch tip $new. Nothing to do."; return 0; fi
+  # The submodule is shallow, so ask GitHub whether old is an ancestor of new.
+  cmp=$(gh api "repos/$KALIUM_REPO/compare/$old...$new")
+  status=$(jq -r .status <<<"$cmp")
+  [[ $status == ahead ]] || die "compare $old...$new has status '$status', expected 'ahead'. The Kalium branch was rewritten or the pin is not on it. Stop and ask."
+  echo "== kalium $old..$new"
+  jq -r '.commits[] | "\(.sha[0:9]) \(.commit.message | split("\n")[0])"' <<<"$cmp"
+  echo "== breaking commits (!)"
+  jq -r '.commits[] | select(.commit.message | split("\n")[0] | test("^[a-z]+(\\([^)]*\\))?!:")) | .sha[0:9]' <<<"$cmp"
+  confirm "check out Kalium $new (tip of release/android-cycle-$cycle) in the kalium submodule and stage the pointer change. Local only; commit and open a PR into release/cycle-$cycle yourself."
+  git -C kalium fetch -q --depth 1 origin "$new" \
+    || git -C kalium fetch -q --depth 1 origin "refs/heads/release/android-cycle-$cycle"
+  git -C kalium checkout -q --detach "$new"
+  git add kalium
+  [[ $(git diff --cached --name-only) == kalium ]] || die "staged changes are not only the kalium pointer. Inspect with git status."
+  [[ $(git ls-files -s kalium | awk '{print $2}') == "$new" ]] || die "staged kalium pointer is not $new."
+  echo "ok kalium pin staged: $old -> $new"
+  echo "Next: release.sh checks $ver, commit, then open a PR into release/cycle-$cycle."
 }
 
 # Local only. Removes the scratch worktree and its branch once nothing in them is unsaved. Never touches the remote.
@@ -465,7 +510,7 @@ yes=0
 if [[ ${!#:-} == --yes ]]; then yes=1; set -- "${@:1:$#-1}"; fi
 cmd=${1:-help}; [[ $# -eq 0 ]] || shift
 case $cmd in
-  check|plan|verify|validate|changelog|announce|cut|recut|tag|tag-kalium|worktree|cleanup|checks|prod-check|notes|regression) "cmd_${cmd//-/_}" "$@" ;;
+  check|plan|verify|validate|changelog|announce|cut|recut|tag|tag-kalium|worktree|bump-kalium|cleanup|checks|prod-check|notes|regression) "cmd_${cmd//-/_}" "$@" ;;
   help|-h|--help) usage ;;
   *) usage >&2; exit 1 ;;
 esac

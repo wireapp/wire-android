@@ -47,6 +47,7 @@ class UIParticipantMapper @Inject constructor(
             handle = handle.orEmpty(),
             avatarData = avatar(connectionState),
             isSelf = user is SelfUser,
+            teamId = user.teamId?.value,
             isService = userType.isAppOrBot(),
             membership = userTypeMapper.toMembership(userType),
             connectionState = connectionState,

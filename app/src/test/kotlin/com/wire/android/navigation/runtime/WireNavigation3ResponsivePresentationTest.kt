@@ -34,7 +34,7 @@ internal class WireNavigation3ResponsivePresentationTest {
 
     @Test
     fun `given tablet dialog routes, when inspecting typed policy mapping, then all routes are unique`() {
-        assertEquals(17, wireNavigation3TabletDialogRouteTypes.size)
+        assertEquals(18, wireNavigation3TabletDialogRouteTypes.size)
         assertEquals(
             setOf(
                 "ServiceDetailsRoute",
@@ -46,6 +46,7 @@ internal class WireNavigation3ResponsivePresentationTest {
                 "ChangeEmailRoute",
                 "AvatarPickerRoute",
                 "GroupConversationDetailsRoute",
+                "SharedDrivePermissionsRoute",
                 "EditConversationNameRoute",
                 "EditGuestAccessRoute",
                 "UpdateAppsAccessRoute",

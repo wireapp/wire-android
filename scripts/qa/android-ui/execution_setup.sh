@@ -282,6 +282,7 @@ install_apks_on_devices() {
         echo "ERROR: '${APP_ID}' not installed on ${serial}."
         exit 1
       fi
+      # shellcheck disable=SC2153 # resolve-test-apk-path exports TEST_APP_ID and TEST_APK_PATH through GITHUB_ENV.
       python3 scripts/qa/android-ui/install_apk_xiaomi.py "${serial}" "${TEST_APP_ID}" install -r -t "${TEST_APK_PATH}"
       local packages
       packages="$(${adb_cmd} shell pm list packages | tr -d '\r')"
@@ -312,7 +313,7 @@ install_apks_on_devices() {
     echo "DEVICE_SETUP_TOTAL=${#DEVICES[@]}"
     echo "DEVICE_SETUP_EXCLUDED=${failed_models}"
   } >> "$GITHUB_ENV"
-  if (( ${ready_count} == 0 )); then
+  if (( ready_count == 0 )); then
     echo "ERROR: No devices completed installation."
     exit 1
   fi
@@ -359,10 +360,11 @@ build_test_apk() {
 resolve_test_apk_path() {
   : "${GITHUB_ENV:?GITHUB_ENV not set}"
 
-  local test_apk_path
   # The assemble task writes exactly one debug androidTest APK; export it once
   # so downstream execution steps do not rediscover the file independently.
-  test_apk_path="$(ls -1 tests/testsCore/build/outputs/apk/androidTest/debug/*.apk | head -n 1 || true)"
+  # Without a match the glob stays literal and the -f check below fails.
+  local test_apks=(tests/testsCore/build/outputs/apk/androidTest/debug/*.apk)
+  local test_apk_path="${test_apks[0]}"
   if [[ -z "${test_apk_path}" || ! -f "${test_apk_path}" ]]; then
     echo "ERROR: Could not find built androidTest APK under tests/testsCore/build/outputs/apk/androidTest/debug/"
     exit 1
@@ -412,6 +414,7 @@ resolve_test_services_apks() {
     done
 
     if [[ ${#candidates[@]} -gt 0 ]]; then
+      # shellcheck disable=SC2012 # ls -t sorts the paths found above by mtime; find has no portable equivalent.
       newest="$(ls -t "${candidates[@]}" 2>/dev/null | head -n 1 || true)"
     fi
 

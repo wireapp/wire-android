@@ -626,6 +626,7 @@ run_attempt_on_devices() {
         local relay_pid=""
         local reverse_created=false
         # Removes this attempt's reverse rule and stops its relay when the attempt exits.
+        # shellcheck disable=SC2317,SC2329 # Invoked by the EXIT trap below.
         cleanup_offline_test_service() {
           if [[ "${reverse_created}" == "true" ]]; then
             adb -s "${serial}" reverse --remove tcp:18082 || true
@@ -641,8 +642,7 @@ run_attempt_on_devices() {
         python3 scripts/qa/android-ui/offline_test_service.py "${TEST_SERVICE_URL}" "${port_file}" \
           > "${LOG_DIR}/offline-service-${attempt}-${serial}.log" 2>&1 &
         relay_pid=$!
-        local probe
-        for probe in {1..50}; do
+        for _ in {1..50}; do
           [[ -s "${port_file}" ]] && break
           kill -0 "${relay_pid}" 2>/dev/null || { echo "ERROR: Offline test-service relay failed to start."; exit 1; }
           sleep 0.1

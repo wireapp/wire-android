@@ -8,7 +8,7 @@ set -euo pipefail
 KALIUM_REPO=wireapp/kalium
 ANDROID_REPO=wireapp/wire-android
 KALIUM_URL=https://github.com/$KALIUM_REPO
-VERSION_FILE=build-logic/plugins/src/main/kotlin/AndroidCoordinates.kt
+VERSION_FILE="build-logic/plugins/src/main/kotlin/AndroidCoordinates.kt"
 
 usage() {
   cat <<'EOF'

@@ -278,7 +278,7 @@ install_apks_on_devices() {
       # phase explicitly reinstalls the old device-side APK before instrumentation.
       python3 scripts/qa/android-ui/install_apk_xiaomi.py "${serial}" "${APP_ID}" install -r "${NEW_APK_PATH}"
 
-      if ! ${adb_cmd} shell pm list packages | tr -d '\r' | grep -qx "package:${APP_ID}"; then
+      if ! ${adb_cmd} shell pm list packages | tr -d '\r' | grep -Fx "package:${APP_ID}" >/dev/null; then
         echo "ERROR: '${APP_ID}' not installed on ${serial}."
         exit 1
       fi

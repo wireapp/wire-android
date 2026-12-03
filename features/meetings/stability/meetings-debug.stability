@@ -94,7 +94,7 @@ public fun com.wire.android.feature.meetings.ui.create.NewMeetingContent(state: 
     - hasUnsavedChanges: STABLE (primitive type)
 
 @Composable
-public fun com.wire.android.feature.meetings.ui.create.NewMeetingErrorDialog(error: com.wire.android.feature.meetings.ui.create.NewMeetingState.SubmitError, type: com.wire.android.feature.meetings.ui.create.NewMeetingType, isSubmitting: kotlin.Boolean, onDismiss: kotlin.Function0<kotlin.Unit>, onRetryUpdateConversationName: kotlin.Function1<@[ParameterName(name = \, contacts: kotlin.collections.List<com.wire.android.model.Contact>): kotlin.Unit
+public fun com.wire.android.feature.meetings.ui.create.NewMeetingErrorDialog(error: com.wire.android.feature.meetings.ui.create.NewMeetingState.SubmitError, type: com.wire.android.feature.meetings.ui.create.NewMeetingType, isSubmitting: kotlin.Boolean, onDismiss: kotlin.Function0<kotlin.Unit>, onRetryUpdateConversationName: kotlin.Function1<@[ParameterName(name = \, onRetrySavedMeetingSetup: kotlin.Function0<kotlin.Unit>, contacts: kotlin.collections.List<com.wire.android.model.Contact>): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -103,6 +103,7 @@ public fun com.wire.android.feature.meetings.ui.create.NewMeetingErrorDialog(err
     - isSubmitting: STABLE (primitive type)
     - onDismiss: STABLE (function type)
     - onRetryUpdateConversationName: STABLE (function type)
+    - onRetrySavedMeetingSetup: STABLE (function type)
     - contacts: RUNTIME (requires runtime check)
 
 @Composable

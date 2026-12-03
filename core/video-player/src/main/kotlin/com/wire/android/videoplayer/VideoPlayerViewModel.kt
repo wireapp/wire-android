@@ -83,6 +83,11 @@ class VideoPlayerViewModel @AssistedInject constructor(
             if (playing) startPositionPolling() else stopPositionPolling()
         }
 
+        override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+            android.util.Log.e("VideoPlayer", "Playback failed for ${localPath ?: "remote url"}: ${error.errorCodeName}", error)
+            _state.update { it.copy(isPlaying = false, isBuffering = false, hasError = true) }
+        }
+
         override fun onPlaybackStateChanged(playbackState: Int) {
             _state.update { it.copy(isBuffering = playbackState == Player.STATE_BUFFERING) }
             when (playbackState) {
@@ -105,6 +110,7 @@ class VideoPlayerViewModel @AssistedInject constructor(
     }
 
     fun play() {
+        if (_state.value.hasError) return
         player.play()
         _state.update { it.copy(isStarted = true, isCompleted = false) }
     }

@@ -78,8 +78,12 @@ v4.37.0-47150-prod-regression-28/10/2026-run-25
 Enter a name to override it. An existing open run with that title is reused;
 otherwise a run is created.
 
-Prod deflake reuses the source run's Testiny title so results update the same
-Testiny run. The manual name input does not override the original title.
+Manual deflake and automatic retries update the original Testiny run. A different
+`testinyRunName` entered for manual deflake is ignored.
+
+Wire notifications include the Testiny run link when available. If a non-Prod or
+manual deflake link lookup fails, CI warns and continues without the link.
+Prod run preparation must still succeed before tests start.
 
 ## Retry failed tests or run manual deflake
 
@@ -262,3 +266,12 @@ instrumentation:
 ```bash
 python3 -B -m unittest discover -s scripts/qa/android-ui -p 'test_*.py'
 ```
+
+### Device installation failures
+
+Before sharding, setup installs Wire, the test APK and required Test Services on each
+selected device. Devices whose setup fails are excluded from `DEVICE_LIST` and
+`DEVICE_COUNT`; tests are distributed across the remaining devices. No ready devices
+stops execution. If the remaining tests pass, the job succeeds and the Wire notification
+warns how many devices ran and which models were excluded. Test failures still fail the job. Installation
+errors remain in the setup step logs. Optional Orchestrator behavior is unchanged.

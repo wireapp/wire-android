@@ -23,6 +23,7 @@ import android.os.Build
 import android.view.KeyEvent
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
@@ -40,6 +41,9 @@ import util.qrCodeInScreenArea
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.concurrent.TimeUnit
+import java.util.regex.Pattern
+import kotlin.math.abs
 import kotlin.test.DefaultAsserter.assertTrue
 import kotlin.test.assertEquals
 import kotlin.time.Duration
@@ -64,6 +68,10 @@ data class ConversationViewPage(private val device: UiDevice) {
     private val recordAudioButton = UiSelectorParams(description = "Record Audio")
     private val stopRecordingAudioButton = UiSelectorParams(description = "Stop Recording Audio")
     private val sendAudioRecordingButton = UiSelectorParams(description = "Send Audio Message")
+    private val closeAudioRecordingButton = UiSelectorParams(description = "Close")
+    private val discardAudioDialog = UiSelectorParams(text = "Discard Audio Message?")
+    private val discardAudioButton = UiSelectorParams(text = "Discard")
+    private val audioTimePattern = Pattern.compile("\\d{2}:\\d{2}")
     private val applyAudioFilterCheckboxIndex = 0
 
     private val startCallButton = UiSelectorParams(description = "Start audio call")
@@ -221,8 +229,9 @@ data class ConversationViewPage(private val device: UiDevice) {
         return this
     }
 
-    fun clickPlayButtonOnAudioMessage(): ConversationViewPage {
-        val button = UiWaitUtils.waitElement(playAudioButton)
+    fun clickPlayButtonOnAudioMessage(index: Int = 0): ConversationViewPage {
+        UiWaitUtils.waitElement(playAudioButton)
+        val button = audioControls(playAudioButton).getOrNull(index)
         requireNotNull(button) { "Play button with description 'Play audio' not found" }
         button.click()
         return this
@@ -253,6 +262,193 @@ data class ConversationViewPage(private val device: UiDevice) {
 
     fun sendRecordedAudioMessage(): ConversationViewPage {
         UiWaitUtils.waitElement(sendAudioRecordingButton).click()
+        return this
+    }
+
+    fun waitForRecordingTime(time: String): ConversationViewPage {
+        UiWaitUtils.waitElement(stopRecordingAudioButton)
+        assertTrue(
+            "Recording timer did not reach at least $time",
+            UiWaitUtils.retryUntilTimeout(UiWaitUtils.VERY_LONG_TIMEOUT) {
+                findElementOrNull(stopRecordingAudioButton) != null && recordingTimeHasReached(time)
+            }
+        )
+        return this
+    }
+
+    private fun recordingTimeHasReached(time: String): Boolean {
+        return audioRecordingPanel().findObjects(By.text(audioTimePattern)).any { timer ->
+            audioTimeInSeconds(timer.text) >= audioTimeInSeconds(time)
+        }
+    }
+
+    fun stopRecordingAndImmediatelyDiscard(): ConversationViewPage {
+        val stop = UiWaitUtils.waitElement(stopRecordingAudioButton).visibleCenter
+        val close = UiWaitUtils.waitElement(closeAudioRecordingButton).visibleCenter
+        val configurator = Configurator.getInstance()
+        val idleTimeout = configurator.waitForIdleTimeout
+        try {
+            // Idle waits can let encoding finish before Discard; restore the normal setting afterward.
+            configurator.waitForIdleTimeout = 0
+            device.click(stop.x, stop.y)
+            device.click(close.x, close.y)
+            assertTrue(
+                "Discard confirmation did not appear",
+                UiWaitUtils.retryUntilTimeout(UiWaitUtils.SHORT_TIMEOUT, UiWaitUtils.POLLING_FAST) {
+                    val discard = findElementOrNull(discardAudioButton) ?: return@retryUntilTimeout false
+                    discard.click()
+                    true
+                }
+            )
+        } finally {
+            configurator.waitForIdleTimeout = idleTimeout
+        }
+        UiWaitUtils.waitElement(attachNewFileButton)
+        return this
+    }
+
+    fun assertRecordingContinuesUntil(time: String): ConversationViewPage {
+        UiWaitUtils.waitElement(stopRecordingAudioButton)
+        assertTrue(
+            "Recording timer did not reach $time",
+            UiWaitUtils.retryUntilTimeout(UiWaitUtils.VERY_LONG_TIMEOUT) {
+                assertTrue("Active recording was replaced by a preview", findElementOrNull(sendAudioRecordingButton) == null)
+                assertTrue("Recording stopped before $time", findElementOrNull(stopRecordingAudioButton) != null)
+                recordingTimeHasReached(time)
+            }
+        )
+        return this
+    }
+
+    fun dismissAudioPanelWithAndroidBack(): ConversationViewPage {
+        device.pressBack()
+        UiWaitUtils.waitElement(attachNewFileButton)
+        return this
+    }
+
+    fun closeAudioRecording(): ConversationViewPage {
+        UiWaitUtils.waitElement(closeAudioRecordingButton).click()
+        UiWaitUtils.waitElement(discardAudioDialog)
+        return this
+    }
+
+    fun confirmDiscardAudioRecording(): ConversationViewPage {
+        UiWaitUtils.waitElement(discardAudioButton).click()
+        UiWaitUtils.waitUntilGoneOrThrow(
+            selector = sendAudioRecordingButton.toBySelector(),
+            errorMessage = "Discarded audio preview is still open"
+        )
+        UiWaitUtils.waitElement(attachNewFileButton)
+        return this
+    }
+
+    fun assertAudioDurationBetween(minimumSeconds: Long, maximumSeconds: Long): ConversationViewPage {
+        val duration = recordedAudioDuration()
+        assertTrue(
+            "Expected draft duration between $minimumSeconds and $maximumSeconds seconds, but found $duration",
+            audioTimeInSeconds(duration) in minimumSeconds..maximumSeconds
+        )
+        return this
+    }
+
+    fun assertAudioRecordingReadyToSend(): ConversationViewPage {
+        UiWaitUtils.waitElement(sendAudioRecordingButton)
+        return this
+    }
+
+    fun recordedAudioDuration(index: Int = 0): String {
+        val times = audioMessageTimes(index)
+        val duration = requireNotNull(times.getOrNull(1)?.text) { "Audio duration is not visible" }
+        assertTrue("Recorded audio duration is zero", duration != "00:00")
+        return duration
+    }
+
+    fun assertSingleAudioMessageWithDuration(duration: String): ConversationViewPage {
+        UiWaitUtils.waitElement(audioSeekBar)
+        assertEquals(1, device.findObjects(audioSeekBar.toBySelector()).size, "Expected exactly one voice note")
+        assertAudioMessagesWithDurations(duration)
+        return this
+    }
+
+    private fun audioRecordingPanel(): UiObject2 {
+        val close = requireNotNull(findElementOrNull(closeAudioRecordingButton)) { "Recorder Close button is not visible" }
+        return requireNotNull(
+            generateSequence(close) { it.parent }.firstOrNull {
+                it.hasObject(stopRecordingAudioButton.toBySelector()) || it.hasObject(sendAudioRecordingButton.toBySelector())
+            }
+        ) { "Audio recorder panel is not accessible" }
+    }
+
+    private fun audioControls(selector: UiSelectorParams): List<UiObject2> =
+        if (findElementOrNull(sendAudioRecordingButton) != null) {
+            audioRecordingPanel().findObjects(selector.toBySelector())
+        } else {
+            device.findObjects(selector.toBySelector())
+        }
+
+    private fun audioMessageContainer(index: Int): UiObject2 {
+        UiWaitUtils.waitElement(audioSeekBar)
+        val seekBar = requireNotNull(audioControls(audioSeekBar).getOrNull(index)) {
+            "Voice note at index $index is not visible"
+        }
+        return seekBar.parent
+    }
+
+    private fun audioMessageTimes(index: Int): List<UiObject2> =
+        audioMessageContainer(index).findObjects(By.text(audioTimePattern))
+
+    fun assertAudioMessagesWithDurations(vararg durations: String): ConversationViewPage {
+        var actual = emptyList<String>()
+        val expected = durations.map(::audioTimeInSeconds).sorted()
+        val matches = UiWaitUtils.retryUntilTimeout(UiWaitUtils.DEFAULT_TIMEOUT) {
+            val notes = device.findObjects(audioSeekBar.toBySelector())
+            actual = notes.indices.map { recordedAudioDuration(it) }
+            // WAV preview and converted M4A durations are measured separately; allow one displayed second.
+            actual.size == expected.size && actual.map(::audioTimeInSeconds).sorted().zip(expected).all { (sent, preview) ->
+                abs(sent - preview) <= 1
+            }
+        }
+        assertTrue("Expected ${durations.toList()} within one second, but found $actual", matches)
+        return this
+    }
+
+    private fun audioTimeInSeconds(time: String): Long {
+        val (minutes, seconds) = time.split(":").map(String::toLong)
+        return TimeUnit.MINUTES.toSeconds(minutes) + seconds
+    }
+
+    fun assertAudioPlaybackCompletes(index: Int = 0): ConversationViewPage {
+        var furthestPosition = 0L
+        val configurator = Configurator.getInstance()
+        val idleTimeout = configurator.waitForIdleTimeout
+        try {
+            // Reuse this note's timer node so full-screen lookups cannot skip its final seconds.
+            configurator.waitForIdleTimeout = 0
+            val note = audioMessageContainer(index)
+            val times = note.findObjects(By.text(audioTimePattern))
+            val positionLabel = requireNotNull(times.firstOrNull()) { "Playback timer is not visible" }
+            val duration = audioTimeInSeconds(requireNotNull(times.getOrNull(1)?.text))
+            assertTrue("Recorded audio duration is zero", duration > 0)
+            val completed = UiWaitUtils.retryUntilTimeout((duration + 5).seconds, UiWaitUtils.POLLING_FAST) {
+                val position = positionLabel.text
+                furthestPosition = maxOf(furthestPosition, audioTimeInSeconds(position))
+                furthestPosition > 0 && furthestPosition >= duration - 1 && position == "00:00" &&
+                    note.hasObject(playAudioButton.toBySelector()) && !note.hasObject(pauseAudioButton.toBySelector())
+            }
+            assertTrue(
+                "Voice note $index did not complete: reached $furthestPosition of $duration seconds without an end reset",
+                completed
+            )
+        } finally {
+            configurator.waitForIdleTimeout = idleTimeout
+        }
+        return this
+    }
+
+    fun setAudioFilterEnabled(enabled: Boolean): ConversationViewPage {
+        val checkbox = applyAudioFilterCheckbox()
+        if (checkbox.isChecked != enabled) checkbox.click()
+        assertEquals(enabled, applyAudioFilterCheckbox().isChecked, "Unexpected Apply audio filter state")
         return this
     }
 

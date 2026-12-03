@@ -146,6 +146,17 @@ android {
         screenshotTests {
             imageDifferenceThreshold = 0.0001f // 0.01%
         }
+        // One device on purpose: Gradle starts devices x shards emulators, see
+        // -Pandroid.experimental.androidTest.numManagedDeviceShards.
+        managedDevices {
+            localDevices {
+                create("pixel6Api31") {
+                    device = "Pixel 6"
+                    apiLevel = 31
+                    systemImageSource = "aosp-atd"
+                }
+            }
+        }
     }
 
     sourceSets {

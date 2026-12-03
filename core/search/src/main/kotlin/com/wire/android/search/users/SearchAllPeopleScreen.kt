@@ -237,11 +237,25 @@ private fun SearchResult(
                 )
             }
 
-            val internalSearchResults = listOfNotNull(
-                emailInvitationCandidate(emailInvitationsEnabled, query, selectedEmails)
-            ).plus(
-                contactsSearchResult.map { InternalSearchItem.ContactItem(it, selected = false) }
-            ).toImmutableList()
+            emailInvitationCandidate(emailInvitationsEnabled, query, selectedEmails)?.let { candidate ->
+                sectionWithElements(
+                    header = UIText.StringResource(R.string.email_invitation_header),
+                    items = mapOf(candidate.key to candidate),
+                ) { result ->
+                    EmailInvitationItem(
+                        email = result.email,
+                        searchQuery = query.text,
+                        selected = result.selected,
+                        message = result.message.asString(),
+                        enabled = result.enabled,
+                        onChecked = { onEmailChecked(!result.selected, result.email) },
+                    )
+                }
+            }
+
+            val internalSearchResults = contactsSearchResult
+                .map { InternalSearchItem.ContactItem(it, selected = false) }
+                .toImmutableList()
 
             if (internalSearchResults.isNotEmpty()) { // non-selected contacts section filtered by search query
                 internalSearchResults(

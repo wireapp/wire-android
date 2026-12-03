@@ -598,6 +598,7 @@ internal fun ConversationScreenRouteContent(
             deleteMessage = conversationMessagesViewModel::deleteMessage,
             saveFileToExternalStorage = conversationMessagesViewModel::downloadAssetExternally,
             openFileWithExternalApp = conversationMessagesViewModel::downloadAndOpenAsset,
+            openVideoInPlayer = navigation::openVideoPlayer,
             hideDownloadedAsset = conversationMessagesViewModel::hideOnAssetDownloadedDialog,
             onAssetPermissionPermanentlyDenied = {
                 permissionPermanentlyDeniedDialogState.show(

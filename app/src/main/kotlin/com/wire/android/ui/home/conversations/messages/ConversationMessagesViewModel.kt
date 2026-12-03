@@ -47,6 +47,7 @@ import com.wire.android.util.startFileShareIntent
 import com.wire.android.util.ui.UIText
 import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.logic.data.asset.AssetTransferStatus
+import com.wire.android.pdfviewer.PdfDocumentSource
 import com.wire.kalium.logic.data.asset.AttachmentType
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.conversation.ConversationDetails
@@ -322,19 +323,36 @@ class ConversationMessagesViewModel @AssistedInject constructor(
         _infoMessage.emit(type)
     }
 
-    fun openOrFetchAsset(messageId: String) = viewModelScope.launch(dispatchers.io()) {
+    fun openOrFetchAsset(
+        messageId: String,
+        onOpenPdf: ((PdfDocumentSource) -> Unit)? = null,
+    ) = viewModelScope.launch(dispatchers.io()) {
         if (isCellEnabledForConversation) {
             assetDataPath(conversationId, messageId)?.let { (path, assetName) ->
-                onOpenFileWithExternalApp(path, assetName)
+                if (onOpenPdf != null && assetName.isPdfName()) {
+                    withContext(dispatchers.main()) {
+                        onOpenPdf(PdfDocumentSource(localPath = path.toString(), fileName = assetName))
+                    }
+                } else {
+                    onOpenFileWithExternalApp(path, assetName)
+                }
             } ?: run {
                 attemptDownloadOfAsset(messageId)
             }
         } else {
             attemptDownloadOfAsset(messageId)?.let { (messageId, bundle) ->
-                showOnAssetDownloadedDialog(bundle, messageId)
+                if (onOpenPdf != null && bundle.mimeType.equals(PDF_MIME_TYPE, ignoreCase = true)) {
+                    withContext(dispatchers.main()) {
+                        onOpenPdf(PdfDocumentSource(localPath = bundle.dataPath.toString(), fileName = bundle.fileName))
+                    }
+                } else {
+                    showOnAssetDownloadedDialog(bundle, messageId)
+                }
             }
         }
     }
+
+    private fun String?.isPdfName() = this?.endsWith(".pdf", ignoreCase = true) == true
 
     fun downloadAssetExternally(messageId: String) = viewModelScope.launch(dispatchers.io()) {
         attemptDownloadOfAsset(messageId)?.let { (messageId, bundle) ->
@@ -518,6 +536,7 @@ class ConversationMessagesViewModel @AssistedInject constructor(
 
     private companion object {
         const val DEFAULT_ASSET_NAME = "Wire File"
+        const val PDF_MIME_TYPE = "application/pdf"
         const val CURRENT_TIME_REFRESH_WINDOW_IN_MILLIS: Long = 60_000
         const val REMOTE_PAGE_SIZE = 20
     }

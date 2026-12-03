@@ -445,7 +445,7 @@ internal fun ConversationScreenRouteContent(
             conversationMessagesViewModel.deleteMessageDialogState
                 .show(DeleteMessageDialogState(deleteForEveryone, messageId, conversationMessagesViewModel.conversationId))
         },
-        onAssetItemClicked = conversationMessagesViewModel::openOrFetchAsset,
+        onAssetItemClicked = { conversationMessagesViewModel.openOrFetchAsset(it, navigation::openPdfViewer) },
         onImageFullScreenMode = { message, isSelfMessage, cellAssetId ->
             with(conversationMessagesViewModel) {
                 updateImageOnFullscreenMode(message)

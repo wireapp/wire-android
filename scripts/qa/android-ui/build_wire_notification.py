@@ -27,6 +27,8 @@ def resolve_status_icon() -> str:
     job_status = env("JOB_STATUS")
     if job_status == "cancelled":
         return "⚪"
+    if job_status == "failure":
+        return "❌"
     if env("REPORT_PUBLICATION_OUTCOME") == "failure":
         return "❌"
     if env("EMULATOR_CHECK_FAILED") == "true":
@@ -37,7 +39,7 @@ def resolve_status_icon() -> str:
     if (env_int("TESTS_MISSING") or 0) > 0:
         return "❌"
     if tests_failed is not None and tests_total is not None and tests_total > 0:
-        return "❌" if tests_failed > 0 else "✅"
+        return "❌" if tests_failed > 0 else ("⚠️" if (env_int("DEVICE_SETUP_FAILURES") or 0) > 0 else "✅")
 
     return "❌" if job_status == "failure" else "✅"
 
@@ -102,8 +104,18 @@ def build_body() -> str:
         header = f"{header} (PR #{pr_number})"
 
     lines = [header]
+    if env("JOB_STATUS") == "failure":
+        lines.append("Run failed. See the GitHub job logs.")
     if env("EMULATOR_CHECK_FAILED") == "true":
         lines.append("Emulator diagnostics failed. See the GitHub job logs.")
+
+    if (env_int("DEVICE_SETUP_FAILURES") or 0) > 0:
+        ready = env_int("DEVICE_COUNT") or 0
+        total = env_int("DEVICE_SETUP_TOTAL") or ready + (env_int("DEVICE_SETUP_FAILURES") or 0)
+        outcome = "Tests passed" if icon == "⚠️" else "Tests ran"
+        excluded = env("DEVICE_SETUP_EXCLUDED") or "Some devices"
+        verb = "was" if (env_int("DEVICE_SETUP_FAILURES") or 0) == 1 else "were"
+        lines.append(f"⚠️ {outcome} on {ready} of {total} devices. {excluded} {verb} excluded because installation failed.")
 
     tags = env("RESOLVED_TAGS")
     if tags:
@@ -134,6 +146,9 @@ def build_body() -> str:
     if env("PRIVATE_EVIDENCE_URL"):
         evidence_url = escape_url_for_markdown(env("PRIVATE_EVIDENCE_URL"))
         lines.append(f"Private evidence: [open repository]({evidence_url})")
+
+    if env("TESTINY_RUN_ID").isdigit() and int(env("TESTINY_RUN_ID")) > 0:
+        lines.append(f"Testiny run: [open run](https://app.testiny.io/AN/testruns/tr/{env('TESTINY_RUN_ID')})")
 
     if env("RUN_MODE") == "deflake":
         result = (f"Tests selected: {env('TESTS_SELECTED') or '0'}, "

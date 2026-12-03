@@ -15,6 +15,36 @@ from build_wire_notification import build_body, resolve_status_icon
 
 
 class BuildWireNotificationTest(unittest.TestCase):
+    def test_partial_device_setup_reports_warning_when_tests_pass(self) -> None:
+        with patch.dict(os.environ, {
+            "REPORT_TITLE": "android tests", "DEVICE_SETUP_FAILURES": "1",
+            "TESTS_FAILED": "0", "TESTS_TOTAL": "25",
+            "DEVICE_COUNT": "6", "DEVICE_SETUP_TOTAL": "7", "DEVICE_SETUP_EXCLUDED": "Xiaomi",
+        }, clear=True):
+            body = build_body()
+        self.assertTrue(body.startswith("⚠️"))
+        self.assertIn("Tests passed on 6 of 7 devices. Xiaomi was excluded because installation failed.", body)
+
+    def test_infrastructure_failure_overrides_partial_device_warning(self) -> None:
+        with patch.dict(os.environ, {
+            "REPORT_TITLE": "android tests", "DEVICE_SETUP_FAILURES": "1",
+            "TESTS_FAILED": "0", "TESTS_TOTAL": "25", "JOB_STATUS": "failure",
+            "DEVICE_COUNT": "6", "DEVICE_SETUP_TOTAL": "7", "DEVICE_SETUP_EXCLUDED": "Xiaomi",
+        }, clear=True):
+            body = build_body()
+        self.assertTrue(body.startswith("❌"))
+        self.assertIn("Run failed.", body)
+        self.assertNotIn("Tests passed on", body)
+
+    def test_testiny_link_in_normal_and_deflake_notifications(self) -> None:
+        for mode in ("", "deflake"):
+            with self.subTest(mode=mode), patch.dict(os.environ, {
+                "REPORT_TITLE": "android tests", "TESTINY_RUN_ID": "4711", "RUN_MODE": mode,
+            }, clear=True):
+                self.assertIn("Testiny run: [open run](https://app.testiny.io/AN/testruns/tr/4711)", build_body())
+        with patch.dict(os.environ, {"REPORT_TITLE": "android tests"}, clear=True):
+            self.assertNotIn("Testiny run:", build_body())
+
     def test_labels_fdroid_without_changing_result_reporting(self) -> None:
         with patch.dict(os.environ, {
             "REPORT_TITLE": "android fdroid tests",
@@ -31,7 +61,7 @@ class BuildWireNotificationTest(unittest.TestCase):
         self.assertIn("@fdroid", body)
         self.assertIn("Failed: 0,", body)
 
-    def test_uses_success_icon_when_failed_job_has_recovered_test_results(self) -> None:
+    def test_failed_job_stays_failed_even_with_passing_test_results(self) -> None:
         with patch.dict(
             os.environ,
             {
@@ -47,7 +77,8 @@ class BuildWireNotificationTest(unittest.TestCase):
         ):
             body = build_body()
 
-        self.assertTrue(body.startswith("✅ android critical flows #123"))
+        self.assertTrue(body.startswith("❌ android critical flows #123"))
+        self.assertIn("Run failed.", body)
         self.assertIn("Failed: 0,", body)
 
     def test_reports_publication_failure_even_when_all_tests_pass(self) -> None:

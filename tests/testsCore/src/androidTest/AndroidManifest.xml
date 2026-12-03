@@ -1,5 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- TC-13088 records through the test APK to check microphone access after Wire recording. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <application>
+        <!-- Separate recorder screen used by TC-13088; included only in the UI-test APK. -->
+        <activity
+            android:name="com.wire.android.tests.core.fixtures.AudioRecorderActivity"
+            android:exported="true"
+            android:label="Microphone Test Recorder"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
         <activity
             android:name="com.wire.android.tests.core.fixtures.PdfShareReceiverActivity"
             android:exported="true"

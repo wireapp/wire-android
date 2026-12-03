@@ -4893,7 +4893,7 @@ private fun com.wire.android.ui.home.conversations.details.EditConversationNameN
     - runtime: STABLE (marked @Stable or @Immutable)
 
 @Composable
-private fun com.wire.android.ui.home.conversations.details.GroupConversationDetailsContent(groupConversationOptionsState: com.wire.android.ui.home.conversations.details.options.GroupConversationOptionsState, sheetState: com.wire.android.ui.common.bottomsheet.WireModalSheetState<com.wire.android.ui.common.bottomsheet.conversation.ConversationSheetState>, onBackPressed: kotlin.Function0<kotlin.Unit>, onProfilePressed: kotlin.Function1<com.wire.android.ui.home.conversations.details.participants.model.UIParticipant, kotlin.Unit>, onAddParticipantsPressed: kotlin.Function0<kotlin.Unit>, onEditGuestAccess: kotlin.Function0<kotlin.Unit>, onAppsAccessItemClicked: kotlin.Function0<kotlin.Unit>, onChannelAccessItemClicked: kotlin.Function0<kotlin.Unit>, onEditSelfDeletingMessages: kotlin.Function0<kotlin.Unit>, onEditGroupName: kotlin.Function0<kotlin.Unit>, groupParticipantsState: com.wire.android.ui.home.conversations.details.participants.GroupConversationParticipantsState, isAbandonedOneOnOneConversation: kotlin.Boolean, isWireCellEnabled: kotlin.Boolean, onSearchConversationMessagesClick: kotlin.Function0<kotlin.Unit>, onConversationMediaClick: kotlin.Function0<kotlin.Unit>, viewModel: com.wire.android.ui.home.conversations.details.GroupConversationDetailsViewModel?, onMoveToFolder: kotlin.Function1<com.wire.android.ui.home.conversations.folder.ConversationFoldersNavArgs, kotlin.Unit>, onLeftConversation: kotlin.Function0<kotlin.Unit>, onDeletedConversation: kotlin.Function0<kotlin.Unit>, onPromoteAdmin: kotlin.Function2<com.wire.kalium.logic.data.id.QualifiedID, kotlin.collections.List<com.wire.kalium.logic.data.id.QualifiedID>, kotlin.Unit>, openConversationDebugMenu: kotlin.Function1<com.wire.kalium.logic.data.id.QualifiedID, kotlin.Unit>, initialPageIndex: com.wire.android.ui.home.conversations.details.GroupConversationDetailsTabItem, isScreenLoading: kotlinx.coroutines.flow.StateFlow<kotlin.Boolean>): kotlin.Unit
+private fun com.wire.android.ui.home.conversations.details.GroupConversationDetailsContent(groupConversationOptionsState: com.wire.android.ui.home.conversations.details.options.GroupConversationOptionsState, sheetState: com.wire.android.ui.common.bottomsheet.WireModalSheetState<com.wire.android.ui.common.bottomsheet.conversation.ConversationSheetState>, onBackPressed: kotlin.Function0<kotlin.Unit>, onProfilePressed: kotlin.Function1<com.wire.android.ui.home.conversations.details.participants.model.UIParticipant, kotlin.Unit>, onAddParticipantsPressed: kotlin.Function0<kotlin.Unit>, onEditGuestAccess: kotlin.Function0<kotlin.Unit>, onAppsAccessItemClicked: kotlin.Function0<kotlin.Unit>, onChannelAccessItemClicked: kotlin.Function0<kotlin.Unit>, onEditSelfDeletingMessages: kotlin.Function0<kotlin.Unit>, onEditGroupName: kotlin.Function0<kotlin.Unit>, groupParticipantsState: com.wire.android.ui.home.conversations.details.participants.GroupConversationParticipantsState, isAbandonedOneOnOneConversation: kotlin.Boolean, isWireCellEnabled: kotlin.Boolean, onSearchConversationMessagesClick: kotlin.Function0<kotlin.Unit>, onConversationMediaClick: kotlin.Function0<kotlin.Unit>, onSharedDriveClicked: kotlin.Function0<kotlin.Unit>, viewModel: com.wire.android.ui.home.conversations.details.GroupConversationDetailsViewModel?, onMoveToFolder: kotlin.Function1<com.wire.android.ui.home.conversations.folder.ConversationFoldersNavArgs, kotlin.Unit>, onLeftConversation: kotlin.Function0<kotlin.Unit>, onDeletedConversation: kotlin.Function0<kotlin.Unit>, onPromoteAdmin: kotlin.Function2<com.wire.kalium.logic.data.id.QualifiedID, kotlin.collections.List<com.wire.kalium.logic.data.id.QualifiedID>, kotlin.Unit>, openConversationDebugMenu: kotlin.Function1<com.wire.kalium.logic.data.id.QualifiedID, kotlin.Unit>, initialPageIndex: com.wire.android.ui.home.conversations.details.GroupConversationDetailsTabItem, isScreenLoading: kotlinx.coroutines.flow.StateFlow<kotlin.Boolean>): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -4912,6 +4912,7 @@ private fun com.wire.android.ui.home.conversations.details.GroupConversationDeta
     - isWireCellEnabled: STABLE (primitive type)
     - onSearchConversationMessagesClick: STABLE (function type)
     - onConversationMediaClick: STABLE (function type)
+    - onSharedDriveClicked: STABLE (function type)
     - viewModel: UNSTABLE (has mutable properties or unstable members)
     - onMoveToFolder: STABLE (function type)
     - onLeftConversation: STABLE (function type)
@@ -5272,7 +5273,7 @@ public fun com.wire.android.ui.home.conversations.details.options.DisableConfirm
     - onDismiss: STABLE (function type)
 
 @Composable
-public fun com.wire.android.ui.home.conversations.details.options.GroupConversationOptions(lazyListState: androidx.compose.foundation.lazy.LazyListState, onEditGuestAccess: kotlin.Function0<kotlin.Unit>, onAppsAccessItemClicked: kotlin.Function0<kotlin.Unit>, onChannelAccessItemClicked: kotlin.Function0<kotlin.Unit>, onEditSelfDeletingMessages: kotlin.Function0<kotlin.Unit>, viewModel: com.wire.android.ui.home.conversations.details.GroupConversationDetailsViewModel, onEditGroupName: kotlin.Function0<kotlin.Unit>): kotlin.Unit
+public fun com.wire.android.ui.home.conversations.details.options.GroupConversationOptions(lazyListState: androidx.compose.foundation.lazy.LazyListState, onEditGuestAccess: kotlin.Function0<kotlin.Unit>, onAppsAccessItemClicked: kotlin.Function0<kotlin.Unit>, onChannelAccessItemClicked: kotlin.Function0<kotlin.Unit>, onEditSelfDeletingMessages: kotlin.Function0<kotlin.Unit>, viewModel: com.wire.android.ui.home.conversations.details.GroupConversationDetailsViewModel, onEditGroupName: kotlin.Function0<kotlin.Unit>, onSharedDriveClicked: kotlin.Function0<kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -5283,6 +5284,7 @@ public fun com.wire.android.ui.home.conversations.details.options.GroupConversat
     - onEditSelfDeletingMessages: STABLE (function type)
     - viewModel: UNSTABLE (has mutable properties or unstable members)
     - onEditGroupName: STABLE (function type)
+    - onSharedDriveClicked: STABLE (function type)
 
 @Composable
 public fun com.wire.android.ui.home.conversations.details.options.GroupConversationOptionsItem(title: kotlin.String, modifier: androidx.compose.ui.Modifier, clickable: com.wire.android.model.Clickable, arrowLabel: kotlin.String?, arrowLabelColor: androidx.compose.ui.graphics.Color, subtitle: kotlin.String?, label: kotlin.String?, trailingOnText: kotlin.String?, titleTrailingItem: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>?, footer: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>?, switchState: com.wire.android.ui.home.settings.SwitchState, titleStyle: androidx.compose.ui.text.TextStyle, arrowType: com.wire.android.ui.home.conversations.details.options.ArrowType, contentDescription: kotlin.String?, selected: kotlin.Boolean?): kotlin.Unit
@@ -5306,7 +5308,7 @@ public fun com.wire.android.ui.home.conversations.details.options.GroupConversat
     - selected: STABLE (class with no mutable properties)
 
 @Composable
-public fun com.wire.android.ui.home.conversations.details.options.GroupConversationSettings(state: com.wire.android.ui.home.conversations.details.options.GroupConversationOptionsState, onChannelAccessItemClicked: kotlin.Function0<kotlin.Unit>, onGuestItemClicked: kotlin.Function0<kotlin.Unit>, onAppsAccessItemClicked: kotlin.Function0<kotlin.Unit>, onSelfDeletingClicked: kotlin.Function0<kotlin.Unit>, onReadReceiptSwitchClicked: kotlin.Function1<kotlin.Boolean, kotlin.Unit>, onEditGroupName: kotlin.Function0<kotlin.Unit>, onProtocolClicked: kotlin.Function0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier, lazyListState: androidx.compose.foundation.lazy.LazyListState, mlsReadReceiptsEnabled: kotlin.Boolean): kotlin.Unit
+public fun com.wire.android.ui.home.conversations.details.options.GroupConversationSettings(state: com.wire.android.ui.home.conversations.details.options.GroupConversationOptionsState, onChannelAccessItemClicked: kotlin.Function0<kotlin.Unit>, onGuestItemClicked: kotlin.Function0<kotlin.Unit>, onAppsAccessItemClicked: kotlin.Function0<kotlin.Unit>, onSelfDeletingClicked: kotlin.Function0<kotlin.Unit>, onReadReceiptSwitchClicked: kotlin.Function1<kotlin.Boolean, kotlin.Unit>, onEditGroupName: kotlin.Function0<kotlin.Unit>, onProtocolClicked: kotlin.Function0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier, onSharedDriveClicked: kotlin.Function0<kotlin.Unit>, lazyListState: androidx.compose.foundation.lazy.LazyListState, mlsReadReceiptsEnabled: kotlin.Boolean): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -5319,6 +5321,7 @@ public fun com.wire.android.ui.home.conversations.details.options.GroupConversat
     - onEditGroupName: STABLE (function type)
     - onProtocolClicked: STABLE (function type)
     - modifier: STABLE (marked @Stable or @Immutable)
+    - onSharedDriveClicked: STABLE (function type)
     - lazyListState: STABLE (marked @Stable or @Immutable)
     - mlsReadReceiptsEnabled: STABLE (primitive type)
 
@@ -5408,7 +5411,7 @@ private fun com.wire.android.ui.home.conversations.details.options.ReadReceiptOp
     - onCheckedChange: STABLE (function type)
 
 @Composable
-public fun com.wire.android.ui.home.conversations.details.participants.ConversationParticipantItem(uiParticipant: com.wire.android.ui.home.conversations.details.participants.model.UIParticipant, clickable: com.wire.android.model.Clickable, modifier: androidx.compose.ui.Modifier, searchQuery: kotlin.String, showRightArrow: kotlin.Boolean): kotlin.Unit
+public fun com.wire.android.ui.home.conversations.details.participants.ConversationParticipantItem(uiParticipant: com.wire.android.ui.home.conversations.details.participants.model.UIParticipant, clickable: com.wire.android.model.Clickable, modifier: androidx.compose.ui.Modifier, searchQuery: kotlin.String, showRightArrow: kotlin.Boolean, trailingContent: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>?, showVerificationLabels: kotlin.Boolean, showMembershipLabel: kotlin.Boolean): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -5417,6 +5420,9 @@ public fun com.wire.android.ui.home.conversations.details.participants.Conversat
     - modifier: STABLE (marked @Stable or @Immutable)
     - searchQuery: STABLE (String is immutable)
     - showRightArrow: STABLE (primitive type)
+    - trailingContent: STABLE (composable function type)
+    - showVerificationLabels: STABLE (primitive type)
+    - showMembershipLabel: STABLE (primitive type)
 
 @Composable
 private fun com.wire.android.ui.home.conversations.details.participants.GroupConversationAllParticipantsContent(onBackPressed: kotlin.Function0<kotlin.Unit>, onProfilePressed: kotlin.Function1<com.wire.android.ui.home.conversations.details.participants.model.UIParticipant, kotlin.Unit>, groupParticipantsState: com.wire.android.ui.home.conversations.details.participants.GroupConversationParticipantsState): kotlin.Unit
@@ -5453,6 +5459,26 @@ public fun com.wire.android.ui.home.conversations.details.participants.MLSProgre
   params:
     - mlsProgress: STABLE (primitive type)
     - modifier: STABLE (marked @Stable or @Immutable)
+
+@Composable
+private fun com.wire.android.ui.home.conversations.details.participants.SharedDrivePermissionsContent(groupParticipantsState: com.wire.android.ui.home.conversations.details.participants.GroupConversationParticipantsState, isSelfUserViewerOnly: kotlin.Boolean, conversationTeamId: kotlin.String?, onBackPressed: kotlin.Function0<kotlin.Unit>): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - groupParticipantsState: RUNTIME (requires runtime check)
+    - isSelfUserViewerOnly: STABLE (primitive type)
+    - conversationTeamId: STABLE (class with no mutable properties)
+    - onBackPressed: STABLE (function type)
+
+@Composable
+internal fun com.wire.android.ui.home.conversations.details.participants.SharedDrivePermissionsRouteScreen(viewModel: com.wire.android.ui.home.conversations.details.participants.GroupConversationParticipantsViewModel, isSelfUserViewerOnly: kotlin.Boolean, conversationTeamId: kotlin.String?, onBackPressed: kotlin.Function0<kotlin.Unit>): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - viewModel: UNSTABLE (has mutable properties or unstable members)
+    - isSelfUserViewerOnly: STABLE (primitive type)
+    - conversationTeamId: STABLE (class with no mutable properties)
+    - onBackPressed: STABLE (function type)
 
 @Composable
 private fun com.wire.android.ui.home.conversations.details.participants.processUsername(uiParticipant: com.wire.android.ui.home.conversations.details.participants.model.UIParticipant): kotlin.String

@@ -508,24 +508,6 @@ run_attempt_on_devices() {
 
       local adb_cmd="adb -s ${serial}"
       ${adb_cmd} wait-for-device
-      python3 scripts/qa/android-ui/install_apk_xiaomi.py "${serial}" "${TEST_APP_ID}" install -r -t "${TEST_APK_PATH}" >/dev/null
-
-      local pkgs
-      pkgs="$(${adb_cmd} shell pm list packages 2>/dev/null | tr -d '\r' || true)"
-      if ! grep -Fxq "package:androidx.test.services" <<< "${pkgs}"; then
-        echo "[${serial}] Installing androidx.test.services APK (required for Allure TestStorage)..."
-        ${adb_cmd} install -r -t "${TEST_SERVICES_APK_PATH}" >/dev/null
-      fi
-
-      if [[ -n "${ORCHESTRATOR_APK_PATH:-}" ]]; then
-        local pkgs2
-        pkgs2="$(${adb_cmd} shell pm list packages 2>/dev/null | tr -d '\r' || true)"
-        if ! grep -Fxq "package:androidx.test.orchestrator" <<< "${pkgs2}"; then
-          echo "[${serial}] Installing androidx.test.orchestrator APK (optional)..."
-          ${adb_cmd} install -r -t "${ORCHESTRATOR_APK_PATH}" >/dev/null || true
-        fi
-      fi
-
       local instr_list instrumentation
       # testsCore is a library androidTest APK, so its instrumentation targets
       # the generated test app rather than the Wire app driven by UI Automator.
@@ -726,7 +708,6 @@ run_attempt_on_devices() {
 # hardcoded map of test names. Any selected phone can read this metadata.
 collect_test_device_requirements() {
   local serial="${DEVICES[0]}" instrumentation instr_list index
-  python3 scripts/qa/android-ui/install_apk_xiaomi.py "${serial}" "${TEST_APP_ID}" install -r -t "${TEST_APK_PATH}" >/dev/null
   instr_list="$(adb -s "${serial}" shell pm list instrumentation | tr -d '\r')"
   instrumentation="$(INSTRUMENTATION_LIST="${instr_list}" TEST_APP_ID="${TEST_APP_ID}" \
     python3 scripts/qa/android-ui/resolve_instrumentation.py)"

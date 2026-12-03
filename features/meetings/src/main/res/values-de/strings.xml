@@ -138,7 +138,6 @@
     <string name="meeting_reminders_card_settings">Geräteeinstellungen öffnen</string>
     <string name="meeting_link_rotate">Neuen Link erstellen</string>
     <string name="meeting_link_create_title">Neuen Link erstellen</string>
-    <string name="meeting_link_create_description">Alle bisherigen Links zu diesem Meeting werden ungültig und es wird ein neuer Link erstellt.</string>
     <string name="meeting_link_create">Erstellen</string>
     <string name="meeting_link_creating">Wird erstellt...</string>
     <string name="meeting_link_create_without_password">Link ohne Passwort erstellen</string>

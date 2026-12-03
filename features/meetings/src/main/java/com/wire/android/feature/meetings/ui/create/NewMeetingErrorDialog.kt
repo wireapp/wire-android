@@ -28,6 +28,7 @@ import com.wire.android.ui.common.WireDialog
 import com.wire.android.ui.common.WireDialogButtonProperties
 import com.wire.android.ui.common.WireDialogButtonType
 import com.wire.android.ui.common.button.WireButtonState
+import com.wire.android.ui.common.wireDialogPropertiesBuilder
 import com.wire.android.ui.theme.WireTheme
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.android.ui.common.R as commonR
@@ -39,6 +40,7 @@ fun NewMeetingErrorDialog(
     isSubmitting: Boolean,
     onDismiss: () -> Unit,
     onRetryUpdateConversationName: (conversationId: ConversationId) -> Unit,
+    onRetrySavedMeetingSetup: () -> Unit,
     contacts: List<Contact> = emptyList(),
 ) {
     val (titleResId, descriptionResId) = error.resources(type)
@@ -49,11 +51,29 @@ fun NewMeetingErrorDialog(
     }
 
     WireDialog(
+        properties = wireDialogPropertiesBuilder(dismissOnBackPress = !isSubmitting, dismissOnClickOutside = !isSubmitting),
         title = stringResource(titleResId),
         text = AnnotatedString(stringResource(descriptionResId)) + details,
         onDismiss = onDismiss,
         buttonsHorizontalAlignment = false,
+        dismissButtonProperties = if (error is NewMeetingState.SubmitError.Saved) {
+            WireDialogButtonProperties(
+                onClick = onDismiss,
+                text = stringResource(commonR.string.label_close),
+                state = if (isSubmitting) WireButtonState.Disabled else WireButtonState.Default,
+            )
+        } else {
+            null
+        },
         optionButton1Properties = when (error) {
+            is NewMeetingState.SubmitError.Saved -> WireDialogButtonProperties(
+                onClick = onRetrySavedMeetingSetup,
+                text = stringResource(R.string.meetings_retry),
+                type = WireDialogButtonType.Primary,
+                state = if (isSubmitting) WireButtonState.Disabled else WireButtonState.Default,
+                loading = isSubmitting,
+            )
+
             is NewMeetingState.SubmitError.UpdateConversationNameFailure -> WireDialogButtonProperties(
                 onClick = {
                     onRetryUpdateConversationName(error.conversationId)
@@ -82,6 +102,7 @@ private fun PreviewCreateGroupErrorDialogLackingConnection() = WireTheme {
         isSubmitting = false,
         onDismiss = {},
         onRetryUpdateConversationName = {},
+        onRetrySavedMeetingSetup = {},
     )
 }
 

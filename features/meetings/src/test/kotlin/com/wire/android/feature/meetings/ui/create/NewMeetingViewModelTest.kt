@@ -980,6 +980,150 @@ class NewMeetingViewModelTest {
     }
 
     @Test
+    fun givenSavedCreation_whenSetupRetried_thenUpdatesSameMeetingAndCompletesOriginalFlow() = runTest(dispatcher) {
+        withCreationTypes { type ->
+            val (arrangement, viewModel) = arrangeViewModel(
+                Arrangement(dispatcher)
+                    .withNewMeetingType(type)
+                    .withCreateMeetingResult(
+                        CreateNewMeetingUseCase.Result.Success.Partial(
+                            CONVERSATION_ID,
+                            CREATED_MEETING_ID,
+                            MeetingSaveWarning.ConversationSetupFailed
+                        )
+                    )
+                    .withUpdateMeetingResult(CREATED_MEETING_ID, UpdateMeetingUseCase.Result.Success.Complete)
+            )
+            enterTitle(viewModel, "Weekly sync")
+            viewModel.actions.test {
+                viewModel.submitCreation()
+                advanceUntilIdle()
+                val savedState = viewModel.readyState
+                viewModel.retrySavedMeetingSetup()
+                viewModel.retrySavedMeetingSetup()
+                advanceUntilIdle()
+                val outcome = when (type) {
+                    NewMeetingType.MeetNow -> NewMeetingResult.MeetNow(CREATED_MEETING_ID, CONVERSATION_ID)
+                    else -> NewMeetingResult.Scheduled(CREATED_MEETING_ID)
+                }
+                assertEquals(NewMeetingViewActions.Success(outcome), awaitItem())
+                assertNull(viewModel.readyState.submitError)
+                assertFalse(viewModel.readyState.isSubmitting)
+                coVerify(exactly = 1) { arrangement.createNewMeeting(any()) }
+                coVerify(exactly = 1) {
+                    arrangement.updateMeeting(
+                        CREATED_MEETING_ID,
+                        match { it.title == "Weekly sync" && it.startTime == savedState.startTime && it.endTime == savedState.endTime }
+                    )
+                }
+                expectNoEvents()
+            }
+        }
+    }
+
+    @Test
+    fun givenFormChangesDuringCreation_whenRetryingSetup_thenUsesOriginallySavedDetails() = runTest(dispatcher) {
+        val creationResult = CompletableDeferred<CreateNewMeetingUseCase.Result>()
+        val (arrangement, viewModel) = arrangeViewModel(
+            Arrangement(dispatcher)
+                .withNewMeetingType(NewMeetingType.Schedule)
+                .withPendingCreateMeetingResult(creationResult)
+                .withUpdateMeetingResult(CREATED_MEETING_ID, UpdateMeetingUseCase.Result.Success.Complete)
+        )
+        enterTitle(viewModel, "Original meeting")
+        val savedState = viewModel.readyState
+        viewModel.actions.test {
+            viewModel.submitCreation()
+            runCurrent()
+            enterTitle(viewModel, "Changed meeting")
+            viewModel.updateStartTime(savedState.startTime + 1.hours)
+            creationResult.complete(
+                CreateNewMeetingUseCase.Result.Success.Partial(
+                    CONVERSATION_ID,
+                    CREATED_MEETING_ID,
+                    MeetingSaveWarning.ConversationSetupFailed
+                )
+            )
+            advanceUntilIdle()
+            assertFalse(viewModel.readyState.continueButtonEnabled)
+            viewModel.retrySavedMeetingSetup()
+            advanceUntilIdle()
+            coVerify(exactly = 1) {
+                arrangement.updateMeeting(
+                    CREATED_MEETING_ID,
+                    match { it.title == "Original meeting" && it.startTime == savedState.startTime && it.endTime == savedState.endTime }
+                )
+            }
+            assertEquals(NewMeetingViewActions.Success(NewMeetingResult.Scheduled(CREATED_MEETING_ID)), awaitItem())
+        }
+    }
+
+    @Test
+    fun givenSetupRetryFails_whenRetriedAgain_thenKeepsWarningUntilRecoveryCompletes() = runTest(dispatcher) {
+        val warning = MeetingSaveWarning.ConversationSetupFailed
+        val (arrangement, viewModel) = arrangeViewModel(
+            Arrangement(dispatcher)
+                .withNewMeetingType(NewMeetingType.Schedule)
+                .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success.Partial(CONVERSATION_ID, CREATED_MEETING_ID, warning))
+                .withUpdateMeetingResult(CREATED_MEETING_ID, UpdateMeetingUseCase.Result.Failure.Other(CoreFailure.Unknown(null)))
+        )
+        enterTitle(viewModel, "Weekly sync")
+        viewModel.actions.test {
+            viewModel.submitCreation()
+            advanceUntilIdle()
+            viewModel.retrySavedMeetingSetup()
+            advanceUntilIdle()
+            assertEquals(NewMeetingState.SubmitError.Saved(warning), viewModel.readyState.submitError)
+            assertFalse(viewModel.readyState.isSubmitting)
+            expectNoEvents()
+            val participantWarning = MeetingSaveWarning.AddParticipantsFailed(mapOf(UserId("guest", "domain") to CoreFailure.Unknown(null)))
+            arrangement.withUpdateMeetingResult(CREATED_MEETING_ID, UpdateMeetingUseCase.Result.Success.Partial(participantWarning))
+            viewModel.retrySavedMeetingSetup()
+            advanceUntilIdle()
+            assertEquals(NewMeetingState.SubmitError.Saved(participantWarning), viewModel.readyState.submitError)
+            expectNoEvents()
+            arrangement.withUpdateMeetingResult(CREATED_MEETING_ID, UpdateMeetingUseCase.Result.Success.Complete)
+            viewModel.retrySavedMeetingSetup()
+            advanceUntilIdle()
+            assertEquals(NewMeetingViewActions.Success(NewMeetingResult.Scheduled(CREATED_MEETING_ID)), awaitItem())
+            coVerify(exactly = 1) { arrangement.createNewMeeting(any()) }
+        }
+    }
+
+    @Test
+    fun givenSavedUpdate_whenRetryPending_thenPreventsDuplicateRetryAndDismissal() = runTest(dispatcher) {
+        val (arrangement, viewModel) = arrangeViewModel(
+            Arrangement(dispatcher)
+                .withNewMeetingType(NewMeetingType.Edit(CREATED_MEETING_ID))
+                .withNextUnfinishedMeetingOccurrence(MEETING_OCCURRENCE)
+                .withUpdateMeetingResult(
+                    CREATED_MEETING_ID,
+                    UpdateMeetingUseCase.Result.Success.Partial(MeetingSaveWarning.RemoveParticipantsFailed)
+                )
+        )
+        enterTitle(viewModel, "Updated weekly sync")
+        viewModel.actions.test {
+            viewModel.submitUpdate()
+            advanceUntilIdle()
+            val retryResult = CompletableDeferred<UpdateMeetingUseCase.Result>()
+            coEvery { arrangement.updateMeeting(CREATED_MEETING_ID, any()) } coAnswers { retryResult.await() }
+            viewModel.retrySavedMeetingSetup()
+            runCurrent()
+            assertTrue(viewModel.readyState.isSubmitting)
+            viewModel.retrySavedMeetingSetup()
+            viewModel.dismissCreationError()
+            viewModel.submitUpdate()
+            runCurrent()
+            coVerify(exactly = 2) { arrangement.updateMeeting(CREATED_MEETING_ID, any()) }
+            expectNoEvents()
+            retryResult.complete(UpdateMeetingUseCase.Result.Success.Complete)
+            advanceUntilIdle()
+            assertEquals(NewMeetingViewActions.Success(NewMeetingResult.Updated), awaitItem())
+            assertFalse(viewModel.readyState.isSubmitting)
+        }
+    }
+
+    @Test
     fun givenUpdatePartiallySucceeds_whenAcknowledged_thenClosesAndPreventsDuplicateUpdate() = runTest(dispatcher) {
         val warning = MeetingSaveWarning.RemoveParticipantsFailed
         val (arrangement, viewModel) = arrangeViewModel(

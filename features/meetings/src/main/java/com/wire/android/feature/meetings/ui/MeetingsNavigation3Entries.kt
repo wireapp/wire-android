@@ -139,6 +139,7 @@ private fun NewMeetingDetailsNavigation3Entry(
                         isSubmitting = state.isSubmitting,
                         onDismiss = viewModel::dismissCreationError,
                         onRetryUpdateConversationName = viewModel::retryUpdateConversationName,
+                        onRetrySavedMeetingSetup = viewModel::retrySavedMeetingSetup,
                     )
                 }
             }

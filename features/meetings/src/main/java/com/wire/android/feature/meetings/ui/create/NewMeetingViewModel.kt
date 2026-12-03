@@ -41,6 +41,7 @@ import com.wire.android.ui.common.textfield.textAsFlow
 import com.wire.android.util.CurrentTimeProvider
 import com.wire.android.util.time.CurrentTimeZoneProvider
 import com.wire.kalium.logic.data.id.ConversationId
+import com.wire.kalium.logic.data.id.MeetingId
 import com.wire.kalium.logic.data.meeting.Meeting
 import com.wire.kalium.logic.data.meeting.CreateMeeting
 import com.wire.kalium.logic.data.meeting.UpdateMeeting
@@ -101,6 +102,7 @@ interface NewMeetingViewModel : ActionsManager<NewMeetingViewActions> {
     fun submitCreation() {}
     fun submitUpdate() {}
     fun dismissCreationError() {}
+    fun retrySavedMeetingSetup() {}
     fun retryUpdateConversationName(conversationId: ConversationId) {}
 
     companion object {
@@ -165,6 +167,18 @@ class NewMeetingViewModelImpl @AssistedInject constructor(
     }
 
     private var saveCompleted = false
+    private var savedMeetingRetry: SavedMeetingRetry? = null
+
+    private fun NewMeetingState.Ready.toUpdateMeeting() = UpdateMeeting(
+        title = titleTextState.text.trim().toString(),
+        startTime = startTime,
+        endTime = endTime,
+        tzid = tzid,
+        recurrence = repeatingInterval?.let { Meeting.Recurrence(it.frequency, it.interval.toLong(), null) },
+        type = meetingType,
+        invitedEmails = confirmedEmails.toList(),
+        otherParticipants = confirmedContacts.map { UserId(it.id, it.domain) },
+    )
 
     private fun loadInitialData() {
         viewModelScope.launch {
@@ -425,7 +439,7 @@ class NewMeetingViewModelImpl @AssistedInject constructor(
     private fun NewMeetingState.Ready.withValidatedContinueButton(): NewMeetingState.Ready {
         val hasChanges = type !is NewMeetingType.Edit || initialEditSnapshot?.let { it != currentEditSnapshot(this) } == true
         return copy(
-            continueButtonEnabled = !isSubmitting && hasChanges && titleTextState.text.trim().isNotEmpty() &&
+            continueButtonEnabled = !isSubmitting && !saveCompleted && hasChanges && titleTextState.text.trim().isNotEmpty() &&
                 titleError == null && startTimeError == null && endTimeError == null && !hasPasswordError
         )
     }
@@ -448,6 +462,7 @@ class NewMeetingViewModelImpl @AssistedInject constructor(
             val state = state as? NewMeetingState.Ready ?: return@launch
             if (titleValid && startAndEndTimeValid && passwordValid) {
                 updateReadyState { it.copy(isSubmitting = true).withValidatedContinueButton() }
+                val savedMeeting = state.toUpdateMeeting()
                 val creationResult = createNewMeeting(
                     createMeeting = CreateMeeting(
                         title = titleTextState.text.trim().toString(),
@@ -463,7 +478,7 @@ class NewMeetingViewModelImpl @AssistedInject constructor(
                 )
                 updateReadyState { it.copy(isSubmitting = false).withValidatedContinueButton() }
                 when (creationResult) {
-                    is CreateNewMeetingUseCase.Result.Success -> handleCreationSuccess(creationResult)
+                    is CreateNewMeetingUseCase.Result.Success -> handleCreationSuccess(creationResult, savedMeeting)
 
                     is CreateNewMeetingUseCase.Result.Failure -> updateReadyState {
                         it.copy(submitError = NewMeetingState.SubmitError.Other)
@@ -473,11 +488,22 @@ class NewMeetingViewModelImpl @AssistedInject constructor(
         }
     }
 
-    private suspend fun handleCreationSuccess(result: CreateNewMeetingUseCase.Result.Success) {
+    private suspend fun handleCreationSuccess(result: CreateNewMeetingUseCase.Result.Success, savedMeeting: UpdateMeeting) {
         saveCompleted = true
         when (result) {
-            is CreateNewMeetingUseCase.Result.Success.Partial ->
-                updateReadyState { it.copy(submitError = NewMeetingState.SubmitError.Saved(result.warning)) }
+            is CreateNewMeetingUseCase.Result.Success.Partial -> {
+                savedMeetingRetry = SavedMeetingRetry(
+                    meetingId = result.meetingId,
+                    meeting = savedMeeting,
+                    outcome = when (type) {
+                        NewMeetingType.MeetNow -> NewMeetingResult.MeetNow(result.meetingId, result.conversationId)
+                        else -> NewMeetingResult.Scheduled(result.meetingId)
+                    },
+                )
+                updateReadyState {
+                    it.copy(submitError = NewMeetingState.SubmitError.Saved(result.warning)).withValidatedContinueButton()
+                }
+            }
             is CreateNewMeetingUseCase.Result.Success.Complete -> {
                 val outcome = when (type) {
                     NewMeetingType.MeetNow -> NewMeetingResult.MeetNow(result.meetingId, result.conversationId)
@@ -501,25 +527,20 @@ class NewMeetingViewModelImpl @AssistedInject constructor(
             val state = state as? NewMeetingState.Ready ?: return@launch
             if (state.continueButtonEnabled) {
                 updateReadyState { it.copy(isSubmitting = true).withValidatedContinueButton() }
+                val savedMeeting = state.toUpdateMeeting()
                 val updateResult = updateMeeting(
                     meetingId = meetingId,
-                    updateMeeting = UpdateMeeting(
-                        title = titleTextState.text.trim().toString(),
-                        startTime = state.startTime,
-                        endTime = state.endTime,
-                        tzid = state.tzid,
-                        recurrence = state.repeatingInterval?.let { Meeting.Recurrence(it.frequency, it.interval.toLong(), null) },
-                        type = state.meetingType,
-                        invitedEmails = state.confirmedEmails.toList(),
-                        otherParticipants = state.confirmedContacts.map { UserId(it.id, it.domain) }
-                    )
+                    updateMeeting = savedMeeting
                 )
                 updateReadyState { it.copy(isSubmitting = false).withValidatedContinueButton() }
                 when (updateResult) {
                     is UpdateMeetingUseCase.Result.Success.Complete -> sendAction(NewMeetingViewActions.Success(NewMeetingResult.Updated))
                     is UpdateMeetingUseCase.Result.Success.Partial -> {
                         saveCompleted = true
-                        updateReadyState { it.copy(submitError = NewMeetingState.SubmitError.Saved(updateResult.warning)) }
+                        savedMeetingRetry = SavedMeetingRetry(meetingId, savedMeeting, NewMeetingResult.Updated)
+                        updateReadyState {
+                            it.copy(submitError = NewMeetingState.SubmitError.Saved(updateResult.warning)).withValidatedContinueButton()
+                        }
                     }
                     is UpdateMeetingUseCase.Result.Failure -> updateReadyState {
                         it.copy(
@@ -532,6 +553,31 @@ class NewMeetingViewModelImpl @AssistedInject constructor(
                         )
                     }
                 }
+            }
+        }
+    }
+
+    override fun retrySavedMeetingSetup() {
+        viewModelScope.launch {
+            val state = state as? NewMeetingState.Ready ?: return@launch
+            val retry = savedMeetingRetry ?: return@launch
+            if (state.isSubmitting || state.submitError !is NewMeetingState.SubmitError.Saved) return@launch
+            updateReadyState { it.copy(isSubmitting = true).withValidatedContinueButton() }
+            try {
+                when (val result = updateMeeting(retry.meetingId, retry.meeting)) {
+                    UpdateMeetingUseCase.Result.Success.Complete -> {
+                        savedMeetingRetry = null
+                        updateReadyState { it.copy(submitError = null) }
+                        sendAction(NewMeetingViewActions.Success(retry.outcome))
+                    }
+                    is UpdateMeetingUseCase.Result.Success.Partial -> updateReadyState {
+                        it.copy(submitError = NewMeetingState.SubmitError.Saved(result.warning))
+                    }
+                    // Keep the saved warning and retry context even if the recovery request fails before saving.
+                    is UpdateMeetingUseCase.Result.Failure -> Unit
+                }
+            } finally {
+                updateReadyState { it.copy(isSubmitting = false).withValidatedContinueButton() }
             }
         }
     }
@@ -555,6 +601,7 @@ class NewMeetingViewModelImpl @AssistedInject constructor(
     }
 
     override fun dismissCreationError() {
+        if ((state as? NewMeetingState.Ready)?.isSubmitting == true) return
         val submitError = (state as? NewMeetingState.Ready)?.submitError
         val shouldClose = submitError is NewMeetingState.SubmitError.Saved || submitError == NewMeetingState.SubmitError.InvalidEdit
         updateReadyState { it.copy(submitError = null) }
@@ -576,6 +623,8 @@ class NewMeetingViewModelImpl @AssistedInject constructor(
             state.confirmedEmails != initialDraft.confirmedEmails
     }
 }
+
+private data class SavedMeetingRetry(val meetingId: MeetingId, val meeting: UpdateMeeting, val outcome: NewMeetingResult)
 
 private data class EditSnapshot(
     val title: String,

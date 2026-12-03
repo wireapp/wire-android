@@ -134,10 +134,12 @@ private fun NewMeetingDetailsNavigation3Entry(
                 state.submitError?.let { submitError ->
                     NewMeetingErrorDialog(
                         error = submitError,
+                        contacts = state.confirmedContacts.toList(),
                         type = viewModel.type,
                         isSubmitting = state.isSubmitting,
                         onDismiss = viewModel::dismissCreationError,
                         onRetryUpdateConversationName = viewModel::retryUpdateConversationName,
+                        onRetrySavedMeetingSetup = viewModel::retrySavedMeetingSetup,
                     )
                 }
             }
@@ -145,6 +147,7 @@ private fun NewMeetingDetailsNavigation3Entry(
     }
     HandleActions(viewModel.actions) { action ->
         when (action) {
+            NewMeetingViewActions.Close -> navigateBack()
             is NewMeetingViewActions.Success ->
                 if (!runtime.completeCurrentAndPop(
                         resultType = NewMeetingNavigation3ResultType,

@@ -77,11 +77,14 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.wire.android.ui.common.button.WirePrimaryButton
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -113,9 +116,14 @@ fun VideoPlayer(
     fileName: String?,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenWithExternalApp: ((localPath: String) -> Unit)? = null,
     viewModel: VideoPlayerViewModel = videoPlayerViewModel(localPath, contentUrl, fileName),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val pausePlayback = viewModel::pause
+    LifecycleResumeEffect(pausePlayback) {
+        onPauseOrDispose { pausePlayback() }
+    }
     VideoPlayerContent(
         player = viewModel.player,
         state = state,
@@ -125,6 +133,7 @@ fun VideoPlayer(
         onToggleMute = viewModel::toggleMute,
         onSeek = viewModel::seekTo,
         onNavigateBack = onNavigateBack,
+        onOpenWithExternalApp = localPathForExternalApp(viewModel.localPath, onOpenWithExternalApp),
         modifier = modifier,
     )
 }
@@ -141,6 +150,7 @@ internal fun VideoPlayerContent(
     onSeek: (Long) -> Unit,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenWithExternalApp: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -296,7 +306,7 @@ internal fun VideoPlayerContent(
             }
 
             AnimatedVisibility(
-                visible = !state.isStarted && !isExiting,
+                visible = !state.isStarted && !state.hasError && !isExiting,
                 exit = fadeOut(animationSpec = tween(durationMillis = 600)),
             ) {
                 if (localPath != null) {
@@ -314,7 +324,27 @@ internal fun VideoPlayerContent(
                 }
             }
 
-            if (!isExiting && !state.isBuffering) {
+            if (state.hasError && !isExiting) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(dimensions().spacing16x),
+                    modifier = Modifier.padding(dimensions().spacing24x),
+                ) {
+                    Text(
+                        text = stringResource(R.string.media_player_playback_error),
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                    )
+                    onOpenWithExternalApp?.let {
+                        WirePrimaryButton(
+                            text = stringResource(R.string.media_player_open_with_external_app),
+                            onClick = it,
+                        )
+                    }
+                }
+            }
+
+            if (!isExiting && !state.isBuffering && !state.hasError) {
                 val buttonScale by animateFloatAsState(
                     targetValue = if (controlsVisible) 1f else 0f,
                     animationSpec = spring(
@@ -515,3 +545,13 @@ fun PreviewCellVideoViewerScreen() {
         )
     }
 }
+
+private fun localPathForExternalApp(
+    localPath: String?,
+    onOpenWithExternalApp: ((String) -> Unit)?,
+): (() -> Unit)? =
+    if (localPath != null && onOpenWithExternalApp != null) {
+        { onOpenWithExternalApp(localPath) }
+    } else {
+        null
+    }

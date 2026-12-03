@@ -7,6 +7,9 @@ package com.wire.android.navigation.routes.media
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import com.wire.android.util.openAssetFileWithExternalApp
+import okio.Path.Companion.toPath
 import com.wire.android.navigation.navigation3.WireEntryPresentation
 import com.wire.android.navigation.navigation3.WireEntryProviderInstaller
 import com.wire.android.navigation.navigation3.WireNavigation3ResultType
@@ -126,11 +129,15 @@ internal fun mediaNavigation3Entries(
         MediaGalleryNavigation3Entry(route, runtime, actions)
     }
     wireEntry<VideoPlayerRoute>(presentation = WireEntryPresentation.PopUp) { route ->
+        val context = LocalContext.current
         VideoPlayer(
             localPath = route.localPath,
             contentUrl = route.contentUrl,
             fileName = route.fileName,
             onNavigateBack = runtime.navigator::goBack,
+            onOpenWithExternalApp = { localPath ->
+                openAssetFileWithExternalApp(localPath.toPath(), context, route.fileName, null) {}
+            },
         )
     }
     wireEntry<PdfViewerRoute>(presentation = WireEntryPresentation.PopUp) { route ->

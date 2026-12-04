@@ -1,7 +1,7 @@
 name: "Semantic Commit Linting of PR titles"
 
 on:
-  pull_request_target:
+  pull_request:
     types: [ opened, edited, synchronize ]
 
 permissions: {}
@@ -51,15 +51,16 @@ jobs:
           # merge commit, and it's easy to commit this by mistake. Enable this option
           # to also validate the commit message for one commit PRs.
           validateSingleCommit: true
+      # Fork PRs get a read-only token, so they skip the label steps.
       - name: Add Failure Label
-        if: failure()
+        if: failure() && github.event.pull_request.head.repo.full_name == github.repository
         env:
           REPO: ${{ github.repository }}
         run: |
           gh api repos/{owner}/{repo}/labels -f name="${CUSTOM_PR_LABEL}" -f color="FF0000" || true
           gh pr edit "${HEAD}" --repo "${REPO}" --add-label "${CUSTOM_PR_LABEL}"
       - name: Remove Failure Label
-        if: success()
+        if: success() && github.event.pull_request.head.repo.full_name == github.repository
         env:
           REPO: ${{ github.repository }}
         run: |

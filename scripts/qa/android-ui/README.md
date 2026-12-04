@@ -5,14 +5,15 @@ The workflows below share the execution, retry, deflake and reporting pipeline i
 
 ## Workflows and defaults
 
-Schedules use `Europe/Berlin`, including daylight-saving changes. Prod and
-F-Droid currently run manually only; F-Droid's schedule is commented out.
+Schedules use `Europe/Berlin`, including daylight-saving changes. F-Droid
+currently runs manually only; its schedule is commented out. Prod starts when
+the Production workflow has built a release.
 
 | Workflow | Default flavor / selector | Schedule (Berlin) | Device group | Additional retries |
 | --- | --- | --- | --- | --- |
 | [QA Android Alpha Regression](../../../.github/workflows/qa-android-regression-tests.yml) | `alpha release candidate` / `@regression` | Daily, 00:00 | `e2eTests` | 2 |
 | [QA Android Beta Regression RC](../../../.github/workflows/qa-android-beta-tests.yml) | `alpha beta` / `@RC` | Daily, 04:00 | `e2eTests` | 2 |
-| [QA Android Prod Regression RC](../../../.github/workflows/qa-android-prod-tests.yml) | `production` / `@RC` | Manual only | `e2eTests` | 2 |
+| [QA Android Prod Regression RC](../../../.github/workflows/qa-android-prod-tests.yml) | `production` / `@RC` | After each Production release build | `e2eTests` | 2 |
 | [QA Android Emulator Critical Flow Tests](../../../.github/workflows/qa-android-emulator-critical-flow-tests.yml) | `alpha release candidate` / `@criticalFlow` | Daily, 07:00 | `criticalFlow` | 1 |
 | [QA Android F-Droid Prod Regression](../../../.github/workflows/qa-android-fdroid-tests.yml) | `fdroid` / `@fdroid` | Manual only | `GrapheneOS` | 1 |
 

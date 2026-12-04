@@ -14,7 +14,7 @@ The release log lists each Android build and regression run for a release on one
 
 Production runs are logged the same way. The report lists only the Prod pipeline: `validate-release`, the Prod build, and one row for each deployment target (`s3`, `google-play`, `github-release`). It leaves out the F-Droid pipeline and the `deployment-summary` job, because a summary is not proof of any one target. F-Droid and other flavors export no evidence and get no entry. A rerun that only deploys reports its own attempt and jobs, and says the build evidence belongs to an earlier attempt.
 
-A manual production regression run joins it through the `QA Android Prod Regression RC` trigger.
+The Production workflow starts the production regression itself. After `build-production` succeeds, the job `start-prod-regression` reads the APK file name from the `release-log-build-Prod-<run id>-<attempt>` artifact of the latest attempt and dispatches `qa-android-prod-tests.yml` from the default branch with that file name as `appBuildNumber`. The regression tests the APK this run deployed, even when another build lands first. The job never fails the Production run. If the dispatch fails, the job shows a failed step and an error annotation, and the entry stays green. Start the regression by hand then. A manual run joins the log the same way, through the `QA Android Prod Regression RC` trigger.
 
 ## What an entry holds
 
@@ -32,10 +32,13 @@ A manual production regression run joins it through the `QA Android Prod Regress
 | `gaps` | `none`, or the items from [Gaps](#gaps) that apply, separated by `; `. |
 | `eventId` | The event identity, `<kind>:<repository>:<run id>:<attempt>`. A replay carries the same value. |
 | `jiraUrl` | Every ticket of `Android <version>` in Jira. Empty on the unmatched page. |
+| `date` | When the run attempt finished, in UTC to the minute, for example `2026-12-04 14:03 UTC`. Each entry shows when its build or regression happened. A replay prints the same value. |
 
 `eventId` is the twelfth field. Add it to the webhook rule's field list and show it in the entry, so a replay is easy to spot on the page. The rule needs this change before the reporter sends the field.
 
 `jiraUrl` is the thirteenth field. The rule shows it as the Markdown link `[tickets](<jiraUrl>)`, typed as plain text, because the rule cannot build a URL from a smart value itself.
+
+`date` is the fourteenth field. Add it to the webhook rule's field list and print it in the entry as plain text. The reporter reads it from `updated_at` of the requested run attempt. On every run we checked, GitHub kept that value once the attempt completed, also after later reruns, so a replay with `workflow_dispatch` writes the same date. The rule does not use `{{now}}`, which would stamp the replay time. A run attempt without a valid `updated_at` is not reported. Until the rule prints the field, the page shows no date.
 
 A missing result is never a pass. A run with no executed test, or with more selected tests than counted tests, is never a pass either. A run whose evidence file is missing still gets an entry that says so.
 
@@ -59,11 +62,11 @@ Each gap also has a detail, and some gaps are notes with no item, such as a drop
 
 Only a run that a tag push started (Beta) or a `release` event started (Production) is a release run. The reporter checks the event and the run's `head_branch`. A manual run, or a run from a branch, is not reported, even if the branch is named like a tag. This stops a user with write access from forging an entry with a modified workflow. A build from a branch that has no export steps is skipped too. Its run has no `Export release log context` job and uploaded no `release-log-*` artifact in any attempt. A run whose export job ran and left no evidence is not skipped, and it shows the gap. A skipped run writes no payload, logs `Release log: run <id> has nothing to report`, and ends green.
 
-A regression run of `qa-android-prod-tests.yml` is a release run only when a person dispatched it (`workflow_dispatch`) from the default branch or from a `release/*` branch. A scheduled run, a push, or a dispatch from any other branch is skipped the same way, before the reporter reads any artifact. The reporter reads the default branch from one repository call. A deflake source run must pass the same check. A production build record counts only when its own run was a `release` event on a version tag.
+A regression run of `qa-android-prod-tests.yml` is a release run only when it was dispatched (`workflow_dispatch`), by a person or by the Production workflow, from the default branch or from a `release/*` branch. A scheduled run, a push, or a dispatch from any other branch is skipped the same way, before the reporter reads any artifact. The reporter reads the default branch from one repository call. A deflake source run must pass the same check. A production build record counts only when its own run was a `release` event on a version tag.
 
 ## Production regression evidence
 
-Only a manual run of `qa-android-prod-tests.yml` with the `production` flavor writes a regression record. Scheduled runs, the other QA workflows, and runs of other flavors write none, including a deflake of a run of another flavor. The `TAGS` value does not identify a production regression, because scheduled runs use `@RC` too. A deflake run of a production regression writes a record as well.
+Only a dispatched run of `qa-android-prod-tests.yml` with the `production` flavor writes a regression record. Scheduled runs, the other QA workflows, and runs of other flavors write none, including a deflake of a run of another flavor. The `TAGS` value does not identify a production regression, because scheduled runs use `@RC` too. A deflake run of a production regression writes a record as well.
 
 The QA execution job adds two steps after the test summary and before cleanup: `Export release log QA record` and `Upload release log QA record`. Both continue on error and run after failed tests. A cancelled run writes nothing, and the page shows the evidence as unavailable. The normal job has exactly these two steps for the release log. The deflake job adds a third, `Upload release log skip marker`, described below. The artifact is `release-log-qa-<run id>-<attempt>`, kept for 90 days. For a manual run, `<run id>` is the run of `qa-android-prod-tests.yml`, because it calls the shared regression workflow.
 

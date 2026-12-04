@@ -128,24 +128,27 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: release-log-build-Prod-${{ github.run_id }}-*
+          path: build-evidence
 
       - name: Start production regression
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
-          # The default branch owns the regression workflow and the release log reporter, so the run is
-          # dispatched from it, not from the tag. The artifact name ends with the attempt.
-          evidence="$(find . -maxdepth 1 -type d -name "release-log-build-Prod-${RUN_ID}-*" | sort -t- -k6 -n | tail -n1)/evidence.json"
+          # The download nests the evidence one folder deep only when several attempts uploaded it, so search at
+          # any depth and take the newest attempt from the evidence itself.
           # The S3 deployment uploads the first com.wire.*.apk of the build.
-          apk="$(jq -r '[.apks[].filename | select(startswith("com.wire."))] | sort | first // empty' "$evidence")"
+          apk="$(find build-evidence -name evidence.json -exec cat {} + 2>/dev/null \
+            | jq -rs 'max_by(.run_attempt) | [(.apks // [])[].filename | select(startswith("com.wire."))] | sort | first // empty')" \
+            || apk=""
           if [[ -z "$apk" ]]; then
-            echo "::error::The build evidence names no com.wire APK. Start QA Android Prod Regression RC by hand."
+            echo "::error::No build evidence names a com.wire APK. Start QA Android Prod Regression RC by hand."
             exit 1
           fi
+          # The default branch owns the regression workflow and the release log reporter, so the run is
+          # dispatched from it, not from the tag.
           echo "Starting QA Android Prod Regression RC on ${apk}"
           gh workflow run qa-android-prod-tests.yml --ref "$DEFAULT_BRANCH" -f appBuildNumber="$apk"
 

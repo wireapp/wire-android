@@ -180,6 +180,51 @@ class ProductionRegressionDispatchTest(unittest.TestCase):
         self.assertRegex(qa, r"(?m)^  workflow_dispatch:")
         self.assertRegex(qa, r"(?m)^      appBuildNumber:")
 
+    def run_step(self, layout):
+        """Run the real dispatch script in a workspace laid out as download-artifact leaves it, with a fake gh."""
+        import json
+        import tempfile
+        block = step_block(self.job, "Start production regression")
+        lines = block.split("run: |\n", 1)[1].splitlines()
+        script = "\n".join(line[10:] for line in lines)
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            for relative, attempt in layout.items():
+                path = root / "build-evidence" / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                apk = "com.wire.android-v4.39.0-5629%d-prod-compatrelease.apk" % attempt
+                path.write_text(json.dumps({"run_attempt": attempt, "apks": [{"filename": apk, "sha256": "0" * 64}]}))
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            fake_gh = bin_dir / "gh"
+            fake_gh.write_text('#!/bin/sh\necho "$@" > "$GH_CALLS"\n')
+            fake_gh.chmod(0o755)
+            calls = root / "calls"
+            env = {"PATH": "%s:/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin" % bin_dir, "GH_CALLS": str(calls),
+                   "DEFAULT_BRANCH": "develop"}
+            result = subprocess.run(["bash", "-c", script], cwd=root, env=env, capture_output=True, text=True)
+            return result, calls.read_text().strip() if calls.exists() else None
+
+    def test_a_single_attempt_dispatches_its_apk(self):
+        # download-artifact writes a single matching artifact straight into the path, without a folder.
+        result, call = self.run_step({"evidence.json": 1})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(call, "workflow run qa-android-prod-tests.yml --ref develop "
+                               "-f appBuildNumber=com.wire.android-v4.39.0-56291-prod-compatrelease.apk")
+
+    def test_several_attempts_dispatch_the_newest(self):
+        result, call = self.run_step({"release-log-build-Prod-7-2/evidence.json": 2,
+                                      "release-log-build-Prod-7-10/evidence.json": 10,
+                                      "release-log-build-Prod-7-1/evidence.json": 1})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(call.endswith("appBuildNumber=com.wire.android-v4.39.0-562910-prod-compatrelease.apk"), call)
+
+    def test_missing_evidence_fails_with_the_hand_start_message(self):
+        result, call = self.run_step({})
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("::error::No build evidence names a com.wire APK", result.stdout)
+        self.assertIsNone(call)
+
     def test_the_report_does_not_list_the_job(self):
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import release_log_report as report

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import re
+from datetime import datetime
 
 _TAG = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-beta\.([1-9][0-9]*))?")
 
@@ -216,7 +217,7 @@ def validate_record(record):
 
 KINDS = ("beta", "production", "regression")
 FIELD_NAMES = ("releaseVersion", "kind", "result", "runUrl", "commit", "apkName", "apkSha256", "buildRunUrl",
-               "deploy", "tests", "gaps", "eventId", "jiraUrl")
+               "deploy", "tests", "gaps", "eventId", "jiraUrl", "date")
 CONCLUSIONS = ("success", "failure", "cancelled", "timed_out", "skipped", "neutral", "action_required",
                "startup_failure", "stale")
 UNMATCHED = "unmatched"
@@ -227,7 +228,7 @@ TESTINY_RUN_URL = "https://app.testiny.io/AN/testruns/tr/%d"
 _VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 _PAYLOAD = ("schema_version", "release_version", "event_id", "kind", "evidence")
 _EVIDENCE = ("source", "conclusion", "jobs", "build", "qa", "origin", "gaps")
-_SOURCE = ("repository", "run_id", "run_attempt", "workflow_path", "url", "tag", "sha")
+_SOURCE = ("repository", "run_id", "run_attempt", "workflow_path", "url", "tag", "sha", "finished_at")
 _ORIGIN = ("run_id", "run_attempt", "sha", "url")
 _GAP = ("code", "detail")
 
@@ -251,6 +252,16 @@ def run_url(repository, run_id, run_attempt):
     return "https://github.com/%s/actions/runs/%d/attempts/%d" % (repository, run_id, run_attempt)
 
 
+def finished_at(value):
+    """Parse the UTC finish time of a run attempt, as GitHub writes it. Raise ValueError for anything else."""
+    if not isinstance(value, str):
+        raise ValueError("source.finished_at must be a UTC timestamp")
+    try:
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        raise ValueError("source.finished_at must be a UTC timestamp") from None
+
+
 def _source(source):
     if not isinstance(source, dict):
         raise ValueError("source must be an object")
@@ -265,6 +276,7 @@ def _source(source):
         release_version(source["tag"])
     if source["sha"] is not None:
         _pattern(source["sha"], SHA, "source.sha")
+    finished_at(source["finished_at"])
 
 
 def _gaps(gaps):
@@ -511,6 +523,7 @@ def build_fields(payload):
         "eventId": payload["event_id"],
         "jiraUrl": ("" if payload["release_version"] == UNMATCHED
                     else JIRA_TICKETS_URL.format(version=payload["release_version"])),
+        "date": finished_at(source["finished_at"]).strftime("%Y-%m-%d %H:%M UTC"),
     }
     return {name: _clean(value) for name, value in fields.items()}
 

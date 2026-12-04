@@ -184,6 +184,15 @@ def _validate_run(run, repository, run_id, run_attempt):
     return path, WORKFLOW_KINDS[path]
 
 
+def _finished_at(run):
+    """The finish time of the attempt. GitHub fixes `updated_at` once an attempt completes, so a replay reads the same value."""
+    try:
+        contract.finished_at(run.get("updated_at"))
+    except ValueError:
+        raise CollectionError("The run has no valid finish time") from None
+    return run["updated_at"]
+
+
 def _is_release_run(run, kind, default_branch=None):
     if kind == "regression":
         branch = run.get("head_branch")
@@ -386,7 +395,8 @@ def _assemble(api, repository, run, path, kind, all_jobs, artifacts):
         "evidence": {
             "source": {"repository": repository, "run_id": run_id, "run_attempt": attempt, "workflow_path": path,
                        "url": "https://github.com/%s/actions/runs/%d/attempts/%d" % (repository, run_id, attempt),
-                       "tag": tag, "sha": run["head_sha"]},
+                       "tag": tag, "sha": run["head_sha"],
+                       "finished_at": _finished_at(run)},
             "conclusion": conclusion, "jobs": jobs, "build": build, "qa": None, "origin": None, "gaps": gaps,
         },
     }
@@ -676,7 +686,8 @@ def _assemble_regression(api, repository, run, path, all_jobs, artifacts, defaul
         "kind": "regression",
         "evidence": {
             "source": {"repository": repository, "run_id": run_id, "run_attempt": attempt, "workflow_path": path,
-                       "url": contract.run_url(repository, run_id, attempt), "tag": None, "sha": run["head_sha"]},
+                       "url": contract.run_url(repository, run_id, attempt), "tag": None, "sha": run["head_sha"],
+                       "finished_at": _finished_at(run)},
             "conclusion": conclusion, "jobs": jobs, "build": None, "qa": qa, "origin": origin, "gaps": gaps,
         },
     }

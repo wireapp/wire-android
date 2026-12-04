@@ -11,7 +11,8 @@
       "workflow_path": ".github/workflows/build-production.yml",
       "url": "https://github.com/wireapp/wire-android/actions/runs/1400/attempts/1",
       "tag": "v4.38.0",
-      "sha": "7be41d0c3f2a9c1e5d6b8a4f0123456789abcdef"
+      "sha": "7be41d0c3f2a9c1e5d6b8a4f0123456789abcdef",
+      "finished_at": "2026-11-24T10:33:19Z"
     },
     "conclusion": "failure",
     "jobs": [

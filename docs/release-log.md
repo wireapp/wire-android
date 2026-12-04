@@ -32,10 +32,13 @@ A manual production regression run joins it through the `QA Android Prod Regress
 | `gaps` | `none`, or the items from [Gaps](#gaps) that apply, separated by `; `. |
 | `eventId` | The event identity, `<kind>:<repository>:<run id>:<attempt>`. A replay carries the same value. |
 | `jiraUrl` | Every ticket of `Android <version>` in Jira. Empty on the unmatched page. |
+| `date` | When the run attempt finished, in UTC to the minute, for example `2026-12-04 14:03 UTC`. Each entry shows when its build or regression happened. A replay prints the same value. |
 
 `eventId` is the twelfth field. Add it to the webhook rule's field list and show it in the entry, so a replay is easy to spot on the page. The rule needs this change before the reporter sends the field.
 
 `jiraUrl` is the thirteenth field. The rule shows it as the Markdown link `[tickets](<jiraUrl>)`, typed as plain text, because the rule cannot build a URL from a smart value itself.
+
+`date` is the fourteenth field. Add it to the webhook rule's field list and print it in the entry as plain text. The reporter reads it from `updated_at` of the run attempt, which GitHub no longer changes after the attempt completes, so a replay with `workflow_dispatch` writes the same date. The rule does not use `{{now}}`, which would stamp the replay time. A run attempt without a valid `updated_at` is not reported.
 
 A missing result is never a pass. A run with no executed test, or with more selected tests than counted tests, is never a pass either. A run whose evidence file is missing still gets an entry that says so.
 

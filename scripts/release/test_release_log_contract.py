@@ -187,7 +187,7 @@ class SkipMarkerTest(unittest.TestCase):
 
 PAYLOADS = ["payload_beta", "payload_failed_build", "payload_regression", "payload_deflake", "payload_unmatched"]
 FIELD_NAMES = {"releaseVersion", "kind", "result", "runUrl", "commit", "apkName", "apkSha256", "buildRunUrl",
-               "deploy", "tests", "gaps", "eventId", "jiraUrl"}
+               "deploy", "tests", "gaps", "eventId", "jiraUrl", "date"}
 BETA_APK = "5c2091ab" * 8
 PROD_APK = "d7330f18" * 8
 
@@ -250,6 +250,20 @@ class ValidatePayloadTest(unittest.TestCase):
     def test_source_conclusion_jobs_and_gaps_are_constrained(self):
         self.assertRejected("payload_beta", lambda p: p["evidence"]["source"].update(url="http://example.com"))
         self.assertRejected("payload_beta", lambda p: p["evidence"].update(conclusion="weird"))
+
+    def test_the_finish_time_must_be_a_real_utc_timestamp(self):
+        for value in [None, "", "2026-11-24 10:33:19", "2026-11-24T10:33:19+00:00", "2026-13-24T10:33:19Z",
+                      "2026-11-24T10:33Z", 1732444399]:
+            with self.subTest(value=value):
+                self.assertRejected("payload_beta", lambda p: p["evidence"]["source"].update(finished_at=value))
+        self.assertRejected("payload_beta", lambda p: p["evidence"]["source"].pop("finished_at"))
+
+    def test_the_date_field_shows_the_finish_time_to_the_minute_in_utc(self):
+        for name in PAYLOADS:
+            with self.subTest(name=name):
+                payload = copy.deepcopy(load(name))
+                payload["evidence"]["source"]["finished_at"] = "2026-12-04T14:03:59Z"
+                self.assertEqual(contract.build_fields(payload)["date"], "2026-12-04 14:03 UTC")
         self.assertRejected("payload_beta", lambda p: p["evidence"]["jobs"].append({"name": "x", "conclusion": 5}))
         self.assertRejected("payload_beta", lambda p: p["evidence"].update(gaps="none"))
         self.assertRejected("payload_beta", lambda p: p["evidence"].update(gaps=[""]))
@@ -294,7 +308,7 @@ class BuildFieldsTest(unittest.TestCase):
             "deploy": "Publish beta prerelease \u2705",
             "tests": "Regression: not required", "gaps": "none",
             "eventId": "beta:wireapp/wire-android:1001:1",
-            "jiraUrl": JIRA_4_38})
+            "jiraUrl": JIRA_4_38, "date": "2026-11-24 10:33 UTC"})
 
     def test_a_failed_build_without_an_apk_reports_its_gap(self):
         fields = contract.build_fields(load("payload_failed_build"))

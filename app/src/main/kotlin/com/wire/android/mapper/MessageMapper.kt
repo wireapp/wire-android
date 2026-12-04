@@ -20,6 +20,7 @@ package com.wire.android.mapper
 
 import com.wire.android.model.NameBasedAvatar
 import com.wire.android.model.UserAvatarData
+import com.wire.android.R
 import com.wire.android.ui.common.R as commonR
 import com.wire.android.ui.home.conversations.findUser
 import com.wire.android.ui.home.conversations.model.ExpirationStatus
@@ -37,6 +38,7 @@ import com.wire.android.ui.home.conversations.model.UIMessageContent
 import com.wire.android.ui.home.conversations.previewAsset
 import com.wire.android.ui.home.conversationslist.model.Membership
 import com.wire.android.ui.theme.Accent
+import com.wire.android.util.DateAndTimeParsers
 import com.wire.android.util.time.ISOFormatter
 import com.wire.android.util.ui.UIText
 import com.wire.kalium.logic.data.message.DeliveryStatus
@@ -49,6 +51,8 @@ import com.wire.kalium.logic.data.user.UserAvailabilityStatus
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.type.UserTypeInfo
 import dev.zacsweers.metro.Inject
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 class MessageMapper @Inject constructor(
     private val userTypeMapper: UserTypeMapper,
@@ -109,7 +113,8 @@ class MessageMapper @Inject constructor(
                     header = provideMessageHeader(sender, message),
                     messageFooter = footer,
                     userAvatarData = getUserAvatarData(sender),
-                    linkPreviews = if (message is Message.Regular) message.linkPreviews else emptyList()
+                    linkPreviews = if (message is Message.Regular) message.linkPreviews else emptyList(),
+                    writingDelayLabel = (message as? Message.Regular)?.writingDelayLabel()
                 )
 
             is UIMessageContent.SystemMessage ->
@@ -224,4 +229,22 @@ class MessageMapper @Inject constructor(
             is OtherUser -> sender.connectionStatus
             is SelfUser, null -> null
         }
+}
+
+@Suppress("ReturnCount")
+internal fun Message.Regular.writingDelayLabel(): UIText? {
+    when (status) {
+        Message.Status.Sent, Message.Status.Delivered, is Message.Status.Read -> Unit
+        else -> return null
+    }
+
+    val writtenAt = clientCreatedAtMillis?.let(Instant::fromEpochMilliseconds) ?: return null
+    if (date - writtenAt < 1.minutes) return null
+
+    val (day, time) = DateAndTimeParsers.formatMessageTimestamp(writtenAt, reference = date)
+    return if (day == null) {
+        UIText.StringResource(R.string.message_written_at_time, time)
+    } else {
+        UIText.StringResource(R.string.message_written_at_date_and_time, day, time)
+    }
 }

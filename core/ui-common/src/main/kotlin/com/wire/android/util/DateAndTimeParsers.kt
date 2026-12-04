@@ -109,6 +109,8 @@ fun Long.uiLinkExpirationTime(
  */
 class DateAndTimeParsers private constructor() {
 
+    data class FormattedMessageTimestamp(val date: String?, val time: String)
+
     @Suppress("TooManyFunctions")
     companion object {
         private const val LONG_MONTH_DAY_DATE_PATTERN = "MMMMd"
@@ -159,6 +161,23 @@ class DateAndTimeParsers private constructor() {
             val formattedDate = DateTimeFormatter.ofPattern(datePattern).withLocale(locale).withZone(zoneId).format(date)
             val formattedTime = DateTimeFormatter.ofPattern(timePattern).withLocale(locale).withZone(zoneId).format(date)
             return "$formattedDate, $formattedTime"
+        }
+
+        fun formatMessageTimestamp(
+            instant: Instant,
+            reference: Instant,
+            locale: Locale = Locale.getDefault(),
+            zoneId: ZoneId = ZoneId.systemDefault(),
+        ): FormattedMessageTimestamp {
+            val localDate = instant.toJavaInstant().atZone(zoneId).toLocalDate()
+            val referenceDate = reference.toJavaInstant().atZone(zoneId).toLocalDate()
+            val date = if (localDate == referenceDate) {
+                null
+            } else {
+                val pattern = DateFormat.getBestDateTimePattern(locale, "MMMd")
+                DateTimeFormatter.ofPattern(pattern, locale).format(localDate)
+            }
+            return FormattedMessageTimestamp(date, uiMessageDateTime(instant, locale, zoneId))
         }
 
         fun cellTimeFormat(

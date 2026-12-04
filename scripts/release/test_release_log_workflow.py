@@ -150,6 +150,42 @@ class PrereleaseSkipTest(unittest.TestCase):
                       self.condition)
 
 
+class ProductionRegressionDispatchTest(unittest.TestCase):
+    def setUp(self):
+        self.text = workflow("build-production.yml")
+        self.job = job_block(self.text, "start-prod-regression")
+        self.header = self.job.split("steps:")[0]
+
+    def test_it_starts_only_after_the_production_build_succeeds(self):
+        self.assertIn("needs: build-production", self.header)
+        self.assertNotIn("always()", self.header)
+        self.assertNotIn("needs: start-prod-regression", self.text)
+
+    def test_a_failed_dispatch_does_not_fail_the_production_run(self):
+        self.assertIn("continue-on-error: true", self.header)
+
+    def test_the_job_may_only_start_workflows(self):
+        self.assertRegex(self.header, r"permissions:\n      actions: write\n")
+        self.assertNotIn("contents:", self.header)
+
+    def test_it_dispatches_the_exact_apk_from_the_default_branch(self):
+        step = step_block(self.job, "Start production regression")
+        self.assertIn('gh workflow run qa-android-prod-tests.yml --ref "$DEFAULT_BRANCH" -f appBuildNumber="$apk"', step)
+        self.assertIn("DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}", step)
+        self.assertNotIn("latest", step)
+        self.assertIn("release-log-build-Prod-${{ github.run_id }}-*", step_block(self.job, "Download build evidence"))
+
+    def test_the_dispatched_workflow_exists_and_takes_the_input(self):
+        qa = workflow("qa-android-prod-tests.yml")
+        self.assertRegex(qa, r"(?m)^  workflow_dispatch:")
+        self.assertRegex(qa, r"(?m)^      appBuildNumber:")
+
+    def test_the_report_does_not_list_the_job(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import release_log_report as report
+        self.assertFalse(report._RELEASE_JOB.match("Start production regression"))
+
+
 class MakeEntrypointTest(unittest.TestCase):
     def dry_run(self, *arguments):
         return subprocess.run(["make", "-n", *arguments], cwd=ROOT, capture_output=True, text=True)

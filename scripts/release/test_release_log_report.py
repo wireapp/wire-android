@@ -572,11 +572,16 @@ class CollectEligibilityTest(unittest.TestCase):
         with self.assertRaises(report.CollectionError):
             collect(FakeApi(run=run, artifacts=good_artifacts()))
 
-    def test_the_date_is_the_finish_time_of_the_attempt_so_a_replay_prints_the_same_value(self):
-        run = run_metadata(updated_at="2026-11-19T18:40:05Z", run_started_at="2026-11-19T17:52:50Z")
-        first = contract.build_fields(collect(FakeApi(run=run, artifacts=good_artifacts())))
-        second = contract.build_fields(collect(FakeApi(run=run, artifacts=good_artifacts())))
-        self.assertEqual((first["date"], second["date"]), ("2026-11-19 18:40 UTC",) * 2)
+    def test_a_replay_of_attempt_1_after_a_rerun_prints_the_date_of_attempt_1(self):
+        class RerunApi(FakeApi):
+            """The run-level object describes the latest attempt; only the attempt path describes attempt 1."""
+            def get(self, path, params=None):
+                if path == "/repos/%s/actions/runs/1001" % REPO:
+                    return run_metadata(run_attempt=2, updated_at="2026-11-20T09:00:00Z")
+                return super().get(path, params)
+
+        api = RerunApi(run=run_metadata(updated_at="2026-11-19T18:40:05Z"), artifacts=good_artifacts())
+        self.assertEqual(contract.build_fields(collect(api, attempt=1))["date"], "2026-11-19 18:40 UTC")
 
     def test_bad_arguments_are_rejected(self):
         for arguments in [("not a repo", 1, 1), (REPO, 0, 1), (REPO, 1, 0), (REPO, True, 1), (REPO, "1", 1)]:

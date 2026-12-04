@@ -38,7 +38,7 @@ A manual production regression run joins it through the `QA Android Prod Regress
 
 `jiraUrl` is the thirteenth field. The rule shows it as the Markdown link `[tickets](<jiraUrl>)`, typed as plain text, because the rule cannot build a URL from a smart value itself.
 
-`date` is the fourteenth field. Add it to the webhook rule's field list and print it in the entry as plain text. The reporter reads it from `updated_at` of the run attempt, which GitHub no longer changes after the attempt completes, so a replay with `workflow_dispatch` writes the same date. The rule does not use `{{now}}`, which would stamp the replay time. A run attempt without a valid `updated_at` is not reported.
+`date` is the fourteenth field. Add it to the webhook rule's field list and print it in the entry as plain text. The reporter reads it from `updated_at` of the requested run attempt. On every run we checked, GitHub kept that value once the attempt completed, also after later reruns, so a replay with `workflow_dispatch` writes the same date. The rule does not use `{{now}}`, which would stamp the replay time. A run attempt without a valid `updated_at` is not reported. Until the rule prints the field, the page shows no date.
 
 A missing result is never a pass. A run with no executed test, or with more selected tests than counted tests, is never a pass either. A run whose evidence file is missing still gets an entry that says so.
 

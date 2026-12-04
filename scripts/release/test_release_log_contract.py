@@ -250,6 +250,10 @@ class ValidatePayloadTest(unittest.TestCase):
     def test_source_conclusion_jobs_and_gaps_are_constrained(self):
         self.assertRejected("payload_beta", lambda p: p["evidence"]["source"].update(url="http://example.com"))
         self.assertRejected("payload_beta", lambda p: p["evidence"].update(conclusion="weird"))
+        self.assertRejected("payload_beta", lambda p: p["evidence"]["jobs"].append({"name": "x", "conclusion": 5}))
+        self.assertRejected("payload_beta", lambda p: p["evidence"].update(gaps="none"))
+        self.assertRejected("payload_beta", lambda p: p["evidence"].update(gaps=[""]))
+        self.assertRejected("payload_beta", lambda p: p["evidence"].update(gaps=["Evidence missing"]))
 
     def test_the_finish_time_must_be_a_real_utc_timestamp(self):
         for value in [None, "", "2026-11-24 10:33:19", "2026-11-24T10:33:19+00:00", "2026-13-24T10:33:19Z",
@@ -264,10 +268,6 @@ class ValidatePayloadTest(unittest.TestCase):
                 payload = copy.deepcopy(load(name))
                 payload["evidence"]["source"]["finished_at"] = "2026-12-04T14:03:59Z"
                 self.assertEqual(contract.build_fields(payload)["date"], "2026-12-04 14:03 UTC")
-        self.assertRejected("payload_beta", lambda p: p["evidence"]["jobs"].append({"name": "x", "conclusion": 5}))
-        self.assertRejected("payload_beta", lambda p: p["evidence"].update(gaps="none"))
-        self.assertRejected("payload_beta", lambda p: p["evidence"].update(gaps=[""]))
-        self.assertRejected("payload_beta", lambda p: p["evidence"].update(gaps=["Evidence missing"]))
 
     def test_a_gap_has_exactly_a_code_from_the_closed_set_or_null_and_a_detail(self):
         for code in CODES + [None]:

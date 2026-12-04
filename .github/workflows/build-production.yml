@@ -112,6 +112,43 @@ jobs:
       enable-deployment: true
     secrets: inherit
 
+  # Starts the production regression on the APK this run deployed. The job is nonblocking: a failed dispatch
+  # shows as a failed step with an error annotation, but the Production run and its release log entry stay green.
+  start-prod-regression:
+    name: Start production regression
+    needs: build-production
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      actions: write
+    steps:
+      # A rerun of the build writes a new attempt's evidence, so every attempt of this run is downloaded.
+      - name: Download build evidence
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: release-log-build-Prod-${{ github.run_id }}-*
+
+      - name: Start production regression
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          # The default branch owns the regression workflow and the release log reporter, so the run is
+          # dispatched from it, not from the tag. The artifact name ends with the attempt.
+          evidence="$(find . -maxdepth 1 -type d -name "release-log-build-Prod-${RUN_ID}-*" | sort -t- -k6 -n | tail -n1)/evidence.json"
+          # The S3 deployment uploads the first com.wire.*.apk of the build.
+          apk="$(jq -r '[.apks[].filename | select(startswith("com.wire."))] | sort | first // empty' "$evidence")"
+          if [[ -z "$apk" ]]; then
+            echo "::error::The build evidence names no com.wire APK. Start QA Android Prod Regression RC by hand."
+            exit 1
+          fi
+          echo "Starting QA Android Prod Regression RC on ${apk}"
+          gh workflow run qa-android-prod-tests.yml --ref "$DEFAULT_BRANCH" -f appBuildNumber="$apk"
+
   build-fdroid:
     needs: validate-release
     permissions:

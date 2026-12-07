@@ -55,8 +55,10 @@ class CallingServiceClient {
         name: String,
         beta: Boolean
     ): Instance {
-        val callingServiceEnv = (InstrumentationRegistry.getArguments()
-            .getString("callingServiceEnv") ?: BuildConfig.CALLING_SERVICE_ENV)
+        val callingServiceEnv = (
+            InstrumentationRegistry.getArguments()
+                .getString("callingServiceEnv") ?: BuildConfig.CALLING_SERVICE_ENV
+            )
             .trim()
             .lowercase()
         require(callingServiceEnv in setOf("custom", "master")) {

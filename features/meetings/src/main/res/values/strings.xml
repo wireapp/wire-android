@@ -39,6 +39,7 @@
     <string name="meetings_empty_title_next">No upcoming meetings yet</string>
     <string name="meetings_empty_title_past">No past meetings yet</string>
     <string name="meetings_empty_text_next">Start a meeting with your team members.</string>
+    <string name="meetings_empty_text_disabled">No meeting today. If someone invites you, it will appear here.</string>
     <string name="meetings_empty_text_past">Previous meetings will be listed here.</string>
     <string name="new_meeting_title">New Meeting</string>
     <string name="new_meeting_participants_title">Select participants</string>
@@ -158,7 +159,7 @@
     <string name="meeting_link_create_without_password">Create without password</string>
     <string name="meeting_link_refresh_failed">Could not create a new link. Please try again.</string>
     <string name="meeting_link_refresh_failed_title">Could not create a new link</string>
-    <string name="meetings_list_load_error">Could not load meetings. Please try again.</string>
+    <string name="meetings_list_refresh_error">Could not refresh meetings. Please try again.</string>
     <string name="meetings_retry">Retry</string>
     <string name="delete_meeting_failure_title">Could not delete meeting</string>
     <string name="delete_meeting_failure_description">Something went wrong while deleting the meeting. Please try again.</string>

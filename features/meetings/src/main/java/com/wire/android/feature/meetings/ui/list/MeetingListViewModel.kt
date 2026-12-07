@@ -43,6 +43,7 @@ import com.wire.android.util.time.CurrentTimeZoneProvider
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.call.usecase.ObserveActiveCallsUseCase
 import com.wire.kalium.logic.feature.meeting.SyncMeetingsUseCase
+import com.wire.kalium.logic.feature.user.ObserveIsMeetingsEnabledUseCase
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -51,7 +52,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -60,13 +63,13 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.plus
-import kotlinx.datetime.minus
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atTime
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 
@@ -74,6 +77,7 @@ interface MeetingListViewModel {
     val currentTimeProvider: CurrentTimeProvider
     val currentTimeZoneProvider: CurrentTimeZoneProvider
     val displayTimeZoneFlow: StateFlow<TimeZone>
+    val canCreateMeetingsFlow: StateFlow<Boolean> get() = MutableStateFlow(true)
     val meetings: Flow<PagingData<MeetingListItem>> get() = flowOf()
     val loadingState: StateFlow<MeetingListLoadingState> get() = MutableStateFlow(MeetingListLoadingState.READY)
     fun onInitialListLoaded(shouldMakeInitialSync: Boolean) {}
@@ -95,6 +99,7 @@ class MeetingListViewModelPreview(type: MeetingsTabItem) : MeetingListViewModel 
     )
 }
 
+@Suppress("LongParameterList")
 @WireAssistedViewModelBinding(MeetingsManualViewModelFactoryGroup::class)
 class MeetingListViewModelImpl @AssistedInject constructor(
     @Assisted val type: MeetingsTabItem,
@@ -106,6 +111,7 @@ class MeetingListViewModelImpl @AssistedInject constructor(
     observeActiveCalls: ObserveActiveCallsUseCase,
     private val syncMeetings: SyncMeetingsUseCase,
     private val dispatcher: DispatcherProvider,
+    observeIsMeetingsEnabled: ObserveIsMeetingsEnabledUseCase,
 ) : ViewModel(), MeetingListViewModel {
     private val _loadingState = MutableStateFlow(MeetingListLoadingState.INITIAL_LOADING)
     override val loadingState: StateFlow<MeetingListLoadingState> = _loadingState
@@ -159,6 +165,9 @@ class MeetingListViewModelImpl @AssistedInject constructor(
     override val displayTimeZoneFlow: StateFlow<TimeZone> = localDateAndTimeZoneFlow
         .map { (_, timeZone) -> timeZone }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), localDateAndTimeZoneFlow.value.second)
+
+    override val canCreateMeetingsFlow: StateFlow<Boolean> = flow { emitAll(observeIsMeetingsEnabled()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), false)
 
     private val pagingDataFlow = localDateAndTimeZoneFlow // refresh whole list when local date or time zone changes
         .flatMapLatest {

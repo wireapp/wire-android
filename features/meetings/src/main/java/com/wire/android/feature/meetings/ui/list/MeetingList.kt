@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -36,9 +37,12 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
@@ -80,6 +84,7 @@ fun MeetingList(
         else -> meetingListViewModel(type)
     }
     val displayTimeZone by meetingListViewModel.displayTimeZoneFlow.collectAsStateWithLifecycle()
+    val canCreateMeetings by meetingListViewModel.canCreateMeetingsFlow.collectAsStateWithLifecycle()
     val loadingState by meetingListViewModel.loadingState.collectAsStateWithLifecycle()
     val lazyPagingItems = meetingListViewModel.meetings.collectAsLazyPagingItemsWithLifecycle()
     val hasError = loadingState == MeetingListLoadingState.ERROR || lazyPagingItems.loadState.hasError
@@ -108,6 +113,7 @@ fun MeetingList(
 
                 lazyPagingItems.itemCount == 0 -> EmptyMeetingListContent(
                     type = type,
+                    canCreateMeetings = canCreateMeetings,
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
@@ -137,9 +143,20 @@ fun MeetingList(
 
 @Composable
 private fun MeetingListErrorContent(onRetry: () -> Unit) {
-    Column(Modifier.padding(dimensions().spacing16x)) {
-        Text(stringResource(R.string.meetings_list_load_error))
-        WireSecondaryButton(text = stringResource(R.string.meetings_retry), onClick = onRetry)
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(dimensions().spacing16x),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = stringResource(R.string.meetings_list_refresh_error),
+            textAlign = TextAlign.Center,
+        )
+        WireSecondaryButton(
+            text = stringResource(R.string.meetings_retry),
+            onClick = onRetry,
+            fillMaxWidth = false,
+            minSize = DpSize(dimensions().spacing32x, dimensions().spacing16x),
+        )
     }
 }
 
@@ -216,20 +233,23 @@ private fun MeetingItemsList(
 private fun EmptyMeetingListContent(
     type: MeetingsTabItem,
     modifier: Modifier = Modifier,
+    canCreateMeetings: Boolean = true,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         MeetingRemindersCard(modifier = Modifier.padding(dimensions().spacing16x))
         EmptyListContent(
-            title = when (type) {
-                MeetingsTabItem.NEXT -> stringResource(R.string.meetings_empty_title_next)
-                MeetingsTabItem.PAST -> stringResource(R.string.meetings_empty_title_past)
+            title = when {
+                !canCreateMeetings -> null
+                type == MeetingsTabItem.NEXT -> stringResource(R.string.meetings_empty_title_next)
+                else -> stringResource(R.string.meetings_empty_title_past)
             },
-            text = when (type) {
-                MeetingsTabItem.NEXT -> stringResource(R.string.meetings_empty_text_next)
-                MeetingsTabItem.PAST -> stringResource(R.string.meetings_empty_text_past)
+            text = when {
+                !canCreateMeetings -> stringResource(R.string.meetings_empty_text_disabled)
+                type == MeetingsTabItem.NEXT -> stringResource(R.string.meetings_empty_text_next)
+                else -> stringResource(R.string.meetings_empty_text_past)
             },
             footer = {
-                if (type == MeetingsTabItem.NEXT) EmptyListArrowFooter()
+                if (canCreateMeetings && type == MeetingsTabItem.NEXT) EmptyListArrowFooter()
             },
             modifier = Modifier.weight(1f),
         )
@@ -254,6 +274,18 @@ private fun LazyPagingItems<MeetingListItem>.isLoading(loadingState: MeetingList
         MeetingListLoadingState.REFRESHING -> itemCount == 0
         MeetingListLoadingState.READY, MeetingListLoadingState.ERROR -> false
     }
+}
+
+@PreviewMultipleThemes
+@Composable
+fun MeetingListErrorPreview() = WireTheme {
+    MeetingListErrorContent(onRetry = {})
+}
+
+@PreviewMultipleThemes
+@Composable
+fun MeetingListDisabledEmptyPreview() = WireTheme {
+    EmptyMeetingListContent(type = MeetingsTabItem.NEXT, canCreateMeetings = false)
 }
 
 @PreviewMultipleThemes

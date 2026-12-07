@@ -512,7 +512,7 @@ class WireActivityViewModelTest {
     }
 
     @Test
-    fun givenSuccessfulMeetingJoin_whenCompleting_thenOpenMeetingListAndShowSuccessToast() = runTest {
+    fun givenSuccessfulMeetingJoin_whenCompleting_thenOpenMeetingList() = runTest {
         val link = DeepLinkResult.JoinMeeting("code", "key", "domain", TEST_ACCOUNT_INFO.userId)
         val (_, viewModel) = Arrangement().withSomeCurrentSession().withDeepLinkResult(link).arrange()
         viewModel.handleDeepLink(mockedIntent())
@@ -522,7 +522,8 @@ class WireActivityViewModelTest {
         viewModel.actions.test {
             viewModel.onJoinMeetingFlowCompleted(state, true)
             assertEquals(OpenMeetings(DeepLinkResult.OpenMeetings(TEST_ACCOUNT_INFO.userId)), awaitItem())
-            assertEquals(ShowToast(R.string.join_meeting_success), awaitItem())
+            advanceUntilIdle()
+            expectNoEvents()
             assertEquals(null, viewModel.globalAppState.meetingJoinLink)
         }
     }

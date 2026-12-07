@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.cachedIn
-import com.wire.android.BuildConfig
 import com.wire.android.R
 import com.wire.android.appLogger
 import com.wire.android.feature.cells.domain.model.AttachmentFileType
@@ -272,20 +271,14 @@ class ConversationMessagesViewModel @AssistedInject constructor(
         }
 
     private suspend fun showMessagesFrom(position: Int, replyHighlightRequest: ReplyHighlightRequest? = null) {
-        val paginatedMessagesFlow = if (BuildConfig.PENDING_MESSAGES) {
-            networkStateObserver.observeNetworkState().flatMapLatest { networkState ->
-                getMessageForConversation(conversationId, position).map { pagingData ->
-                    pagingData.withOfflineIndicator(
-                        conversationId = conversationId,
-                        isOffline = networkState !is NetworkState.ConnectedWithInternet,
-                    )
-                }.flowOn(dispatchers.io())
-            }.cachedIn(viewModelScope)
-        } else {
-            getMessageForConversation(conversationId, position)
-                .flowOn(dispatchers.io())
-                .cachedIn(viewModelScope)
-        }
+        val paginatedMessagesFlow = networkStateObserver.observeNetworkState().flatMapLatest { networkState ->
+            getMessageForConversation(conversationId, position).map { pagingData ->
+                pagingData.withOfflineIndicator(
+                    conversationId = conversationId,
+                    isOffline = networkState !is NetworkState.ConnectedWithInternet,
+                )
+            }.flowOn(dispatchers.io())
+        }.cachedIn(viewModelScope)
 
         conversationViewState = conversationViewState.copy(
             messages = paginatedMessagesFlow,

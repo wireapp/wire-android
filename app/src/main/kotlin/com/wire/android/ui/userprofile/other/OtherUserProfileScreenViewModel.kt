@@ -52,7 +52,6 @@ import com.wire.kalium.logic.feature.search.RefreshContactStatusesUseCase
 import com.wire.kalium.logic.feature.user.GetUserInfoResult
 import com.wire.kalium.logic.feature.user.IsE2EIEnabledUseCase
 import com.wire.kalium.logic.feature.user.ObserveUserInfoUseCase
-import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -83,7 +82,6 @@ class OtherUserProfileScreenViewModel @AssistedInject constructor(
     private val mlsClientIdentity: GetMLSClientIdentityUseCase,
     private val isE2EIEnabled: IsE2EIEnabledUseCase,
     @Assisted navigationArgs: OtherUserProfileViewModelArgs,
-    private val kaliumConfigs: KaliumConfigs,
 ) : ActionsViewModel<OtherUserProfileViewAction>(), OtherUserProfileEventsHandler {
     @AssistedFactory
     interface Factory {
@@ -111,20 +109,18 @@ class OtherUserProfileScreenViewModel @AssistedInject constructor(
 
     init {
         observeUserInfoAndUpdateViewState()
-        if (kaliumConfigs.pendingConnections) refreshContactStatus()
+        refreshContactStatus()
         persistClients()
         getMLSVerificationStatus()
         getIfConversationExist()
         getE2EIStatus()
     }
     fun onForeground() {
-        if (!kaliumConfigs.pendingConnections) return
         if (enteredForeground) refreshContactStatus()
         enteredForeground = true
     }
 
     fun onBackground() {
-        if (!kaliumConfigs.pendingConnections) return
         refreshGeneration++
         refreshJob?.cancel()
     }

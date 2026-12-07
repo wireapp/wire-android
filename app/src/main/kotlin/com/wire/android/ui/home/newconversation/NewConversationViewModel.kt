@@ -55,7 +55,6 @@ import com.wire.kalium.logic.feature.featureConfig.ObserveIsAppsAllowedForUsageU
 import com.wire.kalium.logic.feature.service.HasWhitelistedServicesUseCase
 import com.wire.kalium.logic.feature.user.GetDefaultProtocolUseCase
 import com.wire.kalium.logic.feature.user.GetSelfUserUseCase
-import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import dev.zacsweers.metro.Inject
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.Job
@@ -73,7 +72,6 @@ class NewConversationViewModel @Inject constructor(
     private val getDefaultProtocol: GetDefaultProtocolUseCase,
     private val isWireCellsFeatureEnabled: IsWireCellsEnabledUseCase,
     private val observeIsAppsAllowedForUsage: ObserveIsAppsAllowedForUsageUseCase,
-    private val kaliumConfigs: KaliumConfigs,
     private val hasWhitelistedServices: HasWhitelistedServicesUseCase,
 ) : ViewModel() {
 
@@ -261,7 +259,7 @@ class NewConversationViewModel @Inject constructor(
     private var contactStatuses: Map<UserId, ContactStatus?> = emptyMap()
 
     fun updateContactStatuses(statuses: Map<UserId, ContactStatus?>) {
-        contactStatuses = if (kaliumConfigs.pendingConnections) statuses else emptyMap()
+        contactStatuses = statuses
         newGroupState = newGroupState.copy(
             selectedUsers = newGroupState.selectedUsers.map { contact ->
                 contact.copy(contactStatus = contactStatuses[UserId(contact.id, contact.domain)])
@@ -271,11 +269,7 @@ class NewConversationViewModel @Inject constructor(
 
     fun updateSelectedContacts(selected: Boolean, contact: Contact) {
         val userId = UserId(contact.id, contact.domain)
-        val status = if (kaliumConfigs.pendingConnections) {
-            if (contactStatuses.containsKey(userId)) contactStatuses[userId] else contact.contactStatus
-        } else {
-            null
-        }
+        val status = if (contactStatuses.containsKey(userId)) contactStatuses[userId] else contact.contactStatus
         if (selected && status == ContactStatus.NON_CONTACTABLE) return
         if (selected) {
             newGroupState = newGroupState.copy(

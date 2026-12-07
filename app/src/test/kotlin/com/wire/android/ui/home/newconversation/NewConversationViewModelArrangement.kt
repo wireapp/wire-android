@@ -46,7 +46,6 @@ import com.wire.kalium.logic.feature.service.HasWhitelistedServicesUseCase
 import com.wire.kalium.logic.feature.user.GetDefaultProtocolUseCase
 import com.wire.kalium.logic.feature.user.GetSelfUserUseCase
 import com.wire.kalium.logic.feature.user.IsMLSEnabledUseCase
-import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import io.mockk.MockKAnnotations
 import io.mockk.coEvery
 import io.mockk.impl.annotations.MockK
@@ -256,8 +255,6 @@ internal class NewConversationViewModelArrangement {
         coEvery { hasWhitelistedServices() } returns available
     }
 
-    var pendingConnectionsEnabled = true
-
     fun arrange() = this to NewConversationViewModel(
         createRegularGroup = createRegularGroup,
         createChannel = createChannel,
@@ -266,7 +263,6 @@ internal class NewConversationViewModelArrangement {
         getDefaultProtocol = getDefaultProtocol,
         isWireCellsFeatureEnabled = isWireCellsEnabled,
         observeIsAppsAllowedForUsage = observeIsAppsAllowedForUsage,
-        kaliumConfigs = KaliumConfigs(pendingConnections = pendingConnectionsEnabled),
         hasWhitelistedServices = hasWhitelistedServices,
     ).also {
         it.createGroupState = createGroupState

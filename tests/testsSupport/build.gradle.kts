@@ -59,6 +59,11 @@ val testServiceUrl = providers.environmentVariable("TEST_SERVICE_URL").orNull
     ?: providers.gradleProperty("testServiceUrl").orNull
     ?: project.getLocalProperty("testServiceUrl", "")
 
+// Local builds use a Gradle override or local.properties, defaulting to custom.
+// CI overrides this compiled value through the callingServiceEnv instrumentation argument.
+val callingServiceEnv = providers.gradleProperty("callingServiceEnv").orNull
+    ?: project.getLocalProperty("callingServiceEnv", "custom")
+
 // If secrets.json exists, parse and load values into env map
 if (secretsJson.exists()) {
     // Parse secrets JSON as a map of item title -> item details
@@ -92,6 +97,12 @@ android {
             "String",
             "TEST_SERVICE_URL",
             "\"${escapeForBuildConfig(testServiceUrl)}\""
+        )
+
+        buildConfigField(
+            "String",
+            "CALLING_SERVICE_ENV",
+            "\"${escapeForBuildConfig(callingServiceEnv)}\""
         )
 
         // Inject environment variables as BuildConfig fields

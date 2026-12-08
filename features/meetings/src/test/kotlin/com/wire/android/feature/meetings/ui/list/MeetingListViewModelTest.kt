@@ -43,6 +43,7 @@ import com.wire.kalium.logic.data.meeting.Meeting
 import com.wire.kalium.logic.data.meeting.MeetingOccurrence
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.call.usecase.ObserveActiveCallsUseCase
+import com.wire.kalium.logic.feature.user.ObserveIsMeetingsEnabledUseCase
 import com.wire.kalium.logic.feature.meeting.SyncMeetingsUseCase
 import io.mockk.MockKAnnotations
 import io.mockk.coEvery
@@ -51,6 +52,7 @@ import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -535,6 +537,47 @@ class MeetingListViewModelTest {
         }
     }
 
+    @Test
+    fun givenMeetingsDisabled_whenCollecting_thenInvitedMeetingsRemainVisible() = runTest(dispatcher) {
+        val currentTime = Instant.parse("2026-01-01T12:00:30Z")
+        val invitedMeeting = meeting(startTime = currentTime + 30.minutes).copy(selfRole = MeetingOccurrence.SelfRole.Member)
+        val (_, viewModelScenario) = Arrangement(dispatcher)
+            .withCurrentTimeProvider { currentTime }
+            .withGetMeetingsPaginated(listOf(invitedMeeting))
+            .apply { coEvery { observeIsMeetingsEnabled() } returns flowOf(false) }
+            .arrange()
+
+        viewModelScenario.use { scenario ->
+            scenario.viewModel.canCreateMeetingsFlow.test {
+                assertEquals(false, awaitItem())
+                scenario.viewModel.meetings.test {
+                    assertEquals(invitedMeeting.meeting.meetingId, awaitItem().items().meetingItem().meetingId)
+                    cancelAndIgnoreRemainingEvents()
+                }
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    @Test
+    fun givenTeamFlagChanges_whenCollecting_thenUpdateCreationPermission() = runTest(dispatcher) {
+        val enabled = MutableStateFlow(false)
+        val (_, viewModelScenario) = Arrangement(dispatcher)
+            .apply { coEvery { observeIsMeetingsEnabled() } returns enabled }
+            .arrange()
+
+        viewModelScenario.use { scenario ->
+            scenario.viewModel.canCreateMeetingsFlow.test {
+                assertEquals(false, awaitItem())
+                enabled.value = true
+                assertEquals(true, awaitItem())
+                enabled.value = false
+                assertEquals(false, awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
     private fun List<MeetingListItem>.meetingItem() = meetingItems().single()
     private fun List<MeetingListItem>.meetingItems() = filterIsInstance<MeetingItem>()
     private fun MeetingItem.ongoingStatus() = status as MeetingItem.Status.Ongoing
@@ -603,11 +646,15 @@ class MeetingListViewModelTest {
         @MockK
         lateinit var syncMeetings: SyncMeetingsUseCase
 
+        @MockK
+        lateinit var observeIsMeetingsEnabled: ObserveIsMeetingsEnabledUseCase
+
         init {
             MockKAnnotations.init(this)
             every { observeActiveCalls() } returns flowOf(emptyList())
             every { systemTimeObserver() } returns merge(systemTimeChanges, minuteTicks)
             coEvery { syncMeetings() } returns SyncMeetingsUseCase.Result.Success
+            coEvery { observeIsMeetingsEnabled() } returns flowOf(true)
         }
         fun withTimeZoneProvider(timeZone: () -> TimeZone) = apply {
             currentTimeZoneProvider = CurrentTimeZoneProvider(timeZone)
@@ -634,6 +681,7 @@ class MeetingListViewModelTest {
                 getMeetingsPaginated = getMeetingsPaginated,
                 observeActiveCalls = observeActiveCalls,
                 syncMeetings = syncMeetings,
+                observeIsMeetingsEnabled = observeIsMeetingsEnabled,
             )
         }
     }

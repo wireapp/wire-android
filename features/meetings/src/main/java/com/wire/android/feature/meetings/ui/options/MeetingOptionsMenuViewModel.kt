@@ -99,7 +99,8 @@ class MeetingOptionsMenuViewModelImpl @Inject constructor(
                 combine(
                     observeMeetingOccurrenceUseCase.invoke(occurrenceId),
                     observeIsMeetingsEnabledUseCase.observeGuestLinkSharingEnabled(),
-                ) { occurrence, guestLinkSharingEnabled ->
+                    observeIsMeetingsEnabledUseCase(),
+                ) { occurrence, guestLinkSharingEnabled, meetingsEnabled ->
                     occurrence?.let {
                         val hasEnded = it.occurrenceEndTime < currentTimeProvider()
                         MeetingOptionsMenuState.Meeting(
@@ -109,7 +110,7 @@ class MeetingOptionsMenuViewModelImpl @Inject constructor(
                             selfRole = it.selfRole.toItemSelfRole(),
                             meetingLinkEnabled = it.selfRole == MeetingOccurrence.SelfRole.Creator &&
                                 meetingsGuestsLinksEnabled && guestLinkSharingEnabled && !hasEnded,
-                            editMeetingEnabled = it.selfRole == MeetingOccurrence.SelfRole.Creator && !hasEnded,
+                            editMeetingEnabled = meetingsEnabled && it.selfRole == MeetingOccurrence.SelfRole.Creator && !hasEnded,
                             deleteOption = when (it.selfRole) {
                                 MeetingOccurrence.SelfRole.Creator -> MeetingOptionsMenuState.Meeting.DeleteOption.ForEveryone
                                 MeetingOccurrence.SelfRole.Member -> MeetingOptionsMenuState.Meeting.DeleteOption.ForMe

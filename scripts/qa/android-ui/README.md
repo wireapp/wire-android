@@ -129,6 +129,23 @@ GitHub shows the same input form in both modes. Normal-only settings are
 ignored during deflake. The retry count belongs to the current deflake run,
 not the source run.
 
+## Web environment for calling tests
+
+Set the repository Actions variable `CALLING_SERVICE_ENV` under
+**Settings → Secrets and variables → Actions → Variables**:
+
+- `master` — use `https://wire-webapp-master.zinfra.io/`.
+- `custom` (default when unset or empty) — use the test's configured Web client;
+  staging currently uses `https://wire-webapp-dev.zinfra.io/`.
+
+This controls remote call participants in scheduled and manual CI runs,
+including automatic retries, without code changes.
+
+For direct runner commands, set `CALLING_SERVICE_ENV=master` before
+`make qa-ui-run`. For local Gradle and Android Studio arguments, see the
+[local guide](../../../tests/testsCore/README.md#web-environment-for-calling-tests).
+No calling-service deployment or backend-secret changes are required.
+
 ## Test-service configuration
 
 The selected URL is compiled into the instrumentation APK, not the Wire app.

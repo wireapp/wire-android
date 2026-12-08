@@ -81,6 +81,7 @@
             android:name=".ui.AppLockActivity"
             android:exported="false"
             android:hardwareAccelerated="true"
+            android:inheritShowWhenLocked="true"
             android:launchMode="singleTop"
             android:theme="@style/AppTheme" />
 
@@ -95,14 +96,18 @@
             android:exported="false"
             android:hardwareAccelerated="true"
             android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
             android:taskAffinity="wire.call"
-            android:theme="@style/AppTheme" />
+            android:theme="@style/AppTheme"/>
 
         <activity
             android:name=".ui.calling.StartingCallActivity"
             android:exported="false"
             android:hardwareAccelerated="true"
             android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
             android:taskAffinity="wire.call"
             android:theme="@style/AppTheme" />
 

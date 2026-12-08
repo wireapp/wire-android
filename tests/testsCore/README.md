@@ -2,6 +2,30 @@
 
 This document explains how to run Android UI tests locally, how to filter which tests execute, and how to generate Allure HTML reports.
 
+## Web environment for calling tests
+
+Calling tests default to `custom`, using the Web URL and backend configured for
+that test. To use master Web with staging for remote call participants:
+
+```bash
+./gradlew :tests:testsCore:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.testCaseId=TC-12399 \
+  -Pandroid.testInstrumentationRunnerArguments.callingServiceEnv=master
+```
+
+For Android Studio's Play button, set this once in the ignored root
+`local.properties` file:
+
+```properties
+callingServiceEnv=master
+```
+
+Rebuild the test APK after changing it. An explicit `callingServiceEnv`
+instrumentation argument overrides this setting. A Gradle property
+(`-PcallingServiceEnv=master`) can override the local build default; if neither
+is set, the default is `custom`. The master preset requires staging test users.
+See the [CI guide](../../scripts/qa/android-ui/README.md) for workflow runs.
+
 Important:
 - This guide is for local execution only.
 - CI pipelines may follow different steps or use additional automation.

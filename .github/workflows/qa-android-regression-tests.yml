@@ -457,7 +457,7 @@ jobs:
         run: make qa-ui-setup cmd=resolve-flavor
 
       - name: Configure AWS credentials (for S3)
-        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -483,13 +483,20 @@ jobs:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
         run: make qa-ui-setup cmd=fetch-runtime-secrets
 
-      - name: Prepare Prod Testiny run
-        if: inputs.autoTestinyRun
+      - name: Prepare Testiny run
+        if: inputs.autoTestinyRun || needs.validate-and-resolve-inputs.outputs.resolvedTestinyRunName != ''
         id: prepare_testiny
         env:
           TESTINY_RUN_NAME_INPUT: ${{ needs.validate-and-resolve-inputs.outputs.resolvedTestinyRunName }}
           REAL_BUILD_NUMBER: ${{ steps.download_apks.outputs.REAL_BUILD_NUMBER }}
-        run: python3 scripts/qa/android-ui/prepare_testiny_run.py
+          AUTO_TESTINY_RUN: ${{ inputs.autoTestinyRun }}
+        run: |
+          if [[ "${AUTO_TESTINY_RUN}" == "true" ]]; then
+            python3 scripts/qa/android-ui/prepare_testiny_run.py
+          else
+            python3 scripts/qa/android-ui/prepare_testiny_run.py --existing-only ||
+              echo "::warning::Could not resolve the Testiny notification link; continuing tests without it."
+          fi
 
       # Build androidTest APK once and reuse it across selected devices.
       - name: Build test APK (assemble once)
@@ -537,6 +544,7 @@ jobs:
       # Run attempt 0, pull results immediately, then rerun only the still-failing tests.
       - name: Run UI tests (auto-rerun failed tests)
         env:
+          CALLING_SERVICE_ENV: ${{ vars.CALLING_SERVICE_ENV || 'custom' }}
           TEST_SERVICE_URL: ${{ steps.resolve_test_service.outputs.testServiceUrl }}
           RESOLVED_TESTCASE_ID: ${{ needs.validate-and-resolve-inputs.outputs.resolvedTestCaseId }}
           RESOLVED_CATEGORY: ${{ needs.validate-and-resolve-inputs.outputs.resolvedCategory }}
@@ -758,6 +766,7 @@ jobs:
           RESOLVED_TAGS: ${{ needs.validate-and-resolve-inputs.outputs.resolvedTags }}
           APK_NAME: ${{ env.NEW_APK_NAME }}
           REPORT_PUBLICATION_OUTCOME: ${{ steps.publish_allure_report.outcome }}
+          TESTINY_RUN_ID: ${{ steps.prepare_testiny.outputs.testinyRunId }}
           PRIVATE_EVIDENCE_URL: ${{ steps.publish_allure_report.outputs.private_evidence_url }}
           ALLURE_REPORT_URL: ${{ steps.publish_allure_report.outputs.allure_report_url }}
           TESTS_PASSED: ${{ steps.summarize_allure_results.outputs.passed }}
@@ -933,7 +942,7 @@ jobs:
         run: make qa-ui-setup cmd=resolve-flavor
 
       - name: Configure AWS credentials (for S3)
-        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -956,6 +965,15 @@ jobs:
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
         run: make qa-ui-setup cmd=fetch-runtime-secrets
+
+      - name: Resolve source Testiny run
+        if: steps.validate_deflake_input.outputs.effectiveTestinyRunName != ''
+        id: prepare_testiny
+        env:
+          TESTINY_RUN_NAME_INPUT: ${{ steps.validate_deflake_input.outputs.effectiveTestinyRunName }}
+        run: |
+          python3 scripts/qa/android-ui/prepare_testiny_run.py --existing-only ||
+            echo "::warning::Could not resolve the source Testiny notification link; continuing deflake without it."
 
       - name: Build test APK (assemble once)
         env:
@@ -1000,6 +1018,7 @@ jobs:
       # existing rerun logic handle any failures that remain in this run.
       - name: Run failed tests from private deflake bundle
         env:
+          CALLING_SERVICE_ENV: ${{ vars.CALLING_SERVICE_ENV || 'custom' }}
           TEST_SERVICE_URL: ${{ steps.validate_deflake_input.outputs.testServiceUrl }}
           INITIAL_FAILED_TESTS_FILE: ${{ steps.validate_deflake_input.outputs.failedTestsFile }}
           RESOLVED_TESTCASE_ID: ${{ steps.validate_deflake_input.outputs.selectorType == 'testCaseId' && steps.validate_deflake_input.outputs.selectorValue || '' }}
@@ -1186,6 +1205,7 @@ jobs:
           TESTS_SELECTED: ${{ steps.summarize_allure_results.outputs.selected }}
           TESTS_TOTAL: ${{ steps.summarize_allure_results.outputs.total }}
           ALLURE_REPORT_URL: ${{ steps.publish_allure_report.outputs.allure_report_url }}
+          TESTINY_RUN_ID: ${{ steps.prepare_testiny.outputs.testinyRunId }}
         run: make qa-ui-report cmd=export-qa-release-log
 
       - name: Upload release log QA record
@@ -1221,6 +1241,7 @@ jobs:
           RESOLVED_TAGS: ${{ steps.validate_deflake_input.outputs.tags }}
           APK_NAME: ${{ env.NEW_APK_NAME }}
           REPORT_PUBLICATION_OUTCOME: ${{ steps.publish_allure_report.outcome }}
+          TESTINY_RUN_ID: ${{ steps.prepare_testiny.outputs.testinyRunId }}
           PRIVATE_EVIDENCE_URL: ${{ steps.publish_allure_report.outputs.private_evidence_url }}
           ALLURE_REPORT_URL: ${{ steps.publish_allure_report.outputs.allure_report_url }}
           TESTS_SELECTED: ${{ steps.summarize_allure_results.outputs.selected }}

@@ -27,6 +27,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import user.utils.ClientUser
+import util.profileQrLink
 
 @RunWith(AndroidJUnit4::class)
 class DeeplinkTests : BaseUiTest() {
@@ -238,8 +239,14 @@ class DeeplinkTests : BaseUiTest() {
         }
 
         // TC-12803: another app reads the shared image and decodes TeamOwner's profile QR code.
-        step("When TeamOwner taps Share QR Code and selects Profile Test Receiver") {
-            pages.profileQrCodePage.tapShareQrCodeButton()
+        step("When TeamOwner taps Share QR Code and chooses external Share if the options dialog appears") {
+            pages.profileQrCodePage.apply {
+                tapShareQrCodeButton()
+                selectExternalQrSharingIfRequired()
+            }
+        }
+
+        step("And TeamOwner selects Profile Test Receiver from Android's share sheet") {
             pages.profileShareReceiverPage.selectFromShareSheet()
         }
 
@@ -249,6 +256,152 @@ class DeeplinkTests : BaseUiTest() {
 
         step("And TeamOwner returns from Profile Test Receiver to Share Profile") {
             pages.profileShareReceiverPage.returnToShareProfile()
+        }
+    }
+
+    @Suppress("LongMethod")
+    @TestCaseId("TC-13090")
+    @Category("regression", "RC", "userProfileLinks")
+    @Test
+    fun givenConnectedMember_whenSharingProfileLinkAndQrImageThroughWire_thenMemberReceivesBothAndOpensSenderProfile() {
+        step("Given TeamOwner creates team ProfileWireSharing") {
+            backendSetupHelper.createTeamOwnerByAlias(
+                "user1Name",
+                "ProfileWireSharing",
+                "en_US",
+                true,
+                backendClient,
+                context
+            )
+        }
+        step("And TeamOwner configures MLS for ProfileWireSharing") {
+            backendSetupHelper.userConfiguresMLSForTeam("user1Name", "ProfileWireSharing", backendClient)
+        }
+        step("And TeamOwner adds Member1 to team ProfileWireSharing") {
+            backendSetupHelper.userXAddsUsersToTeam(
+                "user1Name",
+                "user2Name",
+                "ProfileWireSharing",
+                TeamRoles.Member,
+                backendClient,
+                context,
+                true
+            )
+        }
+        step("And TeamOwner and Member1 have a one-to-one Conversation") {
+            backendSetupHelper.userHas1on1ConversationInTeam("user1Name", "user2Name", "ProfileWireSharing")
+        }
+        step("And Member1 is selected as the logged-in user") {
+            teamOwner = clientUserManager.findUserByNameOrNameAlias("user1Name")
+            member1 = clientUserManager.findUserByNameOrNameAlias("user2Name")
+            clientUserManager.setSelfUser(member1)
+        }
+        step("And Member1 signs in to Staging and completes the login prompts") {
+            pages.registrationPage.assertEmailWelcomePage()
+            loginToStagingAs(member1)
+        }
+        step("And Member1 opens User Profile and taps New Team or Add Account") {
+            pages.conversationListPage.clickUserProfileButton()
+            pages.selfUserProfilePage.apply {
+                iSeeUserProfilePage()
+                tapNewTeamOrAddAccountButton()
+            }
+        }
+        step("And TeamOwner is selected as the logged-in user") {
+            clientUserManager.setSelfUser(teamOwner)
+        }
+        step("And TeamOwner signs in to Staging and completes the login prompts") {
+            pages.registrationPage.assertEmailWelcomePage()
+            loginToStagingAs(teamOwner)
+        }
+        step("And TeamOwner opens User Profile and taps Share Profile Link") {
+            pages.conversationListPage.clickUserProfileButton()
+            pages.selfUserProfilePage.apply {
+                iSeeUserProfilePage()
+                tapShareProfileLinkButton()
+            }
+        }
+        lateinit var profileLink: String
+        step("And Share Profile displays TeamOwner's matching profile link and QR code") {
+            profileLink = pages.profileQrCodePage.assertProfileQrCodeAndReadLink(
+                requireNotNull(teamOwner.id),
+                requireNotNull(teamOwner.uniqueUsername)
+            )
+        }
+        step("When TeamOwner shares the profile link and selects the installed Wire app from Android's share sheet") {
+            pages.profileQrCodePage.apply {
+                tapShareProfileLinkButton()
+                selectWireFromShareSheet()
+            }
+        }
+        step("And TeamOwner selects Member1's Conversation and sends the profile link") {
+            pages.importMediaPage.apply {
+                tapConversation(requireNotNull(member1.name))
+                assertSendButtonEnabled()
+                tapSendButton()
+            }
+        }
+        step("Then TeamOwner sees the sent profile link in Member1's Conversation") {
+            pages.conversationViewPage.assertSentMessageIsVisibleInCurrentConversation(profileLink)
+        }
+        step("And TeamOwner returns from Member1's Conversation to Share Profile") {
+            pages.conversationViewPage.tapBackButtonToCloseConversationViewPage()
+            pages.profileQrCodePage.assertProfileUsername(requireNotNull(teamOwner.uniqueUsername))
+        }
+        step("When TeamOwner shares the QR image through the Wire target available on this Android version") {
+            pages.profileQrCodePage.apply {
+                tapShareQrCodeButton()
+                selectWireQrSharingTarget()
+            }
+        }
+        step("And TeamOwner selects Member1's Conversation and sends the QR image") {
+            pages.importMediaPage.apply {
+                tapConversation(requireNotNull(member1.name))
+                assertSendButtonEnabled()
+                tapSendButton()
+            }
+        }
+        step("Then TeamOwner sees the sent QR image in Member1's Conversation") {
+            pages.conversationViewPage.assertQrImageVisibleInMessageHistory(profileQrLink(profileLink))
+        }
+        step("When TeamOwner returns through Share Profile to User Profile and switches to Member1") {
+            pages.conversationViewPage.tapBackButtonToCloseConversationViewPage()
+            pages.profileQrCodePage.tapBackButton()
+            pages.selfUserProfilePage.tapOtherAccountByName(requireNotNull(member1.name))
+            clientUserManager.setSelfUser(member1)
+        }
+        step("And Member1 opens TeamOwner's Conversation") {
+            pages.conversationListPage.apply {
+                assertConversationVisible(requireNotNull(teamOwner.name))
+                tapConversationNameInConversationList(requireNotNull(teamOwner.name))
+            }
+        }
+        step("Then Member1 receives TeamOwner's exact profile link and matching QR image") {
+            pages.conversationViewPage.apply {
+                assertReceivedMessageIsVisibleInCurrentConversation(profileLink)
+                scrollToLatestMessages()
+                assertQrImageVisibleInMessageHistory(profileQrLink(profileLink))
+            }
+        }
+        step("When Member1 taps the received profile link and confirms Open in the Visit Link dialog") {
+            pages.conversationViewPage.apply {
+                tapLinkInCurrentConversation(profileLink)
+                assertLinkOpeningAlertVisible(profileLink)
+                tapOpenButtonOnLinkAlert()
+            }
+        }
+        step("And Member1 taps Open in App on the profile webpage") {
+            pages.chromePage.apply {
+                dismissFirstRunIfVisible()
+                dismissNotificationsPromptIfVisible()
+                tapOpenInAppOnProfileLinkPage()
+            }
+        }
+        step("Then Member1 sees TeamOwner's profile with the correct name and username") {
+            pages.connectedUserProfilePage.apply {
+                assertConnectedUserProfileVisible(requireNotNull(teamOwner.name))
+                assertProfileUsername(requireNotNull(teamOwner.uniqueUsername))
+            }
         }
     }
 

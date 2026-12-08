@@ -23,6 +23,7 @@ import android.net.Uri
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
 import com.google.zxing.EncodeHintType
 import com.google.zxing.MultiFormatWriter
 import com.google.zxing.NotFoundException
@@ -75,7 +76,12 @@ fun decodeQRCode(bitmap: Bitmap): String? {
     return try {
         QRCodeReader().decode(image).text
     } catch (_: NotFoundException) {
-        null
+        // A rendered QR can be readable even when finder detection fails; read its grid directly.
+        try {
+            QRCodeReader().decode(image, mapOf(DecodeHintType.PURE_BARCODE to true)).text
+        } catch (_: NotFoundException) {
+            null
+        }
     }
 }
 

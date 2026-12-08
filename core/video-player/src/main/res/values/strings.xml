@@ -5,4 +5,6 @@
     <string name="media_player_exit_fullscreen">Exit full screen</string>
     <string name="media_player_mute">Mute</string>
     <string name="media_player_unmute">Unmute</string>
+    <string name="media_player_playback_error">This video can\'t be played on this device.</string>
+    <string name="media_player_open_with_external_app">Open with another app</string>
 </resources>

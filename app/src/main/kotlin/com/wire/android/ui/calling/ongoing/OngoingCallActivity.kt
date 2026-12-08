@@ -100,6 +100,7 @@ class OngoingCallActivity : CallActivity() {
             startActivity(
                 Intent(this@OngoingCallActivity, AppLockActivity::class.java).apply {
                     putExtra(AppLockActivity.EXTRA_USER_ID, intent.getStringExtra(EXTRA_USER_ID))
+                    putExtra(AppLockActivity.EXTRA_SHOW_WHEN_LOCKED, true)
                 }
             )
         }
@@ -108,11 +109,6 @@ class OngoingCallActivity : CallActivity() {
     override fun onPause() {
         super.onPause()
         proximitySensorManager.unRegisterListener()
-    }
-
-    override fun onDestroy() {
-        cleanUpCallingFlags()
-        super.onDestroy()
     }
 
     companion object {

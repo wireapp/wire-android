@@ -130,11 +130,12 @@ export_qa_release_log() {
 }
 
 cleanup_devices() {
-  if [[ -n "${DEVICE_LIST:-}" ]]; then
+  local cleanup_list="${DEVICE_SETUP_ALL:-${DEVICE_LIST:-}}"
+  if [[ -n "${cleanup_list}" ]]; then
     # Remove app data and instrumentation packages as well as pushed upgrade
     # APKs. The test APK contains the limited device credential set and must not
     # remain extractable from a shared physical phone after the run.
-    read -ra DEVICES <<< "${DEVICE_LIST}"
+    read -ra DEVICES <<< "${cleanup_list}"
     for serial in "${DEVICES[@]}"; do
       if [[ -n "${TEST_APP_ID:-}" ]]; then
         timeout 10s adb -s "${serial}" uninstall "${TEST_APP_ID}" >/dev/null 2>&1 || true

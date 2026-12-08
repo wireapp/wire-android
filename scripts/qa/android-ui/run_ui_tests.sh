@@ -44,6 +44,12 @@ load_testiny_api_key() {
   echo "::add-mask::${TESTINY_API_KEY_VALUE}"
 }
 
+CALLING_SERVICE_ENV="${CALLING_SERVICE_ENV:-custom}"
+case "${CALLING_SERVICE_ENV}" in
+  custom|master) ;;
+  *) echo "ERROR: CALLING_SERVICE_ENV must be custom or master."; exit 1 ;;
+esac
+
 RERUN_FAILED_ENABLED="${RERUN_FAILED_ENABLED:-true}"
 RERUN_FAILED_COUNT="${RERUN_FAILED_COUNT:-1}"
 ALLURE_RESULTS_ROOT="${ALLURE_RESULTS_ROOT:-${RUNNER_TEMP}/allure-results}"
@@ -508,24 +514,6 @@ run_attempt_on_devices() {
 
       local adb_cmd="adb -s ${serial}"
       ${adb_cmd} wait-for-device
-      python3 scripts/qa/android-ui/install_apk_xiaomi.py "${serial}" "${TEST_APP_ID}" install -r -t "${TEST_APK_PATH}" >/dev/null
-
-      local pkgs
-      pkgs="$(${adb_cmd} shell pm list packages 2>/dev/null | tr -d '\r' || true)"
-      if ! grep -Fxq "package:androidx.test.services" <<< "${pkgs}"; then
-        echo "[${serial}] Installing androidx.test.services APK (required for Allure TestStorage)..."
-        ${adb_cmd} install -r -t "${TEST_SERVICES_APK_PATH}" >/dev/null
-      fi
-
-      if [[ -n "${ORCHESTRATOR_APK_PATH:-}" ]]; then
-        local pkgs2
-        pkgs2="$(${adb_cmd} shell pm list packages 2>/dev/null | tr -d '\r' || true)"
-        if ! grep -Fxq "package:androidx.test.orchestrator" <<< "${pkgs2}"; then
-          echo "[${serial}] Installing androidx.test.orchestrator APK (optional)..."
-          ${adb_cmd} install -r -t "${ORCHESTRATOR_APK_PATH}" >/dev/null || true
-        fi
-      fi
-
       local instr_list instrumentation
       # testsCore is a library androidTest APK, so its instrumentation targets
       # the generated test app rather than the Wire app driven by UI Automator.
@@ -569,6 +557,7 @@ run_attempt_on_devices() {
       args+=(-e filter "com.wire.android.tests.support.suite.TaggedFilter")
       # The tests must launch the exact app flavor CI installed for this run.
       args+=(-e appPackage "${APP_ID}")
+      args+=(-e callingServiceEnv "${CALLING_SERVICE_ENV}")
       args+=(-e isCountlyAvailable "${IS_COUNTLY_AVAILABLE:-true}")
 
       # Only Testiny-enabled runs need the reporting config and secret.
@@ -644,6 +633,7 @@ run_attempt_on_devices() {
         local relay_pid=""
         local reverse_created=false
         # Removes this attempt's reverse rule and stops its relay when the attempt exits.
+        # shellcheck disable=SC2317,SC2329 # Invoked by the EXIT trap below.
         cleanup_offline_test_service() {
           if [[ "${reverse_created}" == "true" ]]; then
             adb -s "${serial}" reverse --remove tcp:18082 || true
@@ -659,8 +649,7 @@ run_attempt_on_devices() {
         python3 scripts/qa/android-ui/offline_test_service.py "${TEST_SERVICE_URL}" "${port_file}" \
           > "${LOG_DIR}/offline-service-${attempt}-${serial}.log" 2>&1 &
         relay_pid=$!
-        local probe
-        for probe in {1..50}; do
+        for _ in {1..50}; do
           [[ -s "${port_file}" ]] && break
           kill -0 "${relay_pid}" 2>/dev/null || { echo "ERROR: Offline test-service relay failed to start."; exit 1; }
           sleep 0.1
@@ -726,7 +715,6 @@ run_attempt_on_devices() {
 # hardcoded map of test names. Any selected phone can read this metadata.
 collect_test_device_requirements() {
   local serial="${DEVICES[0]}" instrumentation instr_list index
-  python3 scripts/qa/android-ui/install_apk_xiaomi.py "${serial}" "${TEST_APP_ID}" install -r -t "${TEST_APK_PATH}" >/dev/null
   instr_list="$(adb -s "${serial}" shell pm list instrumentation | tr -d '\r')"
   instrumentation="$(INSTRUMENTATION_LIST="${instr_list}" TEST_APP_ID="${TEST_APP_ID}" \
     python3 scripts/qa/android-ui/resolve_instrumentation.py)"

@@ -233,7 +233,7 @@ private fun MeetingItemsList(
 private fun EmptyMeetingListContent(
     type: MeetingsTabItem,
     modifier: Modifier = Modifier,
-    canCreateMeetings: Boolean = true,
+    canCreateMeetings: Boolean = false,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         MeetingRemindersCard(modifier = Modifier.padding(dimensions().spacing16x))
@@ -291,13 +291,13 @@ fun MeetingListDisabledEmptyPreview() = WireTheme {
 @PreviewMultipleThemes
 @Composable
 fun MeetingListNextEmptyPreview() = WireTheme {
-    EmptyMeetingListContent(type = MeetingsTabItem.NEXT)
+    EmptyMeetingListContent(type = MeetingsTabItem.NEXT, canCreateMeetings = true)
 }
 
 @PreviewMultipleThemes
 @Composable
 fun MeetingListPastEmptyPreview() = WireTheme {
-    EmptyMeetingListContent(type = MeetingsTabItem.PAST)
+    EmptyMeetingListContent(type = MeetingsTabItem.PAST, canCreateMeetings = true)
 }
 
 @PreviewMultipleThemes

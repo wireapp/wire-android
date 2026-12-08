@@ -77,7 +77,7 @@ interface MeetingListViewModel {
     val currentTimeProvider: CurrentTimeProvider
     val currentTimeZoneProvider: CurrentTimeZoneProvider
     val displayTimeZoneFlow: StateFlow<TimeZone>
-    val canCreateMeetingsFlow: StateFlow<Boolean> get() = MutableStateFlow(true)
+    val canCreateMeetingsFlow: StateFlow<Boolean> get() = MutableStateFlow(false)
     val meetings: Flow<PagingData<MeetingListItem>> get() = flowOf()
     val loadingState: StateFlow<MeetingListLoadingState> get() = MutableStateFlow(MeetingListLoadingState.READY)
     fun onInitialListLoaded(shouldMakeInitialSync: Boolean) {}
@@ -85,6 +85,7 @@ interface MeetingListViewModel {
 }
 
 class MeetingListViewModelPreview(type: MeetingsTabItem) : MeetingListViewModel {
+    override val canCreateMeetingsFlow: StateFlow<Boolean> = MutableStateFlow(true)
     override val currentTimeProvider: CurrentTimeProvider = CurrentTimeProvider.Preview
     override val currentTimeZoneProvider: CurrentTimeZoneProvider = CurrentTimeZoneProvider.Preview
     override val displayTimeZoneFlow: StateFlow<TimeZone> = MutableStateFlow(currentTimeZoneProvider())

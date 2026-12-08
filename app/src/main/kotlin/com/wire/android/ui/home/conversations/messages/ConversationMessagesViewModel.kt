@@ -28,6 +28,7 @@ import androidx.paging.cachedIn
 import com.wire.android.BuildConfig
 import com.wire.android.R
 import com.wire.android.appLogger
+import com.wire.android.feature.cells.domain.model.AttachmentFileType
 import com.wire.android.media.audiomessage.ConversationAudioMessagePlayer
 import com.wire.android.model.SnackBarMessage
 import com.wire.android.ui.common.visbility.VisibilityState
@@ -341,7 +342,7 @@ class ConversationMessagesViewModel @AssistedInject constructor(
             }
         } else {
             attemptDownloadOfAsset(messageId)?.let { (messageId, bundle) ->
-                if (onOpenPdf != null && bundle.mimeType.equals(PDF_MIME_TYPE, ignoreCase = true)) {
+                if (onOpenPdf != null && AttachmentFileType.fromMimeType(bundle.mimeType) == AttachmentFileType.PDF) {
                     withContext(dispatchers.main()) {
                         onOpenPdf(PdfDocumentSource(localPath = bundle.dataPath.toString(), fileName = bundle.fileName))
                     }
@@ -352,7 +353,8 @@ class ConversationMessagesViewModel @AssistedInject constructor(
         }
     }
 
-    private fun String?.isPdfName() = this?.endsWith(".pdf", ignoreCase = true) == true
+    private fun String?.isPdfName() =
+        AttachmentFileType.fromExtension(this?.substringAfterLast('.', "").orEmpty()) == AttachmentFileType.PDF
 
     fun downloadAssetExternally(messageId: String) = viewModelScope.launch(dispatchers.io()) {
         attemptDownloadOfAsset(messageId)?.let { (messageId, bundle) ->
@@ -536,7 +538,6 @@ class ConversationMessagesViewModel @AssistedInject constructor(
 
     private companion object {
         const val DEFAULT_ASSET_NAME = "Wire File"
-        const val PDF_MIME_TYPE = "application/pdf"
         const val CURRENT_TIME_REFRESH_WINDOW_IN_MILLIS: Long = 60_000
         const val REMOTE_PAGE_SIZE = 20
     }

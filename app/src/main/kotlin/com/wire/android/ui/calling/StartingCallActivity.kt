@@ -105,11 +105,6 @@ class StartingCallActivity : CallActivity() {
         super.onPause()
         proximitySensorManager.unRegisterListener()
     }
-
-    override fun onDestroy() {
-        cleanUpCallingFlags()
-        super.onDestroy()
-    }
 }
 
 fun getOutgoingCallIntent(

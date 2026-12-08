@@ -44,6 +44,12 @@ load_testiny_api_key() {
   echo "::add-mask::${TESTINY_API_KEY_VALUE}"
 }
 
+CALLING_SERVICE_ENV="${CALLING_SERVICE_ENV:-custom}"
+case "${CALLING_SERVICE_ENV}" in
+  custom|master) ;;
+  *) echo "ERROR: CALLING_SERVICE_ENV must be custom or master."; exit 1 ;;
+esac
+
 RERUN_FAILED_ENABLED="${RERUN_FAILED_ENABLED:-true}"
 RERUN_FAILED_COUNT="${RERUN_FAILED_COUNT:-1}"
 ALLURE_RESULTS_ROOT="${ALLURE_RESULTS_ROOT:-${RUNNER_TEMP}/allure-results}"
@@ -551,6 +557,7 @@ run_attempt_on_devices() {
       args+=(-e filter "com.wire.android.tests.support.suite.TaggedFilter")
       # The tests must launch the exact app flavor CI installed for this run.
       args+=(-e appPackage "${APP_ID}")
+      args+=(-e callingServiceEnv "${CALLING_SERVICE_ENV}")
       args+=(-e isCountlyAvailable "${IS_COUNTLY_AVAILABLE:-true}")
 
       # Only Testiny-enabled runs need the reporting config and secret.

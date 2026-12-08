@@ -26122,7 +26122,6 @@ SPLcom/wire/kalium/logic/featureFlags/KaliumConfigs;->getDevelopmentApiEnabled()
 SPLcom/wire/kalium/logic/featureFlags/KaliumConfigs;->getHttpTrafficObserver()Lcom/wire/kalium/network/HttpTrafficObserver;
 SPLcom/wire/kalium/logic/featureFlags/KaliumConfigs;->getIgnoreSSLCertificatesForUnboundCalls()Z
 SPLcom/wire/kalium/logic/featureFlags/KaliumConfigs;->getMockedRequests()Ljava/util/List;
-SPLcom/wire/kalium/logic/featureFlags/KaliumConfigs;->getPendingMessages()Z
 SPLcom/wire/kalium/logic/featureFlags/KaliumConfigs;->getShouldEncryptData()Lkotlin/jvm/functions/Function0;
 SPLcom/wire/kalium/logic/featureFlags/KaliumConfigs;->isDebug()Z
 SPLcom/wire/kalium/logic/network/ApiMigrationV3$$ExternalSyntheticTypeSwitchClass0;->switchDispatch$2(Ljava/lang/Object;I)I

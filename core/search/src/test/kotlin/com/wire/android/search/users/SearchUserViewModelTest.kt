@@ -45,7 +45,6 @@ import com.wire.kalium.logic.feature.search.RefreshContactStatusesUseCase
 import com.wire.kalium.logic.feature.search.SearchUserResult
 import com.wire.kalium.logic.feature.search.SearchUsersByHandleUseCase
 import com.wire.kalium.logic.feature.search.SearchUsersByNameUseCase
-import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import io.mockk.MockKAnnotations
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -140,24 +139,6 @@ class SearchUserViewModelTest {
         advanceUntilIdle()
         assertEquals("invalid", viewModel.state.query.text)
         assertEquals(false, viewModel.state.query.isValidEmail)
-    }
-
-    @Test
-    fun `disabled feature ignores returned and selected status and does not refresh on resume`() = runTest {
-        val user = pendingTestUser(remote = true)
-        val arrangement = pendingArrangement(listOf(user)).apply { pendingConnectionsEnabled = false }
-        val (_, viewModel) = arrangement.arrange()
-        val selected = arrangement.fromSearchUserResult(pendingTestUser("selected")).copy(contactStatus = ContactStatus.NON_CONTACTABLE)
-        viewModel.selectedContactsChanged(persistentSetOf(selected))
-        viewModel.onForeground()
-        advanceUntilIdle()
-        assertEquals(false, viewModel.state.contactsResult.single().isOnboardingPending)
-        assertEquals(false, viewModel.state.selectedResult.single().isOnboardingPending)
-        viewModel.onBackground()
-        viewModel.onForeground()
-        advanceUntilIdle()
-        coVerify(exactly = 0) { arrangement.refreshContactStatuses(any()) }
-        coVerify(exactly = 1) { arrangement.searchUsersByNameUseCase(any(), any(), any(), any()) }
     }
 
     @Test
@@ -676,8 +657,6 @@ class SearchUserViewModelTest {
         @MockK
         lateinit var refreshContactStatuses: RefreshContactStatusesUseCase
 
-        var pendingConnectionsEnabled = true
-
         private var conversationId: ConversationId? = null
 
         private var onlySelfTeamAndDomain: Boolean = false
@@ -764,7 +743,6 @@ class SearchUserViewModelTest {
                 validateUserHandle = validateUserHandle,
                 validateEmail = validateEmail,
                 refreshContactStatuses = refreshContactStatuses,
-                kaliumConfigs = KaliumConfigs(pendingConnections = pendingConnectionsEnabled),
                 isFederationSearchAllowed = isFederationSearchAllowedUseCase,
             )
         }.run {

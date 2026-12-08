@@ -28,7 +28,6 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.user.ConnectionState
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.conversation.AddMemberToConversationUseCase
-import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import io.mockk.MockKAnnotations
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -42,35 +41,6 @@ import org.junit.jupiter.api.extension.ExtendWith
 
 @ExtendWith(CoroutineTestExtension::class)
 class AddMembersToConversationViewModelTest {
-
-    @Test
-    fun `disabled feature allows pending snapshots to be selected`() = runTest {
-        val (_, viewModel) = Arrangement().arrange {
-            pendingConnectionsEnabled = false
-            withAddMembersSearchNavArgs(
-                AddMembersSearchNavArgs(
-                    conversationId = ConversationId("conversation", "domain"),
-                    isConversationAppsEnabled = false,
-                    isSelfPartOfATeam = true,
-                    protocolInfo = Conversation.ProtocolInfo.Proteus
-                )
-            )
-        }
-        val pending = Contact(
-            "pending",
-            "domain",
-            "Pending",
-            "pending",
-            connectionState = ConnectionState.ACCEPTED,
-            membership = Membership.Standard,
-            contactStatus = com.wire.kalium.logic.data.user.ContactStatus.NON_CONTACTABLE
-        )
-        viewModel.updateContactStatuses(mapOf(com.wire.kalium.logic.data.user.UserId(pending.id, pending.domain) to pending.contactStatus))
-        viewModel.updateSelectedContacts(true, pending)
-        assertEquals(false, viewModel.newGroupState.selectedContacts.single().isOnboardingPending)
-        viewModel.updateSelectedContacts(false, pending)
-        assertEquals(true, viewModel.newGroupState.selectedContacts.isEmpty())
-    }
 
     @Test
     fun `pending users cannot be selected but can be deselected`() {
@@ -222,8 +192,6 @@ class AddMembersToConversationViewModelTest {
             MockKAnnotations.init(this, relaxUnitFun = true)
         }
 
-        var pendingConnectionsEnabled = true
-
         lateinit var viewModel: AddMembersToConversationViewModel
 
         private lateinit var navArgs: AddMembersSearchNavArgs
@@ -241,7 +209,6 @@ class AddMembersToConversationViewModelTest {
                 addMemberToConversation = addMemberToConversationUseCase,
                 dispatchers = testDispatchers,
                 addMembersSearchNavArgs = navArgs,
-                kaliumConfigs = KaliumConfigs(pendingConnections = pendingConnectionsEnabled),
             )
             this to viewModel
         }

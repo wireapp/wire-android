@@ -1486,27 +1486,14 @@ data class ConversationViewPage(private val device: UiDevice) {
     }
 
     fun clickOnGroupConversationDetails(userName: String): ConversationViewPage {
-        val params = conversationDetailsGroup(userName)
         UiWaitUtils.waitElement(backButton, timeout = UiWaitUtils.MEDIUM_TIMEOUT)
-
-        val detailsOpened = UiWaitUtils.retryUntilTimeout(
+        // Tap once: repeating the name after details opens can select its Group Name row.
+        UiWaitUtils.waitElement(conversationDetailsGroup(userName)).click()
+        UiWaitUtils.waitUntilVisibleOrThrow(
+            params = conversationOptionsButton,
             timeout = UiWaitUtils.MEDIUM_TIMEOUT,
-            pollingInterval = UiWaitUtils.POLLING_DEFAULT
-        ) {
-            if (findElementOrNull(conversationOptionsButton)?.let { !it.visibleBounds.isEmpty } == true) {
-                return@retryUntilTimeout true
-            }
-            UiWaitUtils.clickWhenClickable(
-                params = params,
-                timeout = UiWaitUtils.POLLING_DEFAULT,
-                pollingInterval = UiWaitUtils.POLLING_FAST
-            )
-            findElementOrNull(conversationOptionsButton)?.let { !it.visibleBounds.isEmpty } == true
-        }
-
-        if (!detailsOpened) {
-            throw AssertionError("Group conversation details for user '$userName' did not open.")
-        }
+            errorMessage = "Group conversation details for user '$userName' did not open."
+        )
         return this
     }
 

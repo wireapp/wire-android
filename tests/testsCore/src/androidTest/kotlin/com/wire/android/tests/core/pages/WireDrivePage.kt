@@ -23,7 +23,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import io.qameta.allure.kotlin.Allure
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -85,8 +87,22 @@ data class WireDrivePage(private val device: UiDevice) {
     }
 
     fun assertSharedDriveVisible(): WireDrivePage {
-        UiWaitUtils.waitElement(newButton, timeout = UiWaitUtils.MEDIUM_TIMEOUT)
+        waitForNewButton(UiWaitUtils.VERY_LONG_TIMEOUT)
         return this
+    }
+
+    private fun waitForNewButton(timeout: Duration): UiObject2 {
+        // New can appear briefly before the file list starts loading, then disappear until it finishes.
+        var button: UiObject2? = null
+        UiWaitUtils.retryUntilTimeout(timeout) {
+            try {
+                button = UiWaitUtils.waitElement(newButton, timeout = UiWaitUtils.SHORT_WAIT)
+                true
+            } catch (_: AssertionError) {
+                false
+            }
+        }
+        return requireNotNull(button) { "Shared Drive did not finish loading its New button" }
     }
 
     fun assertViewerAccessBannerVisible(viewerAccessBannerText: String): WireDrivePage {
@@ -169,20 +185,20 @@ data class WireDrivePage(private val device: UiDevice) {
         return this
     }
 
-    fun createFolder(folderName: String): WireDrivePage {
+    fun createFolder(folderName: String, timeout: Duration = UiWaitUtils.MEDIUM_TIMEOUT): WireDrivePage {
         submitNewFolder(folderName)
         // The creation form's text field contains the same name as the new folder.
         UiWaitUtils.waitUntilGoneOrThrow(
             selector = By.clazz("android.widget.EditText").text(folderName),
-            timeout = UiWaitUtils.MEDIUM_TIMEOUT,
+            timeout = timeout,
             errorMessage = "The Create Folder form did not close for '$folderName'"
         )
-        UiWaitUtils.waitElement(UiSelectorParams(text = folderName), timeout = UiWaitUtils.MEDIUM_TIMEOUT)
+        UiWaitUtils.waitElement(UiSelectorParams(text = folderName), timeout = timeout)
         return this
     }
 
     fun submitNewFolder(folderName: String): WireDrivePage {
-        UiWaitUtils.waitElement(newButton).click()
+        waitForNewButton(UiWaitUtils.VERY_LONG_TIMEOUT).click()
         UiWaitUtils.waitElement(createFolderOption).click()
         UiWaitUtils.waitElement(folderNameInput).text = folderName
         val createSelector = By.clickable(true).enabled(true).hasChild(By.text("Create Folder"))
@@ -227,10 +243,19 @@ data class WireDrivePage(private val device: UiDevice) {
     }
 
     fun assertEmptyFolderVisible(): WireDrivePage {
-        UiWaitUtils.waitElement(
-            UiSelectorParams(text = "There are no files or folders yet"),
-            timeout = UiWaitUtils.MEDIUM_TIMEOUT
-        )
+        // The empty label can appear before loading starts; wait for its stable final state.
+        val empty = UiWaitUtils.retryUntilTimeout(UiWaitUtils.VERY_LONG_TIMEOUT) {
+            try {
+                UiWaitUtils.waitElement(
+                    UiSelectorParams(text = "There are no files or folders yet"),
+                    timeout = UiWaitUtils.SHORT_WAIT
+                )
+                true
+            } catch (_: AssertionError) {
+                false
+            }
+        }
+        assertTrue("The current folder did not finish loading its empty state", empty)
         return this
     }
 
@@ -240,7 +265,7 @@ data class WireDrivePage(private val device: UiDevice) {
     }
 
     fun tapNewButton(): WireDrivePage {
-        UiWaitUtils.waitElement(newButton).click()
+        waitForNewButton(UiWaitUtils.VERY_LONG_TIMEOUT).click()
         return this
     }
 
@@ -262,9 +287,9 @@ data class WireDrivePage(private val device: UiDevice) {
         return this
     }
 
-    fun tapCollapseButtonOnUploadStatusPanel(timeout: Duration = UiWaitUtils.SHORT_WAIT): WireDrivePage {
+    fun tapCollapseButtonOnUploadStatusPanel(timeout: Duration = UiWaitUtils.VERY_LONG_TIMEOUT): WireDrivePage {
         UiWaitUtils.waitElement(collapseButtonOnUploadStatusPanel).click()
-        UiWaitUtils.waitElement(newButton, timeout = timeout)
+        waitForNewButton(timeout)
         return this
     }
 
@@ -708,18 +733,20 @@ data class WireDrivePage(private val device: UiDevice) {
                 true
             } else {
                 reachedListEnd = !scrollFileList(Direction.DOWN)
-                false
+                // The scroll helper already compares rows after the swipe; an unchanged final viewport needs no extra poll.
+                reachedListEnd && observedFileNames == expectedFileNames.toSet()
             }
         }
         assertTrue(
-            "Drive did not finish displaying all PDFs. Missing files: ${expectedFileNames - observedFileNames}",
+            "Drive did not finish displaying all PDFs. Missing files: ${expectedFileNames - observedFileNames}; " +
+                "reached list end: $reachedListEnd",
             reachedEnd
         )
         return this
     }
 
     fun getFirstVisiblePdfFileName(): String {
-        UiWaitUtils.waitElement(UiSelectorParams(textMatches = ".*\\.pdf"), timeout = UiWaitUtils.LONG_TIMEOUT)
+        UiWaitUtils.waitElement(UiSelectorParams(textMatches = ".*\\.pdf"), timeout = UiWaitUtils.VERY_LONG_TIMEOUT)
         return visiblePdfFileNames().first()
     }
 
@@ -737,11 +764,21 @@ data class WireDrivePage(private val device: UiDevice) {
     }
 
     private fun visiblePdfFileNames(): List<String> {
-        val list = requireNotNull(device.findObject(fileList)) { "Drive file list is not visible" }
-        return list.findObjects(pdfFileName)
-            .filter { !it.visibleBounds.isEmpty }
-            .sortedBy { it.visibleBounds.top }
-            .map { it.text }
+        var names = emptyList<String>()
+        val read = UiWaitUtils.retryUntilTimeout(UiWaitUtils.SHORT_TIMEOUT) {
+            try {
+                val list = device.findObject(fileList) ?: return@retryUntilTimeout false
+                names = list.findObjects(pdfFileName)
+                    .filter { !it.visibleBounds.isEmpty }
+                    .sortedBy { it.visibleBounds.top }
+                    .map { it.text }
+                true
+            } catch (_: StaleObjectException) {
+                false
+            }
+        }
+        assertTrue("Drive file rows did not stabilize for reading", read)
+        return names
     }
 
     @Suppress("MagicNumber")

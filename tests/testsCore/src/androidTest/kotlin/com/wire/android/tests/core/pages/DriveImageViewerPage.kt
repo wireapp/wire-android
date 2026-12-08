@@ -28,7 +28,10 @@ import util.qrCodeInScreenArea
 data class DriveImageViewerPage(private val device: UiDevice) {
     fun assertQrImageVisible(fileName: String, expectedValue: String): DriveImageViewerPage {
         UiWaitUtils.waitElement(UiSelectorParams(text = fileName))
-        val image = UiWaitUtils.waitElement(UiSelectorParams(description = fileName))
+        val image = UiWaitUtils.waitElement(
+            UiSelectorParams(description = fileName),
+            timeout = UiWaitUtils.VERY_LONG_TIMEOUT
+        )
         assertQrContent(image, expectedValue)
         return this
     }

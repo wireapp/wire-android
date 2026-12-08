@@ -44,7 +44,6 @@ import com.wire.kalium.logic.feature.user.GetUserInfoResult
 import com.wire.kalium.logic.feature.user.IsE2EIEnabledUseCase
 import com.wire.kalium.logic.feature.user.ObserveSelfUserUseCase
 import com.wire.kalium.logic.feature.user.ObserveUserInfoUseCase
-import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import io.mockk.MockKAnnotations
 import io.mockk.coEvery
 import io.mockk.every
@@ -103,8 +102,6 @@ internal class OtherUserProfileViewModelArrangement {
         groupConversationId = CONVERSATION_ID.toUserProfileQualifiedId(),
     )
 
-    var pendingConnectionsEnabled = true
-
     private val viewModel by lazy {
         OtherUserProfileScreenViewModel(
             TestDispatcherProvider(),
@@ -121,7 +118,6 @@ internal class OtherUserProfileViewModelArrangement {
             mlsClientIdentity,
             isE2EIEnabled,
             navigationArgs,
-            KaliumConfigs(pendingConnections = pendingConnectionsEnabled),
         )
     }
 

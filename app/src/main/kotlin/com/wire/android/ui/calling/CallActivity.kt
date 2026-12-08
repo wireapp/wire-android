@@ -53,7 +53,6 @@ import com.wire.android.navigation.navigation3.rememberWireViewModelStoreProvide
 import com.wire.android.navigation.navigation3.rememberWireSharedViewModelStoreOwner
 import com.wire.android.navigation.navigation3.clearWireViewModelStoreOwner
 import com.wire.android.navigation.runtime.wireSessionGraphStoreViewModel
-import com.wire.android.ui.AppLockActivity
 import com.wire.android.ui.BaseActivity
 import com.wire.android.ui.LocalActivity
 import com.wire.android.ui.calling.common.ProximitySensorManager
@@ -119,9 +118,7 @@ abstract class CallActivity : BaseActivity() {
         }
 
         setupOrientationForDevice()
-        setUpCallingFlags(
-            showWhenLocked = (request?.screen as? CallActivityScreen.Starting)?.type == StartingCallScreenType.Incoming
-        )
+        setUpCallingFlags()
 
         enableEdgeToEdge()
 
@@ -227,50 +224,16 @@ abstract class CallActivity : BaseActivity() {
         }
     }
 
-    fun openAppLockActivity() {
-        Intent(this, AppLockActivity::class.java)
-            .apply {
-                flags = Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
-                intent.getStringExtra(EXTRA_USER_ID)?.let {
-                    putExtra(AppLockActivity.EXTRA_USER_ID, it)
-                }
-            }.run {
-                startActivity(this)
-            }
-    }
-
-    fun setUpCallingFlags(showWhenLocked: Boolean) {
+    private fun setUpCallingFlags() {
         window.addFlags(
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                     or WindowManager.LayoutParams.FLAG_ALLOW_LOCK_WHILE_SCREEN_ON
         )
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            setShowWhenLocked(showWhenLocked)
-            setTurnScreenOn(true)
-        } else {
-            window.addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
-            if (showWhenLocked) {
-                window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
-            } else {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
-            }
-        }
-    }
-
-    fun cleanUpCallingFlags() {
-        window.clearFlags(
-            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-                    or WindowManager.LayoutParams.FLAG_ALLOW_LOCK_WHILE_SCREEN_ON
-        )
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            setShowWhenLocked(false)
-            setTurnScreenOn(false)
-        } else {
-            window.clearFlags(
-                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                        WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+        // Android 8.1+ uses showWhenLocked and turnScreenOn from the manifest.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
             )
         }
     }

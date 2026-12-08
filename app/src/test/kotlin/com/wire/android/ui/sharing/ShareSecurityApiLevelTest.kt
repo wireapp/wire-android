@@ -149,6 +149,7 @@ class ShareSecurityApiLevelTest {
             context = context,
             getSelf = getSelf,
             getConversationsPaginated = getConversations,
+            observeConversationDetails = mockk(),
             handleUriAsset = handleUriAsset,
             persistNewSelfDeletionTimerUseCase = mockk(relaxed = true),
             observeSelfDeletionSettingsForConversation = mockk(relaxed = true),

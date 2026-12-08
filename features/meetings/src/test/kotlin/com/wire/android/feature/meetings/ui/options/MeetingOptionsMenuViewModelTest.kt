@@ -105,6 +105,26 @@ class MeetingOptionsMenuViewModelTest {
     }
 
     @Test
+    fun givenMeetingsDisabled_whenCreatorObservesFutureMeeting_thenEditingIsUnavailable() = runTest(dispatcher) {
+        val (_, viewModel) = Arrangement()
+            .withObservedMeeting(meeting(MeetingOccurrence.SelfRole.Creator, CURRENT_TIME + 1.hours))
+            .apply {
+                coEvery { observeIsMeetingsEnabledUseCase() } returns flowOf(false)
+                coEvery { observeIsMeetingsEnabledUseCase.observeGuestLinkSharingEnabled() } returns flowOf(false)
+            }
+            .arrange()
+
+        viewModel.observeMeetingStateFlow(OCCURRENCE_ID).test {
+            assertEquals(MeetingOptionsMenuState.Loading, awaitItem())
+            runCurrent()
+            val state = assertInstanceOf<MeetingOptionsMenuState.Meeting>(awaitItem())
+            assertFalse(state.editMeetingEnabled)
+            assertFalse(state.meetingLinkEnabled)
+            cancelAndConsumeRemainingEvents()
+        }
+    }
+
+    @Test
     fun givenFutureMeeting_andSelfUserIsCreator_whenObserving_thenEditAndDeleteForEveryoneIsAvailable() = runTest(dispatcher) {
         val meeting = meeting(
             selfRole = MeetingOccurrence.SelfRole.Creator,
@@ -475,6 +495,7 @@ class MeetingOptionsMenuViewModelTest {
             MockKAnnotations.init(this)
             coEvery { observeMeetingOccurrenceUseCase.invoke(OCCURRENCE_ID) } returns flowOf(null)
             coEvery { observeIsMeetingsEnabledUseCase.observeGuestLinkSharingEnabled() } returns flowOf(true)
+            coEvery { observeIsMeetingsEnabledUseCase() } returns flowOf(true)
             coEvery { deleteMeetingForEveryoneUseCase.invoke(MEETING_ID) } returns DeleteMeetingForEveryoneUseCase.Result.Success
             coEvery { deleteMeetingForMeUseCase.invoke(MEETING_ID) } returns DeleteMeetingForMeUseCase.Result.Success
         }

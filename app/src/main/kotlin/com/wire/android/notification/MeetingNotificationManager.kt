@@ -76,7 +76,7 @@ class MeetingNotificationManager @Inject constructor(
 
     private suspend fun isSuppressedByStatus(userId: UserId): Boolean {
         val status = coreLogic.getSessionScope(userId).users.observeSelfUser().first().availabilityStatus
-        return status == UserAvailabilityStatus.AWAY || status == UserAvailabilityStatus.BUSY
+        return status == UserAvailabilityStatus.AWAY
     }
 
     fun hideAllNotificationsForUser(userId: UserId) = hideMatching(NotificationConstants.getMeetingsGroupKey(userId))

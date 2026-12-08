@@ -25,28 +25,26 @@ import org.junit.jupiter.api.Test
 class MessageOptionsModalSheetLayoutTest {
 
     @Test
-    fun givenPendingMessageAndPendingMessagesDisabled_whenCheckingEditOption_thenItIsNotAvailable() {
+    fun givenPendingMessageAndOnline_whenCheckingEditOption_thenItIsNotAvailable() {
         val result = isMessageEditOptionAvailable(
             isDeleted = false,
             isContentEditable = true,
             isMyMessage = true,
             isPending = true,
-            isNetworkAvailable = false,
-            pendingMessagesEnabled = false,
+            isNetworkAvailable = true,
         )
 
         assertFalse(result)
     }
 
     @Test
-    fun givenPendingMessageAndPendingMessagesEnabledAndOffline_whenCheckingEditOption_thenItIsAvailable() {
+    fun givenPendingMessageAndOffline_whenCheckingEditOption_thenItIsAvailable() {
         val result = isMessageEditOptionAvailable(
             isDeleted = false,
             isContentEditable = true,
             isMyMessage = true,
             isPending = true,
             isNetworkAvailable = false,
-            pendingMessagesEnabled = true,
         )
 
         assertTrue(result)
@@ -60,7 +58,6 @@ class MessageOptionsModalSheetLayoutTest {
             isMyMessage = true,
             isPending = false,
             isNetworkAvailable = true,
-            pendingMessagesEnabled = false,
         )
 
         assertTrue(result)

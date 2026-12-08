@@ -19,6 +19,7 @@ package com.wire.android.tests.core.pages
 
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import androidx.test.uiautomator.UiScrollable
 import androidx.test.uiautomator.UiSelector
 import org.junit.Assert.assertFalse
@@ -63,11 +64,19 @@ data class GroupConversationDetailsPage(private val device: UiDevice) {
 
     private val closeButtonOnGroupConversationDetailsPage = UiSelectorParams(description = "Close conversation details")
 
+    // The Shared Drive permissions row has the same label; the files button is beside Search.
     private val sharedDriveButton = By.clickable(true).hasChild(By.text("Shared Drive"))
+        .hasAncestor(By.hasDescendant(By.text("Search")), 1)
 
     private val conversationMediaButton = By.clickable(true).hasChild(By.text("Media"))
 
-    private val sharedDrivePermanentDescription = UiSelectorParams(text = "Permanently on for this conversation.")
+    private val sharedDrivePermissionsOption = By.clickable(true).hasChild(By.text("Shared Drive"))
+        .hasChild(By.text("Editor access"))
+
+    private val sharedDriveAccessHeading = UiSelectorParams(text = "SHARED DRIVE ACCESS")
+
+    private val sharedDriveOnOption = By.hasChild(By.text("Shared Drive"))
+        .hasChild(By.text("Editor access")).hasChild(By.text("ON"))
 
     private val selfDeletingMessagesSharedDriveDescription = UiSelectorParams(
         text = "The feature is not available for conversations with a Shared Drive."
@@ -114,11 +123,9 @@ data class GroupConversationDetailsPage(private val device: UiDevice) {
     }
 
     fun tapSharedDriveButton(): GroupConversationDetailsPage {
-        val visible = UiWaitUtils.retryUntilTimeout(UiWaitUtils.SHORT_WAIT) {
-            device.hasObject(sharedDriveButton)
-        }
-        assertTrue("Shared Drive button is not visible in conversation details", visible)
-        device.findObject(sharedDriveButton).click()
+        val button = device.wait(Until.findObject(sharedDriveButton), UiWaitUtils.SHORT_WAIT.inWholeMilliseconds)
+            ?: throw AssertionError("Shared Drive button is not visible in conversation details")
+        button.click()
         return this
     }
 
@@ -135,13 +142,31 @@ data class GroupConversationDetailsPage(private val device: UiDevice) {
         return assertSharedDriveButtonVisible()
     }
 
-    fun assertSharedDriveIsPermanentlyOn(): GroupConversationDetailsPage {
-        UiScrollable(UiSelector().scrollable(true))
-            .scrollIntoView(UiSelector().text("Permanently on for this conversation."))
-        UiWaitUtils.waitElement(
-            sharedDrivePermanentDescription,
-            timeout = UiWaitUtils.SHORT_WAIT
-        )
+    fun tapSharedDrivePermissionsOption(): GroupConversationDetailsPage {
+        val visible = UiWaitUtils.retryUntilTimeout(UiWaitUtils.SHORT_TIMEOUT) {
+            device.hasObject(sharedDrivePermissionsOption)
+        }
+        assertTrue("Shared Drive Editor access option is not visible", visible)
+        device.findObject(sharedDrivePermissionsOption).click()
+        return this
+    }
+
+    fun tapSharedDriveSwitch(): GroupConversationDetailsPage {
+        UiWaitUtils.waitElement(sharedDriveAccessHeading)
+        // The disabled Compose switch exposes a click action, but no checked/disabled accessibility state.
+        val option = requireNotNull(device.findObject(sharedDriveOnOption)) { "Shared Drive is not ON" }
+        val switch = requireNotNull(option.children.singleOrNull { it.isClickable }) {
+            "Shared Drive switch is not visible"
+        }
+        switch.click()
+        return this
+    }
+
+    fun assertSharedDriveRemainsOn(): GroupConversationDetailsPage {
+        val changed = UiWaitUtils.retryUntilTimeout(UiWaitUtils.STABLE_TIMEOUT) {
+            !device.hasObject(sharedDriveOnOption)
+        }
+        assertFalse("Shared Drive changed after tapping its disabled switch", changed)
         return this
     }
 

@@ -138,6 +138,10 @@ class ConferenceCallingRestrictionTests : BaseCallUiTest() {
             }
         }
 
+        step("And I wait until the Wire service notification disappears") {
+            pages.conversationListPage.waitUntilWireServiceNotificationDisappears()
+        }
+
         step("And I tap on conversation name ConferenceCall in conversation list") {
             pages.conversationListPage.clickGroupConversation("ConferenceCall")
         }

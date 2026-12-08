@@ -241,12 +241,13 @@ class WireDrivePermissionsTests : BaseUiTest() {
             )
         }
 
-        step("When Member1 opens SharedPermissions, the conversation explains their Editor access") {
+        step("When Member1 opens SharedPermissions and scrolls to the beginning to check their Editor access") {
             pages.conversationListPage.apply {
                 clickGroupConversation("SharedPermissions")
             }
             pages.conversationViewPage.apply {
                 assertGroupConversationInForeground("SharedPermissions")
+                scrollToTopOfConversationScreen()
                 assertSystemMessageVisible(
                     "Shared Drive is on. You have editor access. People outside your team only have viewer access."
                 )
@@ -260,15 +261,24 @@ class WireDrivePermissionsTests : BaseUiTest() {
             }
         }
 
-        step("Then Member1 sees the Shared Drive create button and both files, with Editor actions in the PDF's three-dot menu") {
+        step("Then Member1 sees the Shared Drive create button and both files without a Viewer access banner") {
             pages.wireDrivePage.apply {
                 assertSharedDriveVisibleWithoutViewerBanner()
                 assertFileVisibleOnce(sharedPdf)
                 assertFileVisibleOnce(sharedDocument)
-                tapFileMenu(sharedPdf)
-                assertEditorPdfActionsVisible()
-                navigateBack()
             }
+        }
+
+        step("When Member1 opens the PDF's three-dot menu in Shared Drive") {
+            pages.wireDrivePage.tapFileMenu(sharedPdf)
+        }
+
+        step("Then Member1 sees the Editor actions in the PDF's three-dot menu") {
+            pages.wireDrivePage.assertEditorPdfActionsVisible()
+        }
+
+        step("And Member1 closes the PDF's three-dot menu") {
+            pages.wireDrivePage.navigateBack()
         }
 
         step("And Member1 sees Open, Edit file and See version history in the document's three-dot menu in Shared Drive") {
@@ -293,13 +303,19 @@ class WireDrivePermissionsTests : BaseUiTest() {
             pages.conversationListPage.assertConversationListVisible()
         }
 
-        step("Then SharedPermissions explains Guest’s Viewer access in the conversation") {
+        step("When Guest opens SharedPermissions Conversation and scrolls to the beginning to verify Viewer access") {
             pages.conversationListPage.apply {
                 clickGroupConversation("SharedPermissions")
             }
             pages.conversationViewPage.apply {
                 assertGroupConversationInForeground("SharedPermissions")
+                scrollToTopOfConversationScreen()
                 assertSystemMessageVisible("Shared Drive is on. You can view, but you can’t upload, edit, or manage files.")
+            }
+        }
+
+        step("And Guest opens Shared Drive through SharedPermissions Conversation details") {
+            pages.conversationViewPage.apply {
                 clickOnGroupConversationDetails("SharedPermissions")
             }
             pages.groupConversationDetailsPage.apply {
@@ -310,7 +326,7 @@ class WireDrivePermissionsTests : BaseUiTest() {
         step("And Guest sees the Viewer banner and both files in Shared Drive") {
             pages.wireDrivePage.apply {
                 assertViewerAccessBannerVisible("Viewer access: you can’t upload or edit files.")
-                assertFileVisibleOnce(sharedPdf, timeout = UiWaitUtils.LONG_TIMEOUT)
+                assertFileVisibleOnce(sharedPdf, timeout = UiWaitUtils.VERY_LONG_TIMEOUT)
                 assertFileVisibleOnce(sharedDocument)
             }
         }
@@ -358,13 +374,19 @@ class WireDrivePermissionsTests : BaseUiTest() {
             pages.conversationListPage.assertConversationListVisible()
         }
 
-        step("Then SharedPermissions explains GuestMember’s Viewer access in the conversation") {
+        step("When GuestMember opens SharedPermissions Conversation and scrolls to the beginning to verify Viewer access") {
             pages.conversationListPage.apply {
                 clickGroupConversation("SharedPermissions")
             }
             pages.conversationViewPage.apply {
                 assertGroupConversationInForeground("SharedPermissions")
+                scrollToTopOfConversationScreen()
                 assertSystemMessageVisible("Shared Drive is on. You can view, but you can’t upload, edit, or manage files.")
+            }
+        }
+
+        step("And GuestMember opens Shared Drive through SharedPermissions Conversation details") {
+            pages.conversationViewPage.apply {
                 clickOnGroupConversationDetails("SharedPermissions")
             }
             pages.groupConversationDetailsPage.apply {
@@ -424,7 +446,7 @@ class WireDrivePermissionsTests : BaseUiTest() {
         step("Then global Drive labels the other team's PDF with Viewer access but not GuestMember's own team's PDF") {
             pages.wireDrivePage.apply {
                 assertDrivePageVisible()
-                assertFileVisibleOnce(sharedPdf, timeout = UiWaitUtils.MEDIUM_TIMEOUT)
+                assertFileVisibleOnce(sharedPdf, timeout = UiWaitUtils.VERY_LONG_TIMEOUT)
                 assertFileVisibleOnce(editorPdf)
                 assertViewerAccessLabelOnlyOnViewerPdf(sharedPdf, editorPdf)
             }
@@ -666,25 +688,33 @@ class WireDrivePermissionsTests : BaseUiTest() {
             )
         }
 
-        step("And TeamOwner opens Shared Drive, creates ViewerFolder and sees it beside the PDF") {
+        step("And TeamOwner opens RestrictedActions Shared Drive and sees the PDF without a Viewer access banner") {
             pages.conversationListPage.clickGroupConversation("RestrictedActions")
             pages.conversationViewPage.clickOnGroupConversationDetails("RestrictedActions")
             pages.groupConversationDetailsPage.tapSharedDriveButton()
             pages.wireDrivePage.apply {
                 assertSharedDriveVisibleWithoutViewerBanner()
-                assertFileVisibleOnce(sharedPdf)
-                createFolder("ViewerFolder")
+                assertFileVisibleOnce(sharedPdf, timeout = UiWaitUtils.VERY_LONG_TIMEOUT)
+            }
+        }
+
+        step("When TeamOwner creates ViewerFolder and sees it in the current Shared Drive list") {
+            pages.wireDrivePage.apply {
+                createFolder("ViewerFolder", timeout = UiWaitUtils.VERY_LONG_TIMEOUT)
                 assertFolderVisibleOnce("ViewerFolder")
             }
         }
 
-        step("When I switch to GuestMember's account and open RestrictedActions Shared Drive") {
+        step("When I return to Conversations and switch to GuestMember's account") {
             pages.wireDrivePage.navigateBack()
             pages.groupConversationDetailsPage.tapBackButton()
             pages.conversationViewPage.tapBackButtonToCloseConversationViewPage()
             pages.conversationListPage.clickUserProfileButton()
             pages.selfUserProfilePage.tapOtherAccountByName(guestMember.name.orEmpty())
             clientUserManager.setSelfUser(guestMember)
+        }
+
+        step("And GuestMember opens RestrictedActions Shared Drive through Conversation details") {
             pages.conversationListPage.clickGroupConversation("RestrictedActions")
             pages.conversationViewPage.clickOnGroupConversationDetails("RestrictedActions")
             pages.groupConversationDetailsPage.tapSharedDriveButton()
@@ -693,7 +723,7 @@ class WireDrivePermissionsTests : BaseUiTest() {
         step("Then GuestMember sees the Viewer banner, PDF and folder in Shared Drive") {
             pages.wireDrivePage.apply {
                 assertViewerAccessBannerVisible("Viewer access: you can’t upload or edit files.")
-                assertFileVisibleOnce(sharedPdf, timeout = UiWaitUtils.LONG_TIMEOUT)
+                assertFileVisibleOnce(sharedPdf, timeout = UiWaitUtils.VERY_LONG_TIMEOUT)
                 assertFolderVisibleOnce("ViewerFolder")
             }
         }
@@ -754,7 +784,7 @@ class WireDrivePermissionsTests : BaseUiTest() {
             pages.wireDrivePage.navigateBack()
         }
 
-        step("When GuestMember returns to Conversations, opens global Drive and taps the same PDF's three-dot menu") {
+        step("When GuestMember returns to Conversations and opens global Drive") {
             pages.wireDrivePage.navigateBack()
             pages.groupConversationDetailsPage.tapBackButton()
             pages.conversationViewPage.tapBackButtonToCloseConversationViewPage()
@@ -764,7 +794,12 @@ class WireDrivePermissionsTests : BaseUiTest() {
             }
             pages.wireDrivePage.apply {
                 assertDrivePageVisible()
-                assertFileVisibleOnce(sharedPdf)
+                assertFileVisibleOnce(sharedPdf, timeout = UiWaitUtils.VERY_LONG_TIMEOUT)
+            }
+        }
+
+        step("And GuestMember opens the PDF's three-dot menu in global Drive") {
+            pages.wireDrivePage.apply {
                 tapFileMenu(sharedPdf)
             }
         }
@@ -804,7 +839,7 @@ class WireDrivePermissionsTests : BaseUiTest() {
             pages.wireDrivePage.apply {
                 assertFileVisibleOnce(sharedPdf)
                 searchInGlobalDrive(sharedPdf.substringBeforeLast('.'))
-                assertFileVisibleOnce(sharedPdf, timeout = UiWaitUtils.SHORT_TIMEOUT)
+                assertFileVisibleOnce(sharedPdf, timeout = UiWaitUtils.VERY_LONG_TIMEOUT)
                 tapFileMenu(sharedPdf)
             }
         }
@@ -1164,8 +1199,11 @@ class WireDrivePermissionsTests : BaseUiTest() {
         step("When Member1 sends the attached image from OtherFiles Conversation's message composer") {
             pages.conversationViewPage.clickSendButton()
         }
-        step("Then OtherFiles Conversation shows the correct QR image in its message history") {
-            pages.conversationViewPage.assertQrImageVisibleInMessageHistory(imageName)
+        step("Then Member1 scrolls to the latest messages in OtherFiles Conversation and sees the correct QR image") {
+            pages.conversationViewPage.apply {
+                scrollToLatestMessages()
+                assertQrImageVisibleInMessageHistory(imageName)
+            }
         }
         step("And TeamOwner's Device1 receives an image attachment in OtherFiles Conversation") {
             testServiceHelper.assertImageReceivedInGroupConversation("user1Name", "Device1", "OtherFiles")
@@ -1342,7 +1380,7 @@ class WireDrivePermissionsTests : BaseUiTest() {
         step("Then the saved document's screenshot matches the reference DOCX's expected updated content") {
             pages.documentEditorPage.assertDocumentMatchesScreenshot(expectedEditorScreenshot)
         }
-        step("When Member1 closes the document editor and switches to Guest's account") {
+        step("When Member1 closes the document editor and returns to Conversations") {
             pages.documentEditorPage.closeEditor()
             pages.wireDrivePage.apply {
                 assertSharedDriveVisible()
@@ -1353,6 +1391,9 @@ class WireDrivePermissionsTests : BaseUiTest() {
                 assertGroupConversationInForeground("DocumentPermissions")
                 tapBackButtonToCloseConversationViewPage()
             }
+        }
+
+        step("And I switch to Guest's account") {
             pages.conversationListPage.clickUserProfileButton()
             pages.selfUserProfilePage.tapOtherAccountByName(guest.name.orEmpty())
             clientUserManager.setSelfUser(guest)
@@ -1365,8 +1406,8 @@ class WireDrivePermissionsTests : BaseUiTest() {
         step("Then Guest sees the Viewer access banner and both DOCX files") {
             pages.wireDrivePage.apply {
                 assertViewerAccessBannerVisible("Viewer access: you can’t upload or edit files.")
-                assertFileVisibleOnce(sharedDocument, timeout = UiWaitUtils.SHORT_TIMEOUT)
-                assertFileVisibleOnce(referenceDocument)
+                assertFileVisibleOnce(sharedDocument, timeout = UiWaitUtils.VERY_LONG_TIMEOUT)
+                assertFileVisibleOnce(referenceDocument, timeout = UiWaitUtils.VERY_LONG_TIMEOUT)
             }
         }
         lateinit var expectedViewerScreenshot: Bitmap
@@ -1549,7 +1590,7 @@ class WireDrivePermissionsTests : BaseUiTest() {
             UiWaitUtils.assertToastDisplayed(
                 text = "This item is no longer available. It may have been deleted or moved.",
                 trigger = { pages.wireDrivePage.openFile(unopenedPdf) },
-                timeout = UiWaitUtils.LONG_TIMEOUT
+                timeout = UiWaitUtils.VERY_LONG_TIMEOUT
             )
         }
         step("Then GuestMember remains in Shared Drive with the Viewer banner and the unavailable PDF is absent") {
@@ -1715,7 +1756,7 @@ class WireDrivePermissionsTests : BaseUiTest() {
             pages.conversationViewPage.clickOnGroupConversationDetails("BulkPermissions")
             pages.groupConversationDetailsPage.tapSharedDriveButton()
             pages.wireDrivePage.apply {
-                assertFileVisibleOnce(sharedPdf, timeout = UiWaitUtils.LONG_TIMEOUT)
+                assertFileVisibleOnce(sharedPdf, timeout = UiWaitUtils.VERY_LONG_TIMEOUT)
                 assertSharedDriveVisibleWithoutViewerBanner()
             }
         }

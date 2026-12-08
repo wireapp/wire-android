@@ -56,6 +56,8 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.impl.annotations.MockK
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -322,6 +324,33 @@ class DeviceDetailsViewModelTest {
         }
     }
 
+    @Test
+    fun `given a device with an MLS identity, when Proteus verification changes, then the MLS identity is retained`() = runTest {
+        val client = TestClient.CLIENT.copy(isVerified = false)
+        val identity = Arrangement.MLS_CLIENT_IDENTITY_WITHOUT_E2EI
+        val clientDetails = MutableStateFlow(GetClientDetailsResult.Success(client, isCurrentClient = false))
+        val (_, viewModel) = Arrangement()
+            .withClientDetailsFlow(clientDetails)
+            .withE2eiCertificate(GetMLSClientIdentityResult.Success(identity))
+            .arrange()
+        advanceUntilIdle()
+
+        assertEquals(false, viewModel.state.device.isVerifiedProteus)
+        assertEquals(identity, viewModel.state.device.mlsClientIdentity)
+
+        clientDetails.value = GetClientDetailsResult.Success(client.copy(isVerified = true), isCurrentClient = false)
+        advanceUntilIdle()
+
+        assertEquals(true, viewModel.state.device.isVerifiedProteus)
+        assertEquals(identity, viewModel.state.device.mlsClientIdentity)
+
+        clientDetails.value = GetClientDetailsResult.Success(client, isCurrentClient = false)
+        advanceUntilIdle()
+
+        assertEquals(false, viewModel.state.device.isVerifiedProteus)
+        assertEquals(identity, viewModel.state.device.mlsClientIdentity)
+    }
+
     private class Arrangement {
 
         @MockK
@@ -396,8 +425,10 @@ class DeviceDetailsViewModelTest {
             )
         }
 
-        fun withClientDetailsResult(result: GetClientDetailsResult) = apply {
-            coEvery { observeClientDetails(any(), any()) } returns flowOf(result)
+        fun withClientDetailsResult(result: GetClientDetailsResult) = withClientDetailsFlow(flowOf(result))
+
+        fun withClientDetailsFlow(results: Flow<GetClientDetailsResult>) = apply {
+            coEvery { observeClientDetails(any(), any()) } returns results
         }
 
         fun withDeleteDeviceResult(result: DeleteClientResult) = apply {

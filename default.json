@@ -44,7 +44,6 @@
             "drive_direct_upload_enabled": true,
             "drive_offline_enabled": true,
             "drive_bulk_restore_enabled": true,
-            "meetings_guests_links_enabled": true,
             "everyone_mention_enabled": true,
             "multi_factor_authentication_enabled": true
         },
@@ -172,7 +171,6 @@
     "drive_bulk_actions_enabled": true,
     "drive_offline_enabled": true,
     "drive_bulk_restore_enabled": false,
-    "meetings_guests_links_enabled": false,
     "everyone_mention_enabled": false,
     "multi_factor_authentication_enabled": false
 }

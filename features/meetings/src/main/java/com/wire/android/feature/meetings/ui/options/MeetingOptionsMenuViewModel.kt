@@ -40,7 +40,6 @@ import com.wire.kalium.logic.feature.meeting.DeleteMeetingForEveryoneUseCase
 import com.wire.kalium.logic.feature.meeting.DeleteMeetingForMeUseCase
 import com.wire.kalium.logic.feature.meeting.ObserveMeetingOccurrenceUseCase
 import com.wire.kalium.logic.feature.user.ObserveIsMeetingsEnabledUseCase
-import dev.zacsweers.metro.Named
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -88,7 +87,6 @@ class MeetingOptionsMenuViewModelImpl @Inject constructor(
     private val deleteMeetingForMeUseCase: DeleteMeetingForMeUseCase,
     private val observeActiveCallsUseCase: ObserveActiveCallsUseCase,
     private val observeIsMeetingsEnabledUseCase: ObserveIsMeetingsEnabledUseCase,
-    @Named("meetingsGuestsLinksEnabled") private val meetingsGuestsLinksEnabled: Boolean,
 ) : MeetingOptionsMenuViewModel, ActionsViewModel<MeetingOptionsMenuViewAction>() {
     private val stateFlow: ConcurrentHashMap<String, StateFlow<MeetingOptionsMenuState>> = ConcurrentHashMap()
     override val deleteMeetingDialogState: VisibilityState<DeleteMeetingDialogState> by mutableStateOf(VisibilityState())
@@ -109,7 +107,7 @@ class MeetingOptionsMenuViewModelImpl @Inject constructor(
                             title = it.meeting.title,
                             selfRole = it.selfRole.toItemSelfRole(),
                             meetingLinkEnabled = it.selfRole == MeetingOccurrence.SelfRole.Creator &&
-                                meetingsGuestsLinksEnabled && guestLinkSharingEnabled && !hasEnded,
+                                guestLinkSharingEnabled && !hasEnded,
                             editMeetingEnabled = meetingsEnabled && it.selfRole == MeetingOccurrence.SelfRole.Creator && !hasEnded,
                             deleteOption = when (it.selfRole) {
                                 MeetingOccurrence.SelfRole.Creator -> MeetingOptionsMenuState.Meeting.DeleteOption.ForEveryone

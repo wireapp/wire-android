@@ -24,6 +24,8 @@ import com.wire.kalium.logic.data.id.MeetingId
 import com.wire.kalium.logic.data.meeting.Meeting
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.meeting.ObserveMeetingUseCase
+import com.wire.kalium.logic.feature.user.ObserveIsMeetingsEnabledUseCase
+import kotlinx.coroutines.flow.flowOf
 import io.mockk.MockKAnnotations
 import io.mockk.coEvery
 import io.mockk.every
@@ -91,6 +93,22 @@ class MeetingLinkViewModelTest {
         assertEquals(MeetingLinkState.NotAvailable, viewModel.state)
     }
 
+    @Test
+    fun givenMeetingCreated_whenPremiumChanges_thenConfirmationAvailabilityTracksPremiumStatus() = runTest(dispatcher) {
+        val premiumEnabled = MutableStateFlow(false)
+        val arrangement = Arrangement().withObservedMeeting(meeting("link", false))
+        coEvery { arrangement.observeIsMeetingsEnabled.observeGuestLinkSharingEnabled() } returns premiumEnabled
+        val (_, viewModel) = arrangement.arrange()
+        runCurrent()
+        assertEquals(MeetingLinkState.NotAvailable, viewModel.state)
+        premiumEnabled.value = true
+        runCurrent()
+        assertEquals(MeetingLinkState.Ready(MeetingLink("link", false)), viewModel.state)
+        premiumEnabled.value = false
+        runCurrent()
+        assertEquals(MeetingLinkState.NotAvailable, viewModel.state)
+    }
+
     private fun meeting(
         link: String?,
         hasPassword: Boolean,
@@ -104,6 +122,10 @@ class MeetingLinkViewModelTest {
     private class Arrangement {
         @MockK
         lateinit var observeMeetingUseCase: ObserveMeetingUseCase
+
+        val observeIsMeetingsEnabled = mockk<ObserveIsMeetingsEnabledUseCase> {
+            coEvery { observeGuestLinkSharingEnabled() } returns flowOf(true)
+        }
 
         private val observedMeeting = MutableStateFlow<Meeting?>(null)
 
@@ -120,6 +142,7 @@ class MeetingLinkViewModelTest {
             meetingId = MEETING_ID,
             observeMeeting = observeMeetingUseCase,
             selfUserId = SELF_ID,
+            observeIsMeetingsEnabled = observeIsMeetingsEnabled,
         )
     }
 

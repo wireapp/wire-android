@@ -29,9 +29,11 @@ import com.wire.android.feature.meetings.ui.MeetingsManualViewModelFactoryGroup
 import com.wire.kalium.logic.data.id.MeetingId
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.meeting.ObserveMeetingUseCase
+import com.wire.kalium.logic.feature.user.ObserveIsMeetingsEnabledUseCase
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 interface MeetingLinkViewModel {
@@ -43,6 +45,7 @@ class MeetingLinkViewModelImpl @AssistedInject constructor(
     @Assisted meetingId: MeetingId,
     observeMeeting: ObserveMeetingUseCase,
     @CurrentAccount selfUserId: UserId,
+    observeIsMeetingsEnabled: ObserveIsMeetingsEnabledUseCase,
 ) : ViewModel(), MeetingLinkViewModel {
     @AssistedFactory
     interface Factory {
@@ -54,8 +57,13 @@ class MeetingLinkViewModelImpl @AssistedInject constructor(
 
     init {
         viewModelScope.launch {
-            observeMeeting(meetingId).collect { meeting ->
-                state = if (meeting == null || meeting.creatorId != selfUserId) {
+            combine(
+                observeMeeting(meetingId),
+                observeIsMeetingsEnabled.observeGuestLinkSharingEnabled(),
+            ) { meeting, sharingEnabled ->
+                meeting to sharingEnabled
+            }.collect { (meeting, sharingEnabled) ->
+                state = if (!sharingEnabled || meeting == null || meeting.creatorId != selfUserId) {
                     MeetingLinkState.NotAvailable
                 } else {
                     MeetingLinkState.Ready(MeetingLink(meeting.link, meeting.hasPassword))

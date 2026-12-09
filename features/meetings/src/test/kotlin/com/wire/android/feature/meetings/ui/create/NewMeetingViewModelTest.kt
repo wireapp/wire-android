@@ -185,6 +185,27 @@ class NewMeetingViewModelTest {
     }
 
     @Test
+    fun givenPremiumDisabled_whenAddingEmailAndCreatingMeeting_thenEmailIsNotSelectedOrSubmitted() = runTest(dispatcher) {
+        val (arrangement, viewModel) = arrangeViewModel(
+            Arrangement(dispatcher)
+                .withNewMeetingType(NewMeetingType.Schedule)
+                .withGuestLinkSharingEnabled(false)
+                .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success.Complete(CONVERSATION_ID, CREATED_MEETING_ID))
+        )
+        enterTitle(viewModel, "Email meeting")
+        viewModel.updateSelectedEmail(true, "person@example.com")
+        viewModel.confirmSelectedContacts()
+        viewModel.submitCreation()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.readyState.isGuestLinkSharingEnabled)
+        assertEquals(emptySet<String>(), viewModel.readyState.selectedEmails)
+        assertEquals(emptySet<String>(), viewModel.readyState.confirmedEmails)
+        verify(exactly = 0) { arrangement.validateEmail(any()) }
+        coVerify(exactly = 1) { arrangement.createNewMeeting(match { it.invitedEmails.isEmpty() }) }
+    }
+
+    @Test
     fun givenMeetNow_whenAddingEmail_thenEmailIsNotSelected() = runTest(dispatcher) {
         val (_, viewModel) = arrangeViewModel(Arrangement(dispatcher).withNewMeetingType(NewMeetingType.MeetNow))
         viewModel.updateSelectedEmail(true, "person@example.com")
@@ -904,7 +925,6 @@ class NewMeetingViewModelTest {
         val (_, viewModel) = arrangeViewModel(
             Arrangement(dispatcher)
                 .withNewMeetingType(NewMeetingType.Schedule)
-                .withMeetingsGuestsLinksEnabled(false)
                 .withGuestLinkSharingEnabled(false)
                 .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success.Complete(CONVERSATION_ID, CREATED_MEETING_ID))
         )
@@ -2108,30 +2128,27 @@ class NewMeetingViewModelTest {
     @Test
     fun givenGuestLinksDisabled_whenSubmittingNewMeeting_thenPasswordIsIgnoredAndNotGenerated() = runTest(dispatcher) {
         withCreationTypes { type ->
-            listOf(false to true, true to false).forEach { (buildFlag, guestLinkSupport) ->
-                val (arrangement, viewModel) = arrangeViewModel(
-                    Arrangement(dispatcher)
-                        .withNewMeetingType(type)
-                        .withMeetingsGuestsLinksEnabled(buildFlag)
-                        .withGuestLinkSharingEnabled(guestLinkSupport)
-                        .withCreateMeetingResult(
-                            CreateNewMeetingUseCase.Result.Success.Complete(CONVERSATION_ID, CREATED_MEETING_ID)
-                        )
-                )
-                enterTitle(viewModel, "Weekly sync")
-                viewModel.passwordTextState.setTextAndPlaceCursorAtEnd("hidden password")
-                advanceUntilIdle()
+            val (arrangement, viewModel) = arrangeViewModel(
+                Arrangement(dispatcher)
+                    .withNewMeetingType(type)
+                    .withGuestLinkSharingEnabled(false)
+                    .withCreateMeetingResult(
+                        CreateNewMeetingUseCase.Result.Success.Complete(CONVERSATION_ID, CREATED_MEETING_ID)
+                    )
+            )
+            enterTitle(viewModel, "Weekly sync")
+            viewModel.passwordTextState.setTextAndPlaceCursorAtEnd("hidden password")
+            advanceUntilIdle()
 
-                viewModel.onGenerateRandomPassword()
-                viewModel.submitCreation()
-                advanceUntilIdle()
+            viewModel.onGenerateRandomPassword()
+            viewModel.submitCreation()
+            advanceUntilIdle()
 
-                assertFalse(viewModel.readyState.isGuestLinkSharingEnabled)
-                assertFalse(viewModel.readyState.invalidPassword)
-                verify(exactly = 0) { arrangement.generatePassword(any(), any()) }
-                verify(exactly = 0) { arrangement.validatePassword(any()) }
-                coVerify(exactly = 1) { arrangement.createNewMeeting(match { it.password == null }) }
-            }
+            assertFalse(viewModel.readyState.isGuestLinkSharingEnabled)
+            assertFalse(viewModel.readyState.invalidPassword)
+            verify(exactly = 0) { arrangement.generatePassword(any(), any()) }
+            verify(exactly = 0) { arrangement.validatePassword(any()) }
+            coVerify(exactly = 1) { arrangement.createNewMeeting(match { it.password == null }) }
         }
     }
 
@@ -2435,8 +2452,6 @@ class NewMeetingViewModelTest {
         @MockK
         lateinit var isMeetingsEnabledUseCase: IsMeetingsEnabledUseCase
 
-        private var meetingsGuestsLinksEnabled = true
-
         private var newMeetingType: NewMeetingType = NewMeetingType.MeetNow
 
         init {
@@ -2451,10 +2466,6 @@ class NewMeetingViewModelTest {
 
         fun withGuestLinkSharingEnabled(enabled: Boolean) = apply {
             coEvery { isMeetingsEnabledUseCase.isGuestLinkSharingEnabled() } returns enabled
-        }
-
-        fun withMeetingsGuestsLinksEnabled(enabled: Boolean) = apply {
-            meetingsGuestsLinksEnabled = enabled
         }
 
         fun withNewMeetingType(type: NewMeetingType) = apply {
@@ -2525,7 +2536,6 @@ class NewMeetingViewModelTest {
             validateEmail = validateEmail,
             generatePassword = generatePassword,
             isMeetingsEnabledUseCase = isMeetingsEnabledUseCase,
-            meetingsGuestsLinksEnabled = meetingsGuestsLinksEnabled,
         )
     }
 

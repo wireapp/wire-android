@@ -33,6 +33,8 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.auth.ValidatePasswordResult
 import com.wire.kalium.logic.feature.auth.ValidatePasswordUseCase
 import com.wire.kalium.logic.feature.meeting.ObserveMeetingUseCase
+import com.wire.kalium.logic.feature.user.ObserveIsMeetingsEnabledUseCase
+import kotlinx.coroutines.flow.flowOf
 import com.wire.kalium.logic.feature.meeting.RotateMeetingLinkUseCase
 import com.wire.kalium.logic.util.RandomPassword
 import io.mockk.MockKAnnotations
@@ -193,7 +195,12 @@ class CreateMeetingLinkViewModelTest {
     @Test
     fun givenRotationSucceeds_whenStoredMeetingUpdates_thenLinkScreenUpdatesAndCreatedActionIsSentOnce() = runTest(dispatcher) {
         val (arrangement, viewModel) = Arrangement().withObservedMeeting(meeting("old", false)).arrange()
-        val linkViewModel = MeetingLinkViewModelImpl(MEETING_ID, arrangement.observeMeetingUseCase, SELF_ID)
+        val linkViewModel = MeetingLinkViewModelImpl(
+            MEETING_ID,
+            arrangement.observeMeetingUseCase,
+            SELF_ID,
+            arrangement.observeIsMeetingsEnabled,
+        )
         val updatedMeeting = meeting("new", true)
         coEvery { arrangement.rotateMeetingLink(MEETING_ID, null) } coAnswers {
             arrangement.withObservedMeeting(updatedMeeting)
@@ -234,6 +241,10 @@ class CreateMeetingLinkViewModelTest {
         val rotateMeetingLink = mockk<RotateMeetingLinkUseCase>()
         val validatePassword = mockk<ValidatePasswordUseCase>()
         val generatePassword = mockk<RandomPassword>()
+
+        val observeIsMeetingsEnabled = mockk<ObserveIsMeetingsEnabledUseCase> {
+            coEvery { observeGuestLinkSharingEnabled() } returns flowOf(true)
+        }
 
         private val observedMeeting = MutableStateFlow<Meeting?>(null)
 

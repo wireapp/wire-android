@@ -78,7 +78,7 @@ class MeetingOptionsMenuViewModelTest {
     fun givenCreatorAndGuestLinksDisabled_whenObserving_thenShareWithGuestsIsNotAvailable() = runTest(dispatcher) {
         val (_, viewModel) = Arrangement()
             .withObservedMeeting(meeting(MeetingOccurrence.SelfRole.Creator, CURRENT_TIME + 1.hours))
-            .withMeetingsGuestsLinksEnabled(false)
+            .withGuestLinkSharingEnabled(false)
             .arrange()
 
         viewModel.observeMeetingStateFlow(OCCURRENCE_ID).test {
@@ -468,11 +468,6 @@ class MeetingOptionsMenuViewModelTest {
     )
 
     private class Arrangement {
-        private var meetingsGuestsLinksEnabled: Boolean = true
-
-        fun withMeetingsGuestsLinksEnabled(enabled: Boolean) = apply {
-            meetingsGuestsLinksEnabled = enabled
-        }
 
         @MockK
         lateinit var observeMeetingOccurrenceUseCase: ObserveMeetingOccurrenceUseCase
@@ -518,7 +513,6 @@ class MeetingOptionsMenuViewModelTest {
             deleteMeetingForMeUseCase = deleteMeetingForMeUseCase,
             observeActiveCallsUseCase = observeActiveCallsUseCase,
             observeIsMeetingsEnabledUseCase = observeIsMeetingsEnabledUseCase,
-            meetingsGuestsLinksEnabled = meetingsGuestsLinksEnabled,
         )
     }
 

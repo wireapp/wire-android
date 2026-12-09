@@ -266,4 +266,36 @@ class JoinMeetingViaCodeViewModelTest {
         assertEquals(JoinMeetingDialogState.Success, viewModel.state)
         coVerify(exactly = 2) { joinViaCode("domain", "key", "code", null) }
     }
+
+    @Test
+    fun givenMeetingsAndPremiumDisabledAndApiSupported_whenStarting_thenJoinAutomatically() = runTest {
+        val viewModel = createViewModel(supported = true)
+        coEvery { isMeetingsEnabled() } returns false
+        coEvery { isMeetingsEnabled.isGuestLinkSharingEnabled() } returns false
+
+        viewModel.startJoining(link)
+        advanceUntilIdle()
+
+        assertEquals(JoinMeetingDialogState.Success, viewModel.state)
+        coVerify(exactly = 1) { isMeetingsEnabled.isGuestLinkSharingSupported() }
+        coVerify(exactly = 1) { joinViaCode("domain", "key", "code", null) }
+        coVerify(exactly = 0) { isMeetingsEnabled() }
+        coVerify(exactly = 0) { isMeetingsEnabled.isGuestLinkSharingEnabled() }
+    }
+
+    @Test
+    fun givenMeetingsAndPremiumDisabledAndApiUnsupported_whenStarting_thenShowUnavailableWithoutJoining() = runTest {
+        val viewModel = createViewModel(supported = false)
+        coEvery { isMeetingsEnabled() } returns false
+        coEvery { isMeetingsEnabled.isGuestLinkSharingEnabled() } returns false
+
+        viewModel.startJoining(link)
+        advanceUntilIdle()
+
+        assertEquals(JoinMeetingDialogState.Error.Unavailable, viewModel.state)
+        coVerify(exactly = 1) { isMeetingsEnabled.isGuestLinkSharingSupported() }
+        coVerify(exactly = 0) { joinViaCode(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { isMeetingsEnabled() }
+        coVerify(exactly = 0) { isMeetingsEnabled.isGuestLinkSharingEnabled() }
+    }
 }

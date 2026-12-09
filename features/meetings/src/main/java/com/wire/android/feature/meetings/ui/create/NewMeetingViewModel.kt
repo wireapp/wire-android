@@ -61,7 +61,6 @@ import com.wire.kalium.logic.util.RandomPassword
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
-import dev.zacsweers.metro.Named
 import kotlin.time.Duration.Companion.hours
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentSetOf
@@ -142,7 +141,6 @@ class NewMeetingViewModelImpl @AssistedInject constructor(
     private val validateEmail: ValidateEmailUseCase,
     private val generatePassword: RandomPassword,
     private val isMeetingsEnabledUseCase: IsMeetingsEnabledUseCase,
-    @Named("meetingsGuestsLinksEnabled") private val meetingsGuestsLinksEnabled: Boolean,
 ) : ActionsViewModel<NewMeetingViewActions>(), NewMeetingViewModel {
     @AssistedFactory
     interface Factory {
@@ -224,7 +222,7 @@ class NewMeetingViewModelImpl @AssistedInject constructor(
                 initialDraftState = state
                 initialDraftTitle = titleTextState.text.toString()
                 this@NewMeetingViewModelImpl.state = state.copy(
-                    isGuestLinkSharingEnabled = meetingsGuestsLinksEnabled && isMeetingsEnabledUseCase.isGuestLinkSharingEnabled(),
+                    isGuestLinkSharingEnabled = isMeetingsEnabledUseCase.isGuestLinkSharingEnabled(),
                 ).withValidatedContinueButton()
             } catch (exception: CancellationException) {
                 throw exception
@@ -332,7 +330,11 @@ class NewMeetingViewModelImpl @AssistedInject constructor(
             if (state.meetingType != Meeting.Type.SCHEDULED) return
             val trimmed = email.trim()
             if (selected) {
-                if (!validateEmail(trimmed) || state.selectedEmails.any { it.equals(trimmed, ignoreCase = true) }) return
+                if (!state.isGuestLinkSharingEnabled || !validateEmail(trimmed) ||
+                    state.selectedEmails.any { it.equals(trimmed, ignoreCase = true) }
+                ) {
+                    return
+                }
                 state.copy(
                     selectedEmails = (state.selectedEmails + trimmed).toPersistentSet()
                 )
@@ -472,7 +474,7 @@ class NewMeetingViewModelImpl @AssistedInject constructor(
                         recurrence = state.repeatingInterval?.let { Meeting.Recurrence(it.frequency, it.interval.toLong(), null) },
                         type = state.meetingType,
                         password = state.optionalPassword,
-                        invitedEmails = state.confirmedEmails.toList(),
+                        invitedEmails = state.confirmedEmails.toList().takeIf { state.isGuestLinkSharingEnabled }.orEmpty(),
                         otherParticipants = state.confirmedContacts.map { UserId(it.id, it.domain) }
                     )
                 )

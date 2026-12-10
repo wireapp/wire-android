@@ -51,6 +51,7 @@ import com.wire.kalium.logic.feature.conversation.RenameConversationUseCase
 import com.wire.kalium.logic.feature.conversation.RenamingResult
 import com.wire.kalium.logic.feature.meeting.CreateNewMeetingUseCase
 import com.wire.kalium.logic.feature.meeting.GetNextUnfinishedMeetingOccurrenceUseCase
+import com.wire.kalium.logic.feature.meeting.MeetingSaveWarning
 import com.wire.kalium.logic.feature.meeting.UpdateMeetingUseCase
 import com.wire.kalium.logic.feature.user.IsMeetingsEnabledUseCase
 import com.wire.kalium.logic.util.RandomPassword
@@ -184,6 +185,27 @@ class NewMeetingViewModelTest {
     }
 
     @Test
+    fun givenPremiumDisabled_whenAddingEmailAndCreatingMeeting_thenEmailIsNotSelectedOrSubmitted() = runTest(dispatcher) {
+        val (arrangement, viewModel) = arrangeViewModel(
+            Arrangement(dispatcher)
+                .withNewMeetingType(NewMeetingType.Schedule)
+                .withGuestLinkSharingEnabled(false)
+                .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success.Complete(CONVERSATION_ID, CREATED_MEETING_ID))
+        )
+        enterTitle(viewModel, "Email meeting")
+        viewModel.updateSelectedEmail(true, "person@example.com")
+        viewModel.confirmSelectedContacts()
+        viewModel.submitCreation()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.readyState.isGuestLinkSharingEnabled)
+        assertEquals(emptySet<String>(), viewModel.readyState.selectedEmails)
+        assertEquals(emptySet<String>(), viewModel.readyState.confirmedEmails)
+        verify(exactly = 0) { arrangement.validateEmail(any()) }
+        coVerify(exactly = 1) { arrangement.createNewMeeting(match { it.invitedEmails.isEmpty() }) }
+    }
+
+    @Test
     fun givenMeetNow_whenAddingEmail_thenEmailIsNotSelected() = runTest(dispatcher) {
         val (_, viewModel) = arrangeViewModel(Arrangement(dispatcher).withNewMeetingType(NewMeetingType.MeetNow))
         viewModel.updateSelectedEmail(true, "person@example.com")
@@ -197,7 +219,7 @@ class NewMeetingViewModelTest {
         val (arrangement, viewModel) = arrangeViewModel(
             Arrangement(dispatcher)
                 .withNewMeetingType(NewMeetingType.MeetNow)
-                .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success(CONVERSATION_ID, CREATED_MEETING_ID))
+                .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success.Complete(CONVERSATION_ID, CREATED_MEETING_ID))
         )
         enterTitle(viewModel, "Quick meeting")
         viewModel.updateEndTime(viewModel.readyState.startTime - 1.hours)
@@ -241,7 +263,7 @@ class NewMeetingViewModelTest {
             Arrangement(dispatcher)
                 .withNewMeetingType(NewMeetingType.Edit(CREATED_MEETING_ID))
                 .withNextUnfinishedMeetingOccurrence(occurrence)
-                .withUpdateMeetingResult(CREATED_MEETING_ID, UpdateMeetingUseCase.Result.Success)
+                .withUpdateMeetingResult(CREATED_MEETING_ID, UpdateMeetingUseCase.Result.Success.Complete)
         )
         assertTrue(viewModel.readyState.isGuestLinkSharingEnabled)
         assertEquals(setOf("existing@example.com"), viewModel.readyState.confirmedEmails)
@@ -266,7 +288,7 @@ class NewMeetingViewModelTest {
                 .withNextUnfinishedMeetingOccurrence(MEETING_OCCURRENCE)
                 .withConversationMembers(CONVERSATION_ID, listOf(MemberDetails(existingUser, Conversation.Member.Role.Member)))
                 .withMappedContact(existingUser, existingContact)
-                .withUpdateMeetingResult(CREATED_MEETING_ID, UpdateMeetingUseCase.Result.Success)
+                .withUpdateMeetingResult(CREATED_MEETING_ID, UpdateMeetingUseCase.Result.Success.Complete)
         )
 
         assertFalse(viewModel.readyState.continueButtonEnabled)
@@ -461,7 +483,7 @@ class NewMeetingViewModelTest {
             Arrangement(dispatcher)
                 .withNewMeetingType(NewMeetingType.Schedule)
                 .withCreateMeetingResult(
-                    CreateNewMeetingUseCase.Result.Success(meetingId = CREATED_MEETING_ID, conversationId = CONVERSATION_ID)
+                    CreateNewMeetingUseCase.Result.Success.Complete(meetingId = CREATED_MEETING_ID, conversationId = CONVERSATION_ID)
                 )
         )
         viewModel.titleTextState.setTextAndPlaceCursorAtEnd("Email meeting")
@@ -815,7 +837,9 @@ class NewMeetingViewModelTest {
             Arrangement(dispatcher)
                 .withNewMeetingType(NewMeetingType.MeetNow)
                 .withCurrentTimeProvider { currentTime }
-                .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success(createdConversationId, CREATED_MEETING_ID))
+                .withCreateMeetingResult(
+                    CreateNewMeetingUseCase.Result.Success.Complete(createdConversationId, CREATED_MEETING_ID)
+                )
         )
 
         enterTitle(viewModel, "  Quick sync  ")
@@ -854,7 +878,7 @@ class NewMeetingViewModelTest {
             Arrangement(dispatcher)
                 .withNewMeetingType(NewMeetingType.Schedule)
                 .withCurrentTimeProvider { currentTime }
-                .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success(CONVERSATION_ID, CREATED_MEETING_ID))
+                .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success.Complete(CONVERSATION_ID, CREATED_MEETING_ID))
         )
         enterTitle(viewModel, createMeeting.title)
         viewModel.updateStartTime(createMeeting.startTime)
@@ -882,7 +906,7 @@ class NewMeetingViewModelTest {
         val (_, viewModel) = arrangeViewModel(
             Arrangement(dispatcher)
                 .withNewMeetingType(NewMeetingType.Schedule)
-                .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success(CONVERSATION_ID, CREATED_MEETING_ID))
+                .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success.Complete(CONVERSATION_ID, CREATED_MEETING_ID))
         )
         enterTitle(viewModel, "Planning")
         viewModel.actions.test {
@@ -901,9 +925,8 @@ class NewMeetingViewModelTest {
         val (_, viewModel) = arrangeViewModel(
             Arrangement(dispatcher)
                 .withNewMeetingType(NewMeetingType.Schedule)
-                .withMeetingsGuestsLinksEnabled(false)
                 .withGuestLinkSharingEnabled(false)
-                .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success(CONVERSATION_ID, CREATED_MEETING_ID))
+                .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success.Complete(CONVERSATION_ID, CREATED_MEETING_ID))
         )
         enterTitle(viewModel, "Planning")
         viewModel.actions.test {
@@ -920,7 +943,7 @@ class NewMeetingViewModelTest {
             val (arrangement, viewModel) = arrangeViewModel(
                 Arrangement(dispatcher)
                     .withNewMeetingType(type)
-                    .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Failure)
+                    .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Failure(CoreFailure.Unknown(null)))
             )
 
             enterTitle(viewModel, "Weekly sync")
@@ -934,7 +957,230 @@ class NewMeetingViewModelTest {
                 assertFalse(viewModel.readyState.isSubmitting)
                 assertEquals(true, viewModel.readyState.continueButtonEnabled)
                 assertEquals(NewMeetingState.SubmitError.Other, viewModel.readyState.submitError)
+                assertEquals("Weekly sync", viewModel.titleTextState.text.toString())
+                arrangement.withCreateMeetingResult(
+                    CreateNewMeetingUseCase.Result.Success.Complete(CONVERSATION_ID, CREATED_MEETING_ID)
+                )
+                viewModel.dismissCreationError()
+                viewModel.submitCreation()
+                advanceUntilIdle()
+                coVerify(exactly = 2) { arrangement.createNewMeeting(any()) }
+                awaitItem()
             }
+        }
+    }
+
+    @Test
+    fun givenMeetingSavedWithWarning_whenAcknowledged_thenClosesWithoutResubmittingOrStartingCall() = runTest(dispatcher) {
+        withCreationTypes { type ->
+            val warning = MeetingSaveWarning.ConversationSetupFailed
+            val (arrangement, viewModel) = arrangeViewModel(
+                Arrangement(dispatcher)
+                    .withNewMeetingType(type)
+                    .withCreateMeetingResult(
+                        CreateNewMeetingUseCase.Result.Success.Partial(CONVERSATION_ID, CREATED_MEETING_ID, warning)
+                    )
+            )
+            enterTitle(viewModel, "Weekly sync")
+            viewModel.actions.test {
+                viewModel.submitCreation()
+                advanceUntilIdle()
+                assertEquals(NewMeetingState.SubmitError.Saved(warning), viewModel.readyState.submitError)
+                assertFalse(viewModel.readyState.isSubmitting)
+                expectNoEvents()
+                viewModel.submitCreation()
+                advanceUntilIdle()
+                coVerify(exactly = 1) { arrangement.createNewMeeting(any()) }
+                viewModel.dismissCreationError()
+                advanceUntilIdle()
+                assertEquals(NewMeetingViewActions.Close, awaitItem())
+                expectNoEvents()
+            }
+        }
+    }
+
+    @Test
+    fun givenSavedCreation_whenSetupRetried_thenUpdatesSameMeetingAndCompletesOriginalFlow() = runTest(dispatcher) {
+        withCreationTypes { type ->
+            val (arrangement, viewModel) = arrangeViewModel(
+                Arrangement(dispatcher)
+                    .withNewMeetingType(type)
+                    .withCreateMeetingResult(
+                        CreateNewMeetingUseCase.Result.Success.Partial(
+                            CONVERSATION_ID,
+                            CREATED_MEETING_ID,
+                            MeetingSaveWarning.ConversationSetupFailed
+                        )
+                    )
+                    .withUpdateMeetingResult(CREATED_MEETING_ID, UpdateMeetingUseCase.Result.Success.Complete)
+            )
+            enterTitle(viewModel, "Weekly sync")
+            viewModel.actions.test {
+                viewModel.submitCreation()
+                advanceUntilIdle()
+                val savedState = viewModel.readyState
+                viewModel.retrySavedMeetingSetup()
+                viewModel.retrySavedMeetingSetup()
+                advanceUntilIdle()
+                val outcome = when (type) {
+                    NewMeetingType.MeetNow -> NewMeetingResult.MeetNow(CREATED_MEETING_ID, CONVERSATION_ID)
+                    else -> NewMeetingResult.Scheduled(CREATED_MEETING_ID)
+                }
+                assertEquals(NewMeetingViewActions.Success(outcome), awaitItem())
+                assertNull(viewModel.readyState.submitError)
+                assertFalse(viewModel.readyState.isSubmitting)
+                coVerify(exactly = 1) { arrangement.createNewMeeting(any()) }
+                coVerify(exactly = 1) {
+                    arrangement.updateMeeting(
+                        CREATED_MEETING_ID,
+                        match { it.title == "Weekly sync" && it.startTime == savedState.startTime && it.endTime == savedState.endTime }
+                    )
+                }
+                expectNoEvents()
+            }
+        }
+    }
+
+    @Test
+    fun givenFormChangesDuringCreation_whenRetryingSetup_thenUsesOriginallySavedDetails() = runTest(dispatcher) {
+        val creationResult = CompletableDeferred<CreateNewMeetingUseCase.Result>()
+        val (arrangement, viewModel) = arrangeViewModel(
+            Arrangement(dispatcher)
+                .withNewMeetingType(NewMeetingType.Schedule)
+                .withPendingCreateMeetingResult(creationResult)
+                .withUpdateMeetingResult(CREATED_MEETING_ID, UpdateMeetingUseCase.Result.Success.Complete)
+        )
+        enterTitle(viewModel, "Original meeting")
+        val savedState = viewModel.readyState
+        viewModel.actions.test {
+            viewModel.submitCreation()
+            runCurrent()
+            enterTitle(viewModel, "Changed meeting")
+            viewModel.updateStartTime(savedState.startTime + 1.hours)
+            creationResult.complete(
+                CreateNewMeetingUseCase.Result.Success.Partial(
+                    CONVERSATION_ID,
+                    CREATED_MEETING_ID,
+                    MeetingSaveWarning.ConversationSetupFailed
+                )
+            )
+            advanceUntilIdle()
+            assertFalse(viewModel.readyState.continueButtonEnabled)
+            viewModel.retrySavedMeetingSetup()
+            advanceUntilIdle()
+            coVerify(exactly = 1) {
+                arrangement.updateMeeting(
+                    CREATED_MEETING_ID,
+                    match { it.title == "Original meeting" && it.startTime == savedState.startTime && it.endTime == savedState.endTime }
+                )
+            }
+            assertEquals(NewMeetingViewActions.Success(NewMeetingResult.Scheduled(CREATED_MEETING_ID)), awaitItem())
+        }
+    }
+
+    @Test
+    fun givenSetupRetryFails_whenRetriedAgain_thenKeepsWarningUntilRecoveryCompletes() = runTest(dispatcher) {
+        val warning = MeetingSaveWarning.ConversationSetupFailed
+        val (arrangement, viewModel) = arrangeViewModel(
+            Arrangement(dispatcher)
+                .withNewMeetingType(NewMeetingType.Schedule)
+                .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success.Partial(CONVERSATION_ID, CREATED_MEETING_ID, warning))
+                .withUpdateMeetingResult(CREATED_MEETING_ID, UpdateMeetingUseCase.Result.Failure.Other(CoreFailure.Unknown(null)))
+        )
+        enterTitle(viewModel, "Weekly sync")
+        viewModel.actions.test {
+            viewModel.submitCreation()
+            advanceUntilIdle()
+            viewModel.retrySavedMeetingSetup()
+            advanceUntilIdle()
+            assertEquals(NewMeetingState.SubmitError.Saved(warning), viewModel.readyState.submitError)
+            assertFalse(viewModel.readyState.isSubmitting)
+            expectNoEvents()
+            val participantWarning = MeetingSaveWarning.AddParticipantsFailed(mapOf(UserId("guest", "domain") to CoreFailure.Unknown(null)))
+            arrangement.withUpdateMeetingResult(CREATED_MEETING_ID, UpdateMeetingUseCase.Result.Success.Partial(participantWarning))
+            viewModel.retrySavedMeetingSetup()
+            advanceUntilIdle()
+            assertEquals(NewMeetingState.SubmitError.Saved(participantWarning), viewModel.readyState.submitError)
+            expectNoEvents()
+            arrangement.withUpdateMeetingResult(CREATED_MEETING_ID, UpdateMeetingUseCase.Result.Success.Complete)
+            viewModel.retrySavedMeetingSetup()
+            advanceUntilIdle()
+            assertEquals(NewMeetingViewActions.Success(NewMeetingResult.Scheduled(CREATED_MEETING_ID)), awaitItem())
+            coVerify(exactly = 1) { arrangement.createNewMeeting(any()) }
+        }
+    }
+
+    @Test
+    fun givenSavedUpdate_whenRetryPending_thenPreventsDuplicateRetryAndDismissal() = runTest(dispatcher) {
+        val (arrangement, viewModel) = arrangeViewModel(
+            Arrangement(dispatcher)
+                .withNewMeetingType(NewMeetingType.Edit(CREATED_MEETING_ID))
+                .withNextUnfinishedMeetingOccurrence(MEETING_OCCURRENCE)
+                .withUpdateMeetingResult(
+                    CREATED_MEETING_ID,
+                    UpdateMeetingUseCase.Result.Success.Partial(MeetingSaveWarning.RemoveParticipantsFailed)
+                )
+        )
+        enterTitle(viewModel, "Updated weekly sync")
+        viewModel.actions.test {
+            viewModel.submitUpdate()
+            advanceUntilIdle()
+            val retryResult = CompletableDeferred<UpdateMeetingUseCase.Result>()
+            coEvery { arrangement.updateMeeting(CREATED_MEETING_ID, any()) } coAnswers { retryResult.await() }
+            viewModel.retrySavedMeetingSetup()
+            runCurrent()
+            assertTrue(viewModel.readyState.isSubmitting)
+            viewModel.retrySavedMeetingSetup()
+            viewModel.dismissCreationError()
+            viewModel.submitUpdate()
+            runCurrent()
+            coVerify(exactly = 2) { arrangement.updateMeeting(CREATED_MEETING_ID, any()) }
+            expectNoEvents()
+            retryResult.complete(UpdateMeetingUseCase.Result.Success.Complete)
+            advanceUntilIdle()
+            assertEquals(NewMeetingViewActions.Success(NewMeetingResult.Updated), awaitItem())
+            assertFalse(viewModel.readyState.isSubmitting)
+        }
+    }
+
+    @Test
+    fun givenUpdatePartiallySucceeds_whenAcknowledged_thenClosesAndPreventsDuplicateUpdate() = runTest(dispatcher) {
+        val warning = MeetingSaveWarning.RemoveParticipantsFailed
+        val (arrangement, viewModel) = arrangeViewModel(
+            Arrangement(dispatcher)
+                .withNewMeetingType(NewMeetingType.Edit(CREATED_MEETING_ID))
+                .withNextUnfinishedMeetingOccurrence(MEETING_OCCURRENCE)
+                .withUpdateMeetingResult(CREATED_MEETING_ID, UpdateMeetingUseCase.Result.Success.Partial(warning))
+        )
+        enterTitle(viewModel, "Updated weekly sync")
+        viewModel.actions.test {
+            viewModel.submitUpdate()
+            advanceUntilIdle()
+            assertEquals(NewMeetingState.SubmitError.Saved(warning), viewModel.readyState.submitError)
+            assertFalse(viewModel.readyState.isSubmitting)
+            expectNoEvents()
+            viewModel.submitUpdate()
+            advanceUntilIdle()
+            coVerify(exactly = 1) { arrangement.updateMeeting(CREATED_MEETING_ID, any()) }
+            viewModel.dismissCreationError()
+            advanceUntilIdle()
+            assertEquals(NewMeetingViewActions.Close, awaitItem())
+        }
+    }
+
+    @Test
+    fun givenMissingEditId_whenOpening_thenShowsDismissibleUpdateErrorAndDoesNotSubmit() = runTest(dispatcher) {
+        val (arrangement, viewModel) = arrangeViewModel(Arrangement(dispatcher).withNewMeetingType(NewMeetingType.Edit(null)))
+        assertEquals(NewMeetingState.SubmitError.InvalidEdit, viewModel.readyState.submitError)
+        assertTrue(viewModel.state is NewMeetingState.Ready)
+        viewModel.actions.test {
+            viewModel.submitUpdate()
+            advanceUntilIdle()
+            coVerify(exactly = 0) { arrangement.updateMeeting(any(), any()) }
+            coVerify(exactly = 0) { arrangement.getNextUnfinishedMeetingOccurrence(any(), any()) }
+            viewModel.dismissCreationError()
+            advanceUntilIdle()
+            assertEquals(NewMeetingViewActions.Close, awaitItem())
         }
     }
 
@@ -949,7 +1195,7 @@ class NewMeetingViewModelTest {
             val (arrangement, viewModel) = arrangeViewModel(
                 Arrangement(dispatcher)
                     .withNewMeetingType(type)
-                    .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success(CONVERSATION_ID, CREATED_MEETING_ID))
+                    .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success.Complete(CONVERSATION_ID, CREATED_MEETING_ID))
             )
             enterTitle(viewModel, "  Weekly sync  ")
             viewModel.updateSelectedContact(true, shared)
@@ -991,7 +1237,7 @@ class NewMeetingViewModelTest {
             Arrangement(dispatcher)
                 .withNewMeetingType(editType)
                 .withNextUnfinishedMeetingOccurrence(nextOccurrence)
-                .withUpdateMeetingResult(nextOccurrence.meeting.meetingId, UpdateMeetingUseCase.Result.Success)
+                .withUpdateMeetingResult(nextOccurrence.meeting.meetingId, UpdateMeetingUseCase.Result.Success.Complete)
                 .withCurrentTimeProvider { currentTime }
         )
 
@@ -1006,7 +1252,7 @@ class NewMeetingViewModelTest {
         viewModel.actions.test {
             viewModel.submitUpdate()
             advanceUntilIdle()
-            coVerify(exactly = 1) { arrangement.updateMeeting(editType.id, updateMeeting) }
+            coVerify(exactly = 1) { arrangement.updateMeeting(requireNotNull(editType.id), updateMeeting) }
             verify(exactly = 0) { arrangement.validatePassword(any()) }
             assertFalse(viewModel.readyState.isSubmitting)
             assertNull(viewModel.readyState.submitError)
@@ -1025,7 +1271,7 @@ class NewMeetingViewModelTest {
             Arrangement(dispatcher)
                 .withNewMeetingType(editType)
                 .withNextUnfinishedMeetingOccurrence(immediateOccurrence)
-                .withUpdateMeetingResult(editType.id, UpdateMeetingUseCase.Result.Success)
+                .withUpdateMeetingResult(requireNotNull(editType.id), UpdateMeetingUseCase.Result.Success.Complete)
         )
 
         advanceUntilIdle()
@@ -1036,7 +1282,7 @@ class NewMeetingViewModelTest {
         advanceUntilIdle()
 
         coVerify(exactly = 1) {
-            arrangement.updateMeeting(editType.id, match { it.type == Meeting.Type.IMMEDIATE })
+            arrangement.updateMeeting(requireNotNull(editType.id), match { it.type == Meeting.Type.IMMEDIATE })
         }
     }
 
@@ -1070,7 +1316,7 @@ class NewMeetingViewModelTest {
                     .withNewMeetingType(editType)
                     .withCurrentTimeProvider { currentTime }
                     .withNextUnfinishedMeetingOccurrence(nextOccurrence)
-                    .withUpdateMeetingResult(nextOccurrence.meeting.meetingId, UpdateMeetingUseCase.Result.Success)
+                    .withUpdateMeetingResult(nextOccurrence.meeting.meetingId, UpdateMeetingUseCase.Result.Success.Complete)
             )
 
             enterTitle(viewModel, updateMeeting.title)
@@ -1081,7 +1327,7 @@ class NewMeetingViewModelTest {
                 viewModel.submitUpdate()
                 advanceUntilIdle()
 
-                coVerify(exactly = 1) { arrangement.updateMeeting(editType.id, updateMeeting) }
+                coVerify(exactly = 1) { arrangement.updateMeeting(requireNotNull(editType.id), updateMeeting) }
                 assertNull(viewModel.readyState.startTimeError)
                 assertNull(viewModel.readyState.endTimeError)
                 assertFalse(viewModel.readyState.isSubmitting)
@@ -1108,7 +1354,10 @@ class NewMeetingViewModelTest {
             Arrangement(dispatcher)
                 .withNewMeetingType(editType)
                 .withNextUnfinishedMeetingOccurrence(nextOccurrence)
-                .withUpdateMeetingResult(nextOccurrence.meeting.meetingId, UpdateMeetingUseCase.Result.Failure.Other)
+                .withUpdateMeetingResult(
+                    nextOccurrence.meeting.meetingId,
+                    UpdateMeetingUseCase.Result.Failure.Other(CoreFailure.Unknown(null))
+                )
         )
 
         enterTitle(viewModel, "Weekly sync")
@@ -1117,11 +1366,18 @@ class NewMeetingViewModelTest {
             viewModel.submitUpdate()
             advanceUntilIdle()
 
-            coVerify(exactly = 1) { arrangement.updateMeeting(editType.id, any()) }
+            coVerify(exactly = 1) { arrangement.updateMeeting(requireNotNull(editType.id), any()) }
             expectNoEvents()
             assertFalse(viewModel.readyState.isSubmitting)
             assertEquals(true, viewModel.readyState.continueButtonEnabled)
             assertEquals(NewMeetingState.SubmitError.Other, viewModel.readyState.submitError)
+            assertEquals("Weekly sync", viewModel.titleTextState.text.toString())
+            arrangement.withUpdateMeetingResult(requireNotNull(editType.id), UpdateMeetingUseCase.Result.Success.Complete)
+            viewModel.dismissCreationError()
+            viewModel.submitUpdate()
+            advanceUntilIdle()
+            coVerify(exactly = 2) { arrangement.updateMeeting(requireNotNull(editType.id), any()) }
+            assertEquals(NewMeetingViewActions.Success(NewMeetingResult.Updated), awaitItem())
         }
     }
 
@@ -1154,7 +1410,7 @@ class NewMeetingViewModelTest {
             viewModel.submitUpdate()
             advanceUntilIdle()
 
-            coVerify(exactly = 1) { arrangement.updateMeeting(editType.id, any()) }
+            coVerify(exactly = 1) { arrangement.updateMeeting(requireNotNull(editType.id), any()) }
             expectNoEvents()
             assertFalse(viewModel.readyState.isSubmitting)
             assertEquals(true, viewModel.readyState.continueButtonEnabled)
@@ -1196,7 +1452,7 @@ class NewMeetingViewModelTest {
                 viewModel.submitUpdate()
                 advanceUntilIdle()
 
-                coVerify(exactly = 1) { arrangement.updateMeeting(editType.id, any()) }
+                coVerify(exactly = 1) { arrangement.updateMeeting(requireNotNull(editType.id), any()) }
                 expectNoEvents()
                 assertFalse(viewModel.readyState.isSubmitting)
                 assertEquals(true, viewModel.readyState.continueButtonEnabled)
@@ -1325,7 +1581,7 @@ class NewMeetingViewModelTest {
                 .withNextUnfinishedMeetingOccurrence(nextOccurrence)
         )
 
-        coVerify(exactly = 1) { arrangement.getNextUnfinishedMeetingOccurrence(editType.id, currentTime) }
+        coVerify(exactly = 1) { arrangement.getNextUnfinishedMeetingOccurrence(requireNotNull(editType.id), currentTime) }
         assertEquals(editType, viewModel.type)
         assertEquals(nextOccurrence.meeting.title, viewModel.titleTextState.text.toString())
         assertEquals(nextOccurrence.occurrenceStartTime, viewModel.readyState.startTime)
@@ -1366,7 +1622,7 @@ class NewMeetingViewModelTest {
         }
 
     @Test
-    fun givenEditTypeAndNextOccurrenceDoesNotExist_whenViewModelIsCreated_thenStateStopsLoadingWithInitialTimes() = runTest(dispatcher) {
+    fun givenEditTypeAndNextOccurrenceDoesNotExist_whenViewModelIsCreated_thenInvalidEditIsShown() = runTest(dispatcher) {
         val currentTime = Instant.parse("2026-01-01T12:00:00Z")
         val editType = NewMeetingType.Edit(CREATED_MEETING_ID)
         val (arrangement, viewModel) = arrangeViewModel(
@@ -1376,12 +1632,15 @@ class NewMeetingViewModelTest {
                 .withNextUnfinishedMeetingOccurrence(null)
         )
 
-        coVerify(exactly = 1) { arrangement.getNextUnfinishedMeetingOccurrence(editType.id, currentTime) }
+        coVerify(exactly = 1) { arrangement.getNextUnfinishedMeetingOccurrence(requireNotNull(editType.id), currentTime) }
         assertEquals(editType, viewModel.type)
         assertEquals("", viewModel.titleTextState.text.toString())
         assertEquals(currentTime + 1.hours, viewModel.readyState.startTime)
         assertEquals(currentTime + 2.hours, viewModel.readyState.endTime)
-        assertTrue(viewModel.state is NewMeetingState.Ready)
+        assertEquals(NewMeetingState.SubmitError.InvalidEdit, viewModel.readyState.submitError)
+        viewModel.submitUpdate()
+        advanceUntilIdle()
+        coVerify(exactly = 0) { arrangement.updateMeeting(any(), any()) }
     }
 
     @Test
@@ -1395,7 +1654,7 @@ class NewMeetingViewModelTest {
                 .withNextUnfinishedMeetingOccurrenceFailure()
         )
 
-        coVerify(exactly = 1) { arrangement.getNextUnfinishedMeetingOccurrence(editType.id, currentTime) }
+        coVerify(exactly = 1) { arrangement.getNextUnfinishedMeetingOccurrence(requireNotNull(editType.id), currentTime) }
         assertEquals(NewMeetingState.Error, viewModel.state)
     }
 
@@ -1417,7 +1676,7 @@ class NewMeetingViewModelTest {
                     .withNewMeetingType(type)
                     .withCurrentTimeProvider { currentTime }
                     .withCurrentTimeZone(localTimeZoneID)
-                    .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success(CONVERSATION_ID, CREATED_MEETING_ID))
+                    .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success.Complete(CONVERSATION_ID, CREATED_MEETING_ID))
             )
             enterTitle(viewModel, createMeeting.title)
             viewModel.updateStartTime(createMeeting.startTime)
@@ -1454,7 +1713,7 @@ class NewMeetingViewModelTest {
                     .withNextUnfinishedMeetingOccurrence(nextOccurrence)
             )
 
-            coVerify(exactly = 1) { arrangement.getNextUnfinishedMeetingOccurrence(editType.id, currentTime) }
+            coVerify(exactly = 1) { arrangement.getNextUnfinishedMeetingOccurrence(requireNotNull(editType.id), currentTime) }
             assertEquals(meetingTimeZoneId, viewModel.readyState.tzid)
             assertTrue(viewModel.state is NewMeetingState.Ready)
         }
@@ -1480,7 +1739,7 @@ class NewMeetingViewModelTest {
                     .withCurrentTimeProvider { currentTime }
                     .withCurrentTimeZone(localTimeZoneID)
                     .withNextUnfinishedMeetingOccurrence(nextOccurrence)
-                    .withUpdateMeetingResult(nextOccurrence.meeting.meetingId, UpdateMeetingUseCase.Result.Success)
+                    .withUpdateMeetingResult(nextOccurrence.meeting.meetingId, UpdateMeetingUseCase.Result.Success.Complete)
             )
 
             // only update the title, keep the original start and end times, so no time changes are made and no tzid change is expected
@@ -1490,7 +1749,7 @@ class NewMeetingViewModelTest {
                 viewModel.submitUpdate()
                 advanceUntilIdle()
 
-                coVerify(exactly = 1) { arrangement.updateMeeting(editType.id, updateMeeting) }
+                coVerify(exactly = 1) { arrangement.updateMeeting(requireNotNull(editType.id), updateMeeting) }
                 assertEquals(NewMeetingViewActions.Success(NewMeetingResult.Updated), awaitItem())
                 cancelAndConsumeRemainingEvents()
             }
@@ -1517,7 +1776,7 @@ class NewMeetingViewModelTest {
                     .withCurrentTimeProvider { currentTime }
                     .withCurrentTimeZone(localTimeZoneID)
                     .withNextUnfinishedMeetingOccurrence(nextOccurrence)
-                    .withUpdateMeetingResult(nextOccurrence.meeting.meetingId, UpdateMeetingUseCase.Result.Success)
+                    .withUpdateMeetingResult(nextOccurrence.meeting.meetingId, UpdateMeetingUseCase.Result.Success.Complete)
             )
 
             viewModel.updateStartTime(updatedStartTime)
@@ -1526,7 +1785,7 @@ class NewMeetingViewModelTest {
                 viewModel.submitUpdate()
                 advanceUntilIdle()
 
-                coVerify(exactly = 1) { arrangement.updateMeeting(editType.id, updateMeeting) }
+                coVerify(exactly = 1) { arrangement.updateMeeting(requireNotNull(editType.id), updateMeeting) }
                 assertEquals(NewMeetingViewActions.Success(NewMeetingResult.Updated), awaitItem())
                 cancelAndConsumeRemainingEvents()
             }
@@ -1553,7 +1812,7 @@ class NewMeetingViewModelTest {
                     .withCurrentTimeProvider { currentTime }
                     .withCurrentTimeZone(localTimeZoneID)
                     .withNextUnfinishedMeetingOccurrence(nextOccurrence)
-                    .withUpdateMeetingResult(nextOccurrence.meeting.meetingId, UpdateMeetingUseCase.Result.Success)
+                    .withUpdateMeetingResult(nextOccurrence.meeting.meetingId, UpdateMeetingUseCase.Result.Success.Complete)
             )
 
             viewModel.updateEndTime(updatedEndTime)
@@ -1562,7 +1821,7 @@ class NewMeetingViewModelTest {
                 viewModel.submitUpdate()
                 advanceUntilIdle()
 
-                coVerify(exactly = 1) { arrangement.updateMeeting(editType.id, updateMeeting) }
+                coVerify(exactly = 1) { arrangement.updateMeeting(requireNotNull(editType.id), updateMeeting) }
                 assertEquals(NewMeetingViewActions.Success(NewMeetingResult.Updated), awaitItem())
                 cancelAndConsumeRemainingEvents()
             }
@@ -1575,7 +1834,7 @@ class NewMeetingViewModelTest {
             val (arrangement, viewModel) = arrangeViewModel(
                 Arrangement(dispatcher)
                     .withNewMeetingType(type)
-                    .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success(CONVERSATION_ID, CREATED_MEETING_ID))
+                    .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success.Complete(CONVERSATION_ID, CREATED_MEETING_ID))
             )
             enterTitle(viewModel, "Weekly sync")
 
@@ -1597,7 +1856,7 @@ class NewMeetingViewModelTest {
                 Arrangement(dispatcher)
                     .withPasswordValidationResult(password, ValidatePasswordResult.Valid)
                     .withNewMeetingType(type)
-                    .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success(CONVERSATION_ID, CREATED_MEETING_ID))
+                    .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success.Complete(CONVERSATION_ID, CREATED_MEETING_ID))
             )
             enterTitle(viewModel, "Weekly sync")
             viewModel.passwordTextState.setTextAndPlaceCursorAtEnd(password)
@@ -1646,7 +1905,7 @@ class NewMeetingViewModelTest {
                 Arrangement(dispatcher)
                     .withPasswordValidationResult("invalid", ValidatePasswordResult.Invalid())
                     .withNewMeetingType(type)
-                .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success(CONVERSATION_ID, CREATED_MEETING_ID))
+                .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success.Complete(CONVERSATION_ID, CREATED_MEETING_ID))
             )
             enterTitle(viewModel, "Weekly sync")
             viewModel.passwordTextState.setTextAndPlaceCursorAtEnd("invalid")
@@ -1677,7 +1936,7 @@ class NewMeetingViewModelTest {
                     .withPasswordValidationResult(password, ValidatePasswordResult.Valid)
                     .withNewMeetingType(type)
                 .withPasswordValidationResult(password, ValidatePasswordResult.Valid)
-                .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success(CONVERSATION_ID, CREATED_MEETING_ID))
+                .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success.Complete(CONVERSATION_ID, CREATED_MEETING_ID))
             )
             enterTitle(viewModel, "Weekly sync")
 
@@ -1818,7 +2077,7 @@ class NewMeetingViewModelTest {
                     .withPasswordValidationResult("still invalid", ValidatePasswordResult.Invalid())
                     .withPasswordValidationResult(password, ValidatePasswordResult.Valid)
                     .withNewMeetingType(type)
-                    .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success(CONVERSATION_ID, CREATED_MEETING_ID))
+                    .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success.Complete(CONVERSATION_ID, CREATED_MEETING_ID))
             )
             enterTitle(viewModel, "Quick sync")
             viewModel.passwordTextState.setTextAndPlaceCursorAtEnd("invalid")
@@ -1869,28 +2128,27 @@ class NewMeetingViewModelTest {
     @Test
     fun givenGuestLinksDisabled_whenSubmittingNewMeeting_thenPasswordIsIgnoredAndNotGenerated() = runTest(dispatcher) {
         withCreationTypes { type ->
-            listOf(false to true, true to false).forEach { (buildFlag, guestLinkSupport) ->
-                val (arrangement, viewModel) = arrangeViewModel(
-                    Arrangement(dispatcher)
-                        .withNewMeetingType(type)
-                        .withMeetingsGuestsLinksEnabled(buildFlag)
-                        .withGuestLinkSharingEnabled(guestLinkSupport)
-                        .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success(CONVERSATION_ID, CREATED_MEETING_ID))
-                )
-                enterTitle(viewModel, "Weekly sync")
-                viewModel.passwordTextState.setTextAndPlaceCursorAtEnd("hidden password")
-                advanceUntilIdle()
+            val (arrangement, viewModel) = arrangeViewModel(
+                Arrangement(dispatcher)
+                    .withNewMeetingType(type)
+                    .withGuestLinkSharingEnabled(false)
+                    .withCreateMeetingResult(
+                        CreateNewMeetingUseCase.Result.Success.Complete(CONVERSATION_ID, CREATED_MEETING_ID)
+                    )
+            )
+            enterTitle(viewModel, "Weekly sync")
+            viewModel.passwordTextState.setTextAndPlaceCursorAtEnd("hidden password")
+            advanceUntilIdle()
 
-                viewModel.onGenerateRandomPassword()
-                viewModel.submitCreation()
-                advanceUntilIdle()
+            viewModel.onGenerateRandomPassword()
+            viewModel.submitCreation()
+            advanceUntilIdle()
 
-                assertFalse(viewModel.readyState.isGuestLinkSharingEnabled)
-                assertFalse(viewModel.readyState.invalidPassword)
-                verify(exactly = 0) { arrangement.generatePassword(any(), any()) }
-                verify(exactly = 0) { arrangement.validatePassword(any()) }
-                coVerify(exactly = 1) { arrangement.createNewMeeting(match { it.password == null }) }
-            }
+            assertFalse(viewModel.readyState.isGuestLinkSharingEnabled)
+            assertFalse(viewModel.readyState.invalidPassword)
+            verify(exactly = 0) { arrangement.generatePassword(any(), any()) }
+            verify(exactly = 0) { arrangement.validatePassword(any()) }
+            coVerify(exactly = 1) { arrangement.createNewMeeting(match { it.password == null }) }
         }
     }
 
@@ -1902,7 +2160,7 @@ class NewMeetingViewModelTest {
                 Arrangement(dispatcher)
                     .withPasswordValidationResult(password, ValidatePasswordResult.Valid)
                     .withNewMeetingType(type)
-                .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success(CONVERSATION_ID, CREATED_MEETING_ID))
+                .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success.Complete(CONVERSATION_ID, CREATED_MEETING_ID))
             )
             assertEquals(true, viewModel.readyState.isGuestLinkSharingEnabled)
             assertTrue(viewModel.state is NewMeetingState.Ready)
@@ -1957,7 +2215,7 @@ class NewMeetingViewModelTest {
                 Arrangement(dispatcher)
                     .withPasswordValidationResult(password, ValidatePasswordResult.Valid)
                     .withNewMeetingType(type)
-                    .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success(CONVERSATION_ID, CREATED_MEETING_ID))
+                    .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success.Complete(CONVERSATION_ID, CREATED_MEETING_ID))
             )
             enterTitle(viewModel, "Weekly sync")
             viewModel.passwordTextState.setTextAndPlaceCursorAtEnd(password)
@@ -1983,7 +2241,7 @@ class NewMeetingViewModelTest {
             val (arrangement, viewModel) = arrangeViewModel(
                 Arrangement(dispatcher)
                     .withNewMeetingType(type)
-                    .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success(CONVERSATION_ID, CREATED_MEETING_ID))
+                    .withCreateMeetingResult(CreateNewMeetingUseCase.Result.Success.Complete(CONVERSATION_ID, CREATED_MEETING_ID))
             )
             enterTitle(viewModel, "Weekly sync")
             viewModel.confirmPasswordTextState.setTextAndPlaceCursorAtEnd("ValidPassword1!")
@@ -2032,7 +2290,7 @@ class NewMeetingViewModelTest {
         runCurrent()
         coVerify(exactly = 1) { arrangement.updateMeeting(CREATED_MEETING_ID, any()) }
 
-        updateResult.complete(UpdateMeetingUseCase.Result.Failure.Other)
+        updateResult.complete(UpdateMeetingUseCase.Result.Failure.Other(CoreFailure.Unknown(null)))
         runCurrent()
         assertFalse(viewModel.readyState.isSubmitting)
         assertTrue(viewModel.readyState.continueButtonEnabled)
@@ -2075,7 +2333,7 @@ class NewMeetingViewModelTest {
             runCurrent()
 
             coVerify(exactly = 1) { arrangement.createNewMeeting(any()) }
-            creationResult.complete(CreateNewMeetingUseCase.Result.Failure)
+            creationResult.complete(CreateNewMeetingUseCase.Result.Failure(CoreFailure.Unknown(null)))
             runCurrent()
 
             assertFalse(viewModel.readyState.isSubmitting)
@@ -2117,7 +2375,7 @@ class NewMeetingViewModelTest {
             assertNull(viewModel.readyState.titleError)
             assertEquals(NewMeetingState.TimeError.EndTimeBeforeStartTimeError, viewModel.readyState.endTimeError)
             assertFalse(viewModel.readyState.continueButtonEnabled)
-            creationResult.complete(CreateNewMeetingUseCase.Result.Failure)
+            creationResult.complete(CreateNewMeetingUseCase.Result.Failure(CoreFailure.Unknown(null)))
             runCurrent()
 
             assertFalse(viewModel.readyState.isSubmitting)
@@ -2194,8 +2452,6 @@ class NewMeetingViewModelTest {
         @MockK
         lateinit var isMeetingsEnabledUseCase: IsMeetingsEnabledUseCase
 
-        private var meetingsGuestsLinksEnabled = true
-
         private var newMeetingType: NewMeetingType = NewMeetingType.MeetNow
 
         init {
@@ -2210,10 +2466,6 @@ class NewMeetingViewModelTest {
 
         fun withGuestLinkSharingEnabled(enabled: Boolean) = apply {
             coEvery { isMeetingsEnabledUseCase.isGuestLinkSharingEnabled() } returns enabled
-        }
-
-        fun withMeetingsGuestsLinksEnabled(enabled: Boolean) = apply {
-            meetingsGuestsLinksEnabled = enabled
         }
 
         fun withNewMeetingType(type: NewMeetingType) = apply {
@@ -2284,7 +2536,6 @@ class NewMeetingViewModelTest {
             validateEmail = validateEmail,
             generatePassword = generatePassword,
             isMeetingsEnabledUseCase = isMeetingsEnabledUseCase,
-            meetingsGuestsLinksEnabled = meetingsGuestsLinksEnabled,
         )
     }
 

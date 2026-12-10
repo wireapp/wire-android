@@ -903,7 +903,6 @@ class WireActivityViewModel @Inject constructor(
                 val sessionId = link.targetSessionId ?: currentValidUserId() ?: return@launch
                 if (currentValidUserId() == sessionId) {
                     sendAction(OpenMeetings(DeepLinkResult.OpenMeetings(sessionId)))
-                    sendAction(ShowToast(R.string.join_meeting_success))
                 }
             }
         }

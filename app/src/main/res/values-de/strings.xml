@@ -40,6 +40,7 @@
     <string name="label_try_again">Erneut versuchen</string>
     <string name="label_done">Fertig</string>
     <string name="label_message_sent_failure">Nachricht konnte aufgrund von Verbindungsproblemen nicht gesendet werden.</string>
+    <string name="error_conversation_unavailable_on_send">Diese Unterhaltung ist möglicherweise nicht mehr verfügbar. Wenn es sich um eine Gruppe handelt, wählen Sie im Unterhaltungsmenü die Option „Verlassen“ aus.</string>
     <string name="label_message_edit_sent_failure">Bearbeitete Nachricht konnte aufgrund von Verbindungsproblemen nicht gesendet werden.</string>
     <string name="label_message_sent_remotely_failure">Nachricht nicht gesendet, da das Backend %s nicht erreichbar ist.</string>
     <string name="label_message_edit_sent_remotely_failure">Bearbeitete Nachricht nicht gesendet, da das Backend %s nicht erreichbar ist.</string>
@@ -1848,6 +1849,15 @@ registriert. Bitte versuchen Sie es mit einer anderen.</string>
     <string name="profile_deeplink_feature_unavailable_title_alert">Diese Funktion ist nicht verfügbar. Bitte wenden Sie sich an Ihren Admin.</string>
     <string name="conversation_options_shared_drive_label">Geteiltes Drive</string>
     <string name="conversation_options_shared_drive_description">Dauerhaft aktiv für diese Unterhaltung.</string>
+    <string name="shared_drive_permissions_title">Geteiltes Drive</string>
+    <string name="shared_drive_permissions_editor_access">Bearbeiter-Zugriff</string>
+    <string name="shared_drive_permissions_viewer_access">Betrachter-Zugriff</string>
+    <string name="shared_drive_permissions_access_header">Zugriff auf Geteiltes Drive</string>
+    <string name="shared_drive_permissions_editors_description">Bearbeiter können auf alle Dateien zugreifen und diese verwalten.</string>
+    <string name="shared_drive_permissions_viewers_description">Betrachter können Dateien nur lesen, sie können keine Dateien oder Ordner hochladen, bearbeiten oder verwalten.</string>
+    <string name="shared_drive_permissions_external_description">Personen, die nicht zu dem Team gehören, das die Unterhaltung erstellt hat, sind standardmäßig Betrachter.</string>
+    <string name="shared_drive_permissions_editor">Bearbeiter</string>
+    <string name="shared_drive_permissions_viewer">Betrachter</string>
     <plurals name="reply_multiple_files">
         <item quantity="one">%1$d Datei</item>
         <item quantity="other">%1$d Dateien</item>
@@ -1896,4 +1906,6 @@ registriert. Bitte versuchen Sie es mit einer anderen.</string>
     </plurals>
     <string name="startup_account_limit_logout">Von diesem Konto abmelden</string>
     <string name="startup_account_limit_later">Später</string>
+    <string name="message_written_at_time">Geschrieben %1$s</string>
+    <string name="message_written_at_date_and_time">Geschrieben %1$s, %2$s</string>
 </resources>

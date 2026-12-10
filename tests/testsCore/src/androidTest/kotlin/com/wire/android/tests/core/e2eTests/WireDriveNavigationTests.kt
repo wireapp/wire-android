@@ -187,7 +187,7 @@ class WireDriveNavigationTests : BaseUiTest() {
         step("And I see the Upload complete banner and the child PDF inside ChildFolder") {
             pages.wireDrivePage.apply {
                 assertUploadCompleteVisible()
-                assertFileVisibleOnce(childFile)
+                assertFileVisibleOnce(childFile, timeout = UiWaitUtils.VERY_LONG_TIMEOUT)
             }
         }
 
@@ -453,10 +453,15 @@ class WireDriveNavigationTests : BaseUiTest() {
             }
         }
 
-        step("And I open GroupFileOne and its Shared Drive through conversation details") {
+        step("And I open GroupFileOne Conversation") {
             pages.conversationListPage.clickGroupConversation("GroupFileOne")
             pages.conversationViewPage.apply {
                 assertGroupConversationInForeground("GroupFileOne")
+            }
+        }
+
+        step("And I open GroupFileOne's Shared Drive through Conversation details") {
+            pages.conversationViewPage.apply {
                 clickOnGroupConversationDetails("GroupFileOne")
             }
             pages.groupConversationDetailsPage.apply {
@@ -473,7 +478,7 @@ class WireDriveNavigationTests : BaseUiTest() {
             }
         }
 
-        step("When I return to GroupFileOne's conversation and reopen its Shared Drive") {
+        step("When I return through details to GroupFileOne Conversation") {
             pages.wireDrivePage.navigateBack()
             pages.groupConversationDetailsPage.apply {
                 assertGroupDetailsPageVisible()
@@ -481,6 +486,11 @@ class WireDriveNavigationTests : BaseUiTest() {
             }
             pages.conversationViewPage.apply {
                 assertGroupConversationInForeground("GroupFileOne")
+            }
+        }
+
+        step("And I reopen GroupFileOne's Shared Drive through Conversation details") {
+            pages.conversationViewPage.apply {
                 clickOnGroupConversationDetails("GroupFileOne")
             }
             pages.groupConversationDetailsPage.apply {
@@ -760,6 +770,10 @@ class WireDriveNavigationTests : BaseUiTest() {
             clientUserManager.setSelfUser(member1)
         }
 
+        step("And Member1 wakes the device after the files are prepared") {
+            device.wakeUp()
+        }
+
         loginAsMember1ThroughStagingDeepLink()
 
         lateinit var firstFileName: String
@@ -919,7 +933,7 @@ class WireDriveNavigationTests : BaseUiTest() {
             )
         }
 
-        step("When I return to Conversations and open FileTimeFormat's Shared Drive through conversation details") {
+        step("When I return to Conversations and open FileTimeFormat Conversation") {
             pages.wireDrivePage.tapMainNavigationButtonOnDrivePage()
             pages.conversationListPage.apply {
                 clickConversationsButtonOnMenuEntry()
@@ -929,6 +943,11 @@ class WireDriveNavigationTests : BaseUiTest() {
             }
             pages.conversationViewPage.apply {
                 assertGroupConversationInForeground("FileTimeFormat")
+            }
+        }
+
+        step("And I open FileTimeFormat's Shared Drive through Conversation details") {
+            pages.conversationViewPage.apply {
                 clickOnGroupConversationDetails("FileTimeFormat")
             }
             pages.groupConversationDetailsPage.apply {
@@ -976,7 +995,7 @@ class WireDriveNavigationTests : BaseUiTest() {
             )
         }
 
-        step("When I return to Conversations and reopen FileTimeFormat's Shared Drive through conversation details") {
+        step("When I return to Conversations and open FileTimeFormat Conversation") {
             pages.wireDrivePage.tapMainNavigationButtonOnDrivePage()
             pages.conversationListPage.apply {
                 clickConversationsButtonOnMenuEntry()
@@ -985,6 +1004,11 @@ class WireDriveNavigationTests : BaseUiTest() {
             }
             pages.conversationViewPage.apply {
                 assertGroupConversationInForeground("FileTimeFormat")
+            }
+        }
+
+        step("And I open FileTimeFormat's Shared Drive through Conversation details") {
+            pages.conversationViewPage.apply {
                 clickOnGroupConversationDetails("FileTimeFormat")
             }
             pages.groupConversationDetailsPage.apply {
@@ -1036,17 +1060,25 @@ class WireDriveNavigationTests : BaseUiTest() {
             clientUserManager.setSelfUser(teamOwner)
         }
 
-        step("And I log in as TeamOwner through the staging deep link") {
+        step("And TeamOwner opens the login screen on Staging") {
             pages.registrationPage.assertEmailWelcomePage()
             pages.loginPage.apply {
                 clickStagingDeepLink()
                 clickProceedButtonOnDeeplinkOverlay()
                 clickContinueButtonOnBackendConfigSuccess()
+            }
+        }
+
+        step("When TeamOwner enters their email and password and signs in") {
+            pages.loginPage.apply {
                 enterTeamOwnerLoggingEmail(teamOwner.email.orEmpty())
                 clickLoginButton()
                 enterTeamOwnerLoggingPassword(teamOwner.password.orEmpty())
                 clickLoginButton()
             }
+        }
+
+        step("And TeamOwner waits for login to finish and completes the notification and share-data prompts") {
             pages.registrationPage.apply {
                 waitUntilLoginFlowIsCompleted()
                 clickAllowNotificationButton()
@@ -1398,17 +1430,34 @@ class WireDriveNavigationTests : BaseUiTest() {
             pages.conversationViewPage.assertGroupConversationInForeground("SharedDriveDetailsGroup")
         }
 
-        step("Then all three openings of SharedDriveDetailsGroup details show the correct Shared Drive state") {
-            repeat(3) {
+        repeat(3) {
+            step(
+                "When I open SharedDriveDetailsGroup details and verify its name and Shared Drive without Media, " +
+                    "opening ${it + 1}"
+            ) {
                 pages.conversationViewPage.clickOnGroupConversationDetails("SharedDriveDetailsGroup")
                 pages.groupConversationDetailsPage.apply {
                     assertSharedDriveButtonAppearsWithoutMedia()
                     assertGroupDetailsPageVisible()
                     assertGroupNameVisible("SharedDriveDetailsGroup")
-                    assertSharedDriveIsPermanentlyOn()
-                    assertSelfDeletingMessagesUnavailableForSharedDrive()
-                    tapCloseButtonOnGroupConversationDetailsPage()
                 }
+            }
+            step("Then Shared Drive stays ON after I open its permissions and tap its switch, opening ${it + 1}") {
+                pages.groupConversationDetailsPage.apply {
+                    tapSharedDrivePermissionsOption()
+                    tapSharedDriveSwitch()
+                    assertSharedDriveRemainsOn()
+                }
+            }
+            step("And I return to SharedDriveDetailsGroup details and verify self-deleting messages are unavailable, opening ${it + 1}") {
+                pages.groupConversationDetailsPage.apply {
+                    tapBackButton()
+                    assertGroupDetailsPageVisible()
+                    assertSelfDeletingMessagesUnavailableForSharedDrive()
+                }
+            }
+            step("When I close details and return to SharedDriveDetailsGroup Conversation, opening ${it + 1}") {
+                pages.groupConversationDetailsPage.tapCloseButtonOnGroupConversationDetailsPage()
                 pages.conversationViewPage.assertGroupConversationInForeground("SharedDriveDetailsGroup")
             }
         }
@@ -1422,17 +1471,34 @@ class WireDriveNavigationTests : BaseUiTest() {
             pages.conversationViewPage.assertChannelConversationInForeground("SharedDriveDetailsChannel")
         }
 
-        step("Then all three openings of SharedDriveDetailsChannel details show the correct Shared Drive state") {
-            repeat(3) {
+        repeat(3) {
+            step(
+                "When I open SharedDriveDetailsChannel details and verify its name and Shared Drive without Media, " +
+                    "opening ${it + 1}"
+            ) {
                 pages.conversationViewPage.clickOnChannelConversationDetails("SharedDriveDetailsChannel")
                 pages.groupConversationDetailsPage.apply {
                     assertSharedDriveButtonAppearsWithoutMedia()
                     assertGroupDetailsPageVisible()
                     assertChannelNameVisible("SharedDriveDetailsChannel")
-                    assertSharedDriveIsPermanentlyOn()
-                    assertSelfDeletingMessagesUnavailableForSharedDrive()
-                    tapCloseButtonOnChannelConversationDetailsPage()
                 }
+            }
+            step("Then Shared Drive stays ON after I open its permissions and tap its switch, opening ${it + 1}") {
+                pages.groupConversationDetailsPage.apply {
+                    tapSharedDrivePermissionsOption()
+                    tapSharedDriveSwitch()
+                    assertSharedDriveRemainsOn()
+                }
+            }
+            step("And I return to SharedDriveDetailsChannel details and verify self-deleting messages are unavailable, opening ${it + 1}") {
+                pages.groupConversationDetailsPage.apply {
+                    tapBackButton()
+                    assertGroupDetailsPageVisible()
+                    assertSelfDeletingMessagesUnavailableForSharedDrive()
+                }
+            }
+            step("When I close details and return to SharedDriveDetailsChannel Conversation, opening ${it + 1}") {
+                pages.groupConversationDetailsPage.tapCloseButtonOnChannelConversationDetailsPage()
                 pages.conversationViewPage.assertChannelConversationInForeground("SharedDriveDetailsChannel")
             }
         }

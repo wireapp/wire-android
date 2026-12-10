@@ -30,8 +30,8 @@ data class DocumentEditorPage(private val device: UiDevice) {
     private val readOnlyIndicator = UiSelectorParams(textMatches = "Read[ -]only")
 
     fun assertReadOnlyDocumentVisible(): DocumentEditorPage {
-        UiWaitUtils.waitElement(readOnlyIndicator)
         documentTextBounds()
+        UiWaitUtils.waitElement(readOnlyIndicator)
         return this
     }
 
@@ -50,6 +50,7 @@ data class DocumentEditorPage(private val device: UiDevice) {
     }
 
     fun replaceDocumentText(text: String): DocumentEditorPage {
+        documentTextBounds()
         UiWaitUtils.waitElement(UiSelectorParams(description = "Edit document")).click()
         UiWaitUtils.waitElement(UiSelectorParams(resourceId = "bold-button"))
         // Collabora focuses its hidden text input after a tap on the document canvas.

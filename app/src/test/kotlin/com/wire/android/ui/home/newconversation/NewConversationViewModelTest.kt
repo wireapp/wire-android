@@ -63,26 +63,6 @@ import org.junit.jupiter.api.extension.ExtendWith
 class NewConversationViewModelTest {
 
     @Test
-    fun `disabled feature allows pending snapshots to be selected`() = runTest {
-        val (_, viewModel) = NewConversationViewModelArrangement().apply { pendingConnectionsEnabled = false }
-            .withGetSelfUser(isTeamMember = true).arrange()
-        val pending = Contact(
-            "pending",
-            "domain",
-            "Pending",
-            "pending",
-            connectionState = ConnectionState.ACCEPTED,
-            membership = Membership.Standard,
-            contactStatus = com.wire.kalium.logic.data.user.ContactStatus.NON_CONTACTABLE
-        )
-        viewModel.updateContactStatuses(mapOf(com.wire.kalium.logic.data.user.UserId(pending.id, pending.domain) to pending.contactStatus))
-        viewModel.updateSelectedContacts(true, pending)
-        assertEquals(false, viewModel.newGroupState.selectedUsers.single().isOnboardingPending)
-        viewModel.updateSelectedContacts(false, pending)
-        assertEquals(true, viewModel.newGroupState.selectedUsers.isEmpty())
-    }
-
-    @Test
     fun `pending users cannot be selected but can be deselected`() = runTest {
         val (_, viewModel) = NewConversationViewModelArrangement().withGetSelfUser(isTeamMember = true).arrange()
         val pending = Contact(
@@ -562,6 +542,7 @@ class NewConversationViewModelTest {
         val (_, viewModel) = NewConversationViewModelArrangement()
             .withGetSelfUser(isTeamMember = true)
             .withAppsAllowedResult(AppsAllowedResult.Enabled(AppsAllowedProtocol.MLS))
+            .withDefaultProtocol(SupportedProtocol.MLS)
             .arrange()
 
         assertTrue(viewModel.groupOptionsState.isTeamAllowedToUseApps is AppsAllowedResult.Enabled)
@@ -574,6 +555,7 @@ class NewConversationViewModelTest {
         val (_, viewModel) = NewConversationViewModelArrangement()
             .withGetSelfUser(isTeamMember = true)
             .withAppsAllowedResult(AppsAllowedResult.Enabled(AppsAllowedProtocol.MLS))
+            .withDefaultProtocol(SupportedProtocol.MLS)
             .arrange()
 
         // dirty state

@@ -5,14 +5,15 @@ The workflows below share the execution, retry, deflake and reporting pipeline i
 
 ## Workflows and defaults
 
-Schedules use `Europe/Berlin`, including daylight-saving changes. Prod and
-F-Droid currently run manually only; F-Droid's schedule is commented out.
+Schedules use `Europe/Berlin`, including daylight-saving changes. F-Droid
+currently runs manually only; its schedule is commented out. Prod starts when
+the Production workflow has built a release.
 
 | Workflow | Default flavor / selector | Schedule (Berlin) | Device group | Additional retries |
 | --- | --- | --- | --- | --- |
 | [QA Android Alpha Regression](../../../.github/workflows/qa-android-regression-tests.yml) | `alpha release candidate` / `@regression` | Daily, 00:00 | `e2eTests` | 2 |
 | [QA Android Beta Regression RC](../../../.github/workflows/qa-android-beta-tests.yml) | `alpha beta` / `@RC` | Daily, 04:00 | `e2eTests` | 2 |
-| [QA Android Prod Regression RC](../../../.github/workflows/qa-android-prod-tests.yml) | `production` / `@RC` | Manual only | `e2eTests` | 2 |
+| [QA Android Prod Regression RC](../../../.github/workflows/qa-android-prod-tests.yml) | `production` / `@RC` | After each Production release build | `e2eTests` | 2 |
 | [QA Android Emulator Critical Flow Tests](../../../.github/workflows/qa-android-emulator-critical-flow-tests.yml) | `alpha release candidate` / `@criticalFlow` | Daily, 07:00 | `criticalFlow` | 1 |
 | [QA Android F-Droid Prod Regression](../../../.github/workflows/qa-android-fdroid-tests.yml) | `fdroid` / `@fdroid` | Manual only | `GrapheneOS` | 1 |
 
@@ -78,8 +79,12 @@ v4.37.0-47150-prod-regression-28/10/2026-run-25
 Enter a name to override it. An existing open run with that title is reused;
 otherwise a run is created.
 
-Prod deflake reuses the source run's Testiny title so results update the same
-Testiny run. The manual name input does not override the original title.
+Manual deflake and automatic retries update the original Testiny run. A different
+`testinyRunName` entered for manual deflake is ignored.
+
+Wire notifications include the Testiny run link when available. If a non-Prod or
+manual deflake link lookup fails, CI warns and continues without the link.
+Prod run preparation must still succeed before tests start.
 
 ## Retry failed tests or run manual deflake
 
@@ -123,6 +128,23 @@ timed-out source runs are rejected.
 GitHub shows the same input form in both modes. Normal-only settings are
 ignored during deflake. The retry count belongs to the current deflake run,
 not the source run.
+
+## Web environment for calling tests
+
+Set the repository Actions variable `CALLING_SERVICE_ENV` under
+**Settings → Secrets and variables → Actions → Variables**:
+
+- `master` — use `https://wire-webapp-master.zinfra.io/`.
+- `custom` (default when unset or empty) — use the test's configured Web client;
+  staging currently uses `https://wire-webapp-dev.zinfra.io/`.
+
+This controls remote call participants in scheduled and manual CI runs,
+including automatic retries, without code changes.
+
+For direct runner commands, set `CALLING_SERVICE_ENV=master` before
+`make qa-ui-run`. For local Gradle and Android Studio arguments, see the
+[local guide](../../../tests/testsCore/README.md#web-environment-for-calling-tests).
+No calling-service deployment or backend-secret changes are required.
 
 ## Test-service configuration
 
@@ -262,3 +284,12 @@ instrumentation:
 ```bash
 python3 -B -m unittest discover -s scripts/qa/android-ui -p 'test_*.py'
 ```
+
+### Device installation failures
+
+Before sharding, setup installs Wire, the test APK and required Test Services on each
+selected device. Devices whose setup fails are excluded from `DEVICE_LIST` and
+`DEVICE_COUNT`; tests are distributed across the remaining devices. No ready devices
+stops execution. If the remaining tests pass, the job succeeds and the Wire notification
+warns how many devices ran and which models were excluded. Test failures still fail the job. Installation
+errors remain in the setup step logs. Optional Orchestrator behavior is unchanged.

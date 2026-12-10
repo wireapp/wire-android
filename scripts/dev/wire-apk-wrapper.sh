@@ -119,13 +119,13 @@ prompt_for_passwords() {
     if [ "$SIGN_APK" = true ]; then
         if [ -z "$KEYSTORE_PASSWORD" ]; then
             echo -n "Enter keystore password: "
-            read -s KEYSTORE_PASSWORD
+            read -rs KEYSTORE_PASSWORD
             echo
         fi
         
         if [ -z "$KEY_PASSWORD" ]; then
             echo -n "Enter key password (press Enter if same as keystore password): "
-            read -s KEY_PASSWORD
+            read -rs KEY_PASSWORD
             echo
             if [ -z "$KEY_PASSWORD" ]; then
                 KEY_PASSWORD="$KEYSTORE_PASSWORD"
@@ -150,12 +150,15 @@ validate_apk_integrity() {
     fi
     
     # Create temporary directory for validation
+    # shellcheck disable=SC2155 # A mktemp failure never stopped the script; splitting the line would make it fatal under set -e.
     local temp_dir=$(mktemp -d)
     
     # Compare DEX file count
     print_status "Comparing DEX file count..."
-    local original_dex_count=$(unzip -l "$original_apk" 2>/dev/null | grep "\.dex$" | wc -l | tr -d ' ')
-    local wrapped_dex_count=$(unzip -l "$wrapped_apk" 2>/dev/null | grep "\.dex$" | wc -l | tr -d ' ')
+    # grep -c prints 0 and exits 1 when nothing matches; || true keeps that non-fatal under set -e.
+    local original_dex_count wrapped_dex_count
+    original_dex_count=$(unzip -l "$original_apk" 2>/dev/null | grep -c "\.dex$") || true
+    wrapped_dex_count=$(unzip -l "$wrapped_apk" 2>/dev/null | grep -c "\.dex$") || true
     
     echo "Original APK DEX files: $original_dex_count"
     echo "Wrapped APK DEX files:  $wrapped_dex_count"
@@ -171,8 +174,9 @@ validate_apk_integrity() {
     print_status "Comparing DEX file sizes..."
     
     # Get DEX file sizes from both APKs
-    local original_dex_size=$(unzip -l "$original_apk" 2>/dev/null | grep "\.dex$" | awk '{total += $1} END {print total+0}')
-    local wrapped_dex_size=$(unzip -l "$wrapped_apk" 2>/dev/null | grep "\.dex$" | awk '{total += $1} END {print total+0}')
+    local original_dex_size wrapped_dex_size
+    original_dex_size=$(unzip -l "$original_apk" 2>/dev/null | grep "\.dex$" | awk '{total += $1} END {print total+0}')
+    wrapped_dex_size=$(unzip -l "$wrapped_apk" 2>/dev/null | grep "\.dex$" | awk '{total += $1} END {print total+0}')
     
     echo "Original APK DEX size: $original_dex_size bytes"
     echo "Wrapped APK DEX size:  $wrapped_dex_size bytes"
@@ -200,19 +204,20 @@ validate_apk_integrity() {
         print_status "Comparing class counts using dexdump..."
         
         # Extract first DEX file from each APK for comparison
+        local orig_class_count wrap_class_count
         unzip -j "$original_apk" "classes.dex" -d "$temp_dir" 2>/dev/null || true
         if [ -f "$temp_dir/classes.dex" ]; then
-            local orig_class_count=$(dexdump -f "$temp_dir/classes.dex" 2>/dev/null | grep -c "^Class descriptor" || echo "N/A")
+            orig_class_count=$(dexdump -f "$temp_dir/classes.dex" 2>/dev/null | grep -c "^Class descriptor" || echo "N/A")
             mv "$temp_dir/classes.dex" "$temp_dir/original_classes.dex"
         else
-            local orig_class_count="N/A"
+            orig_class_count="N/A"
         fi
         
         unzip -j "$wrapped_apk" "classes.dex" -d "$temp_dir" 2>/dev/null || true
         if [ -f "$temp_dir/classes.dex" ]; then
-            local wrap_class_count=$(dexdump -f "$temp_dir/classes.dex" 2>/dev/null | grep -c "^Class descriptor" || echo "N/A")
+            wrap_class_count=$(dexdump -f "$temp_dir/classes.dex" 2>/dev/null | grep -c "^Class descriptor" || echo "N/A")
         else
-            local wrap_class_count="N/A"
+            wrap_class_count="N/A"
         fi
         
         echo "Original APK classes (main DEX): $orig_class_count"
@@ -242,7 +247,8 @@ validate_apk_integrity() {
         fi
         
         if [ -f "$temp_dir/original_manifest.txt" ] && [ -f "$temp_dir/wrapped_manifest.txt" ]; then
-            local manifest_diff=$(diff "$temp_dir/original_manifest.txt" "$temp_dir/wrapped_manifest.txt" | wc -l | tr -d ' ')
+            local manifest_diff
+            manifest_diff=$(diff "$temp_dir/original_manifest.txt" "$temp_dir/wrapped_manifest.txt" | wc -l | tr -d ' ')
             
             if [ "$manifest_diff" -eq 0 ]; then
                 print_status "Manifest files are identical ✓"
@@ -264,8 +270,9 @@ validate_apk_integrity() {
     
     # Compare file entry counts
     print_status "Comparing file entry counts..."
-    local original_entries=$(unzip -l "$original_apk" 2>/dev/null | tail -1 | awk '{print $2}')
-    local wrapped_entries=$(unzip -l "$wrapped_apk" 2>/dev/null | tail -1 | awk '{print $2}')
+    local original_entries wrapped_entries
+    original_entries=$(unzip -l "$original_apk" 2>/dev/null | tail -1 | awk '{print $2}')
+    wrapped_entries=$(unzip -l "$wrapped_apk" 2>/dev/null | tail -1 | awk '{print $2}')
     
     echo "Original APK entries: $original_entries"
     echo "Wrapped APK entries:  $wrapped_entries"
@@ -284,8 +291,9 @@ validate_apk_integrity() {
     # Check for critical components
     print_status "Checking for critical APK components..."
     
-    local has_manifest_original=$(unzip -l "$original_apk" 2>/dev/null | grep -c "AndroidManifest.xml")
-    local has_manifest_wrapped=$(unzip -l "$wrapped_apk" 2>/dev/null | grep -c "AndroidManifest.xml")
+    local has_manifest_original has_manifest_wrapped
+    has_manifest_original=$(unzip -l "$original_apk" 2>/dev/null | grep -c "AndroidManifest.xml") || true
+    has_manifest_wrapped=$(unzip -l "$wrapped_apk" 2>/dev/null | grep -c "AndroidManifest.xml") || true
     
     if [ "$has_manifest_original" -eq "$has_manifest_wrapped" ] && [ "$has_manifest_wrapped" -gt 0 ]; then
         print_status "AndroidManifest.xml present ✓"
@@ -293,8 +301,9 @@ validate_apk_integrity() {
         print_error "AndroidManifest.xml missing or count mismatch"
     fi
     
-    local has_resources_original=$(unzip -l "$original_apk" 2>/dev/null | grep -c "resources.arsc")
-    local has_resources_wrapped=$(unzip -l "$wrapped_apk" 2>/dev/null | grep -c "resources.arsc")
+    local has_resources_original has_resources_wrapped
+    has_resources_original=$(unzip -l "$original_apk" 2>/dev/null | grep -c "resources.arsc") || true
+    has_resources_wrapped=$(unzip -l "$wrapped_apk" 2>/dev/null | grep -c "resources.arsc") || true
     
     if [ "$has_resources_original" -eq "$has_resources_wrapped" ]; then
         print_status "Resources structure preserved ✓"
@@ -335,15 +344,10 @@ sign_apk() {
         apksigner sign --ks "$KEYSTORE_PATH" --ks-key-alias "$KEY_ALIAS" --ks-pass pass:"$KEYSTORE_PASSWORD" --key-pass pass:"$KEY_PASSWORD" --out "$signed_apk" "$unsigned_apk"
     fi
     
-    if [ $? -eq 0 ]; then
-        print_status "APK signed successfully: $signed_apk"
-        
-        # Verify the signature
-        apksigner verify "$signed_apk" && print_status "APK signature verified"
-    else
-        print_error "Failed to sign APK"
-        exit 1
-    fi
+    print_status "APK signed successfully: $signed_apk"
+    
+    # Verify the signature
+    apksigner verify "$signed_apk" && print_status "APK signature verified"
 }
 
 # Function to show usage
@@ -433,11 +437,6 @@ main() {
     print_status "Step 1: Decompiling APK with apktool..."
     apktool d "$APK_FILE" -o "$WORK_DIR"
     
-    if [ $? -ne 0 ]; then
-        print_error "Failed to decompile APK"
-        exit 1
-    fi
-    
     # Step 2: Check if smali and smali_classes2 directories exist
     SMALI_DIR="$WORK_DIR/smali"
     SMALI_CLASSES2_DIR="$WORK_DIR/smali_classes2"
@@ -470,21 +469,11 @@ main() {
     # Move the wire directory
     mv "$WIRE_SMALI_DIR" "$WIRE_SMALI_CLASSES2_DIR"
     
-    if [ $? -ne 0 ]; then
-        print_error "Failed to move com/wire directory"
-        exit 1
-    fi
-    
     print_status "Successfully moved com/wire to smali_classes2"
     
     # Step 4: Rebuild APK
     print_status "Step 3: Rebuilding APK..."
     apktool b "$WORK_DIR" -o "$OUTPUT_APK"
-    
-    if [ $? -ne 0 ]; then
-        print_error "Failed to rebuild APK"
-        exit 1
-    fi
     
     # Step 5: Validate APK integrity
     validate_apk_integrity "$APK_FILE" "$OUTPUT_APK"

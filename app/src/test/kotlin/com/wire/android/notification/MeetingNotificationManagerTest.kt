@@ -155,15 +155,15 @@ class MeetingNotificationManagerTest {
 
     @Test
     fun givenAwayAccount_whenPostingEventsAndReminders_thenSuppressOnlyThatAccount() = runTest {
-        assertNotificationsSuppressedOnlyForAccount(UserAvailabilityStatus.AWAY)
+        assertNotificationsForAccountStatus(UserAvailabilityStatus.AWAY, suppressed = true)
     }
 
     @Test
-    fun givenBusyAccount_whenPostingEventsAndReminders_thenSuppressOnlyThatAccount() = runTest {
-        assertNotificationsSuppressedOnlyForAccount(UserAvailabilityStatus.BUSY)
+    fun givenBusyAccount_whenPostingEventsAndReminders_thenNotifyBothAccounts() = runTest {
+        assertNotificationsForAccountStatus(UserAvailabilityStatus.BUSY, suppressed = false)
     }
 
-    private suspend fun assertNotificationsSuppressedOnlyForAccount(status: UserAvailabilityStatus) {
+    private suspend fun assertNotificationsForAccountStatus(status: UserAvailabilityStatus, suppressed: Boolean) {
         val (arrangement, manager) = Arrangement()
             .withGrantedNotificationPermission()
             .withBuiltNotifications()
@@ -195,13 +195,13 @@ class MeetingNotificationManagerTest {
         manager.handleNotifications(events, user1)
         manager.showReminder(reminder, user1)
 
-        verify(exactly = 0) { arrangement.builder.build(any(), any()) }
-        verify(exactly = 0) { arrangement.builder.buildReminder(any(), any()) }
-        assertEquals(0, arrangement.platform.activeNotifications.size)
+        verify(exactly = if (suppressed) 0 else events.size) { arrangement.builder.build(any(), any()) }
+        verify(exactly = if (suppressed) 0 else 1) { arrangement.builder.buildReminder(any(), any()) }
+        assertEquals(if (suppressed) 0 else 4, arrangement.platform.activeNotifications.size)
 
         manager.handleNotifications(events, user2)
         manager.showReminder(reminder, user2)
-        assertEquals(4, arrangement.platform.activeNotifications.size)
+        assertEquals(if (suppressed) 4 else 8, arrangement.platform.activeNotifications.size)
     }
 
     @Test
@@ -214,7 +214,7 @@ class MeetingNotificationManagerTest {
         val expectedNotificationCounts = listOf(
             UserAvailabilityStatus.AVAILABLE to 2,
             UserAvailabilityStatus.AWAY to 0,
-            UserAvailabilityStatus.BUSY to 0,
+            UserAvailabilityStatus.BUSY to 2,
             UserAvailabilityStatus.NONE to 2,
         )
         for ((status, expectedCount) in expectedNotificationCounts) {

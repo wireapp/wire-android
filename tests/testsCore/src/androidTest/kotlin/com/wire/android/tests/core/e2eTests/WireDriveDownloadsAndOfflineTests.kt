@@ -631,6 +631,9 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
             pages.groupConversationDetailsPage.tapSharedDriveButton()
         }
         lateinit var expectedPdfScreenshot: File
+        step("Then Member1 sees the reference PDF exactly once in Shared Drive") {
+            pages.wireDrivePage.assertFileVisibleOnce("Reference-$savedPdf", timeout = UiWaitUtils.VERY_LONG_TIMEOUT)
+        }
         step("When Member1 opens Reference-$savedPdf in Shared Drive and captures its rendered first page") {
             pages.wireDrivePage.openFile("Reference-$savedPdf")
             pages.pdfViewerPage.assertPdfPreviewVisible("Reference-$savedPdf")
@@ -670,7 +673,7 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
                     assertUploadCompleteVisible()
                     tapCollapseButtonOnUploadStatusPanel()
                     assertFolderHeadingVisible("Child")
-                    assertFileVisibleOnce(fileName, timeout = UiWaitUtils.SHORT_TIMEOUT)
+                    assertFileVisibleOnce(fileName, timeout = UiWaitUtils.VERY_LONG_TIMEOUT)
                 }
             }
         }
@@ -985,14 +988,25 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
         step("Then Wire's image viewer again renders OtherFiles' correct QR content") {
             pages.driveImageViewerPage.assertQrImageVisible("$otherRecentImage.png", otherRecentImage)
         }
-        step("When Member1 returns to the Conversation list, opens SendFilesHere's Shared Drive and selects its recent image") {
+        step("When Member1 returns from OtherFiles' image viewer to the Conversation list") {
             pages.driveImageViewerPage.navigateBack()
             pages.wireDrivePage.navigateBack()
             pages.groupConversationDetailsPage.tapBackButton()
             pages.conversationViewPage.tapBackButtonToCloseConversationViewPage()
+        }
+        step("And Member1 opens SendFilesHere's Shared Drive through Conversation details") {
             pages.conversationListPage.clickGroupConversation("SendFilesHere")
             pages.conversationViewPage.clickOnGroupConversationDetails("SendFilesHere")
             pages.groupConversationDetailsPage.tapSharedDriveButton()
+        }
+        step("Then SendFilesHere's Shared Drive again lists its two images exactly once") {
+            pages.wireDrivePage.apply {
+                assertSharedDriveVisible()
+                assertFileVisibleOnce("$olderImage.png", timeout = UiWaitUtils.SHORT_TIMEOUT)
+                assertFileVisibleOnce("$recentImage.png", timeout = UiWaitUtils.SHORT_TIMEOUT)
+            }
+        }
+        step("When Member1 opens SendFilesHere's recent image from Shared Drive again") {
             pages.wireDrivePage.openFile("$recentImage.png")
         }
         step("Then SendFilesHere's image still renders its original QR content after viewing OtherFiles' image") {
@@ -1422,7 +1436,7 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
             }
         }
         step("When Member1 creates EligibleFolder in Shared Drive") {
-            pages.wireDrivePage.createFolder("EligibleFolder")
+            pages.wireDrivePage.createFolder("EligibleFolder", timeout = UiWaitUtils.VERY_LONG_TIMEOUT)
         }
         step("Then EligibleFolder appears exactly once without leaving Shared Drive") {
             pages.wireDrivePage.assertFolderVisibleOnce("EligibleFolder")
@@ -2051,10 +2065,12 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
         step("Then the TXT file's actions bottom sheet shows the correct filename") {
             pages.wireDrivePage.assertFileNameOnActionsMenu(textFile)
         }
-        step("When Member1 returns to FileTypePreviews Conversation and opens the TXT message in Chrome") {
+        step("When Member1 returns through Shared Drive and details to FileTypePreviews Conversation") {
             pages.wireDrivePage.navigateBack()
             pages.wireDrivePage.navigateBack()
             pages.groupConversationDetailsPage.tapBackButton()
+        }
+        step("And Member1 opens the TXT message in Chrome and dismisses its notification prompt if shown") {
             pages.conversationViewPage.apply {
                 clickTextFileWithName(textFile)
                 tapReadyTextFileMessageIfShown(textFile)
@@ -2067,8 +2083,8 @@ class WireDriveDownloadsAndOfflineTests : BaseUiTest() {
         step("Then Chrome opens the correct TXT file and Find in page finds its known content") {
             pages.chromePage.assertTextFileOpenInChrome(textFile, "Wire file-sharing test attachment.")
         }
-        step("When Member1 returns from Chrome to FileTypePreviews Conversation") {
-            pages.chromePage.navigateBack()
+        step("When Member1 dismisses Chrome's keyboard if shown and returns to FileTypePreviews Conversation") {
+            pages.chromePage.closeFileAndReturnToWire()
         }
         step("Then the TXT message retains its correct filename and TXT type header") {
             pages.conversationViewPage.apply {

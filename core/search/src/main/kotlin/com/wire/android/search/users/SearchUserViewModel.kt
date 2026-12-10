@@ -42,7 +42,6 @@ import com.wire.kalium.logic.feature.search.RefreshContactStatusesUseCase
 import com.wire.kalium.logic.feature.search.SearchUserResult
 import com.wire.kalium.logic.feature.search.SearchUsersByHandleUseCase
 import com.wire.kalium.logic.feature.search.SearchUsersByNameUseCase
-import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -75,7 +74,6 @@ class SearchUserViewModel @AssistedInject constructor(
     private val validateEmail: ValidateEmailUseCase,
     private val refreshContactStatuses: RefreshContactStatusesUseCase,
     private val isFederationSearchAllowed: IsFederationSearchAllowedUseCase,
-    private val kaliumConfigs: KaliumConfigs,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -116,10 +114,10 @@ class SearchUserViewModel @AssistedInject constructor(
                     channelFlow {
                         val results = searchResult.connected + searchResult.notConnected
                         val freshStatuses = results
-                            .filter { kaliumConfigs.pendingConnections && it.contactStatus != null }
+                            .filter { it.contactStatus != null }
                             .associate { it.id to it.contactStatus }
                         // Keep visible statuses while refreshing, but only fresh results count as fetched this time.
-                        val statuses = if (kaliumConfigs.pendingConnections) state.contactStatuses.toMutableMap() else mutableMapOf()
+                        val statuses = state.contactStatuses.toMutableMap()
                         statuses.putAll(freshStatuses)
                         val fetched = freshStatuses.keys.toMutableSet()
                         selectedContactsFlow.collectLatest { selectedContacts ->
@@ -128,7 +126,7 @@ class SearchUserViewModel @AssistedInject constructor(
                                 .withContactStatuses(ids.associateWith { statuses[it] })
                             send(requestGeneration to resultState())
                             val missing = ids - fetched
-                            if (kaliumConfigs.pendingConnections && missing.isNotEmpty()) {
+                            if (missing.isNotEmpty()) {
                                 val refreshed = refreshContactStatuses(missing)
                                 statuses.putAll(refreshed)
                                 fetched.addAll(missing)
@@ -146,7 +144,6 @@ class SearchUserViewModel @AssistedInject constructor(
     }
 
     fun onForeground() {
-        if (!kaliumConfigs.pendingConnections) return
         if (enteredForeground) {
             generation++
             refreshEpoch.value++
@@ -155,7 +152,6 @@ class SearchUserViewModel @AssistedInject constructor(
     }
 
     fun onBackground() {
-        if (!kaliumConfigs.pendingConnections) return
         // In-flight work must not publish after this screen leaves the foreground.
         generation++
     }

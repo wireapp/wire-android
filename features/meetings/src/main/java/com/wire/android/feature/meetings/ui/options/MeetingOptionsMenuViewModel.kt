@@ -40,7 +40,6 @@ import com.wire.kalium.logic.feature.meeting.DeleteMeetingForEveryoneUseCase
 import com.wire.kalium.logic.feature.meeting.DeleteMeetingForMeUseCase
 import com.wire.kalium.logic.feature.meeting.ObserveMeetingOccurrenceUseCase
 import com.wire.kalium.logic.feature.user.ObserveIsMeetingsEnabledUseCase
-import dev.zacsweers.metro.Named
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -88,7 +87,6 @@ class MeetingOptionsMenuViewModelImpl @Inject constructor(
     private val deleteMeetingForMeUseCase: DeleteMeetingForMeUseCase,
     private val observeActiveCallsUseCase: ObserveActiveCallsUseCase,
     private val observeIsMeetingsEnabledUseCase: ObserveIsMeetingsEnabledUseCase,
-    @Named("meetingsGuestsLinksEnabled") private val meetingsGuestsLinksEnabled: Boolean,
 ) : MeetingOptionsMenuViewModel, ActionsViewModel<MeetingOptionsMenuViewAction>() {
     private val stateFlow: ConcurrentHashMap<String, StateFlow<MeetingOptionsMenuState>> = ConcurrentHashMap()
     override val deleteMeetingDialogState: VisibilityState<DeleteMeetingDialogState> by mutableStateOf(VisibilityState())
@@ -99,7 +97,8 @@ class MeetingOptionsMenuViewModelImpl @Inject constructor(
                 combine(
                     observeMeetingOccurrenceUseCase.invoke(occurrenceId),
                     observeIsMeetingsEnabledUseCase.observeGuestLinkSharingEnabled(),
-                ) { occurrence, guestLinkSharingEnabled ->
+                    observeIsMeetingsEnabledUseCase(),
+                ) { occurrence, guestLinkSharingEnabled, meetingsEnabled ->
                     occurrence?.let {
                         val hasEnded = it.occurrenceEndTime < currentTimeProvider()
                         MeetingOptionsMenuState.Meeting(
@@ -108,8 +107,8 @@ class MeetingOptionsMenuViewModelImpl @Inject constructor(
                             title = it.meeting.title,
                             selfRole = it.selfRole.toItemSelfRole(),
                             meetingLinkEnabled = it.selfRole == MeetingOccurrence.SelfRole.Creator &&
-                                meetingsGuestsLinksEnabled && guestLinkSharingEnabled && !hasEnded,
-                            editMeetingEnabled = it.selfRole == MeetingOccurrence.SelfRole.Creator && !hasEnded,
+                                guestLinkSharingEnabled && !hasEnded,
+                            editMeetingEnabled = meetingsEnabled && it.selfRole == MeetingOccurrence.SelfRole.Creator && !hasEnded,
                             deleteOption = when (it.selfRole) {
                                 MeetingOccurrence.SelfRole.Creator -> MeetingOptionsMenuState.Meeting.DeleteOption.ForEveryone
                                 MeetingOccurrence.SelfRole.Member -> MeetingOptionsMenuState.Meeting.DeleteOption.ForMe
@@ -128,38 +127,43 @@ class MeetingOptionsMenuViewModelImpl @Inject constructor(
     }
 
     override fun deleteMeetingForEveryone(meetingId: MeetingId, meetingTitle: String) {
-        viewModelScope.launch {
-            deleteMeetingDialogState.update { it.copy(loading = true) }
-            when (deleteMeetingForEveryoneUseCase.invoke(meetingId = meetingId)) {
-                is DeleteMeetingForEveryoneUseCase.Result.Success -> {
-                    UIText.StringResource(R.string.meeting_deleted_success, meetingTitle).asSnackBarMessage()
-                }
-
-                is DeleteMeetingForEveryoneUseCase.Result.Failure -> {
-                    UIText.StringResource(R.string.meeting_deleted_failure, meetingTitle).asSnackBarMessage()
-                }
-            }.let {
-                sendAction(MeetingOptionsMenuViewAction.Message(it))
+        performDelete(meetingTitle) {
+            when (deleteMeetingForEveryoneUseCase(meetingId)) {
+                DeleteMeetingForEveryoneUseCase.Result.Success -> null
+                is DeleteMeetingForEveryoneUseCase.Result.Failure.CleanupFailed -> DeleteMeetingError.CleanupFailed
+                DeleteMeetingForEveryoneUseCase.Result.Failure.NotAllowed -> DeleteMeetingError.NotAllowed
+                is DeleteMeetingForEveryoneUseCase.Result.Failure.Other -> DeleteMeetingError.DeleteFailed
             }
-            deleteMeetingDialogState.dismiss()
         }
     }
 
     override fun deleteMeetingForMe(meetingId: MeetingId, meetingTitle: String) {
-        viewModelScope.launch {
-            deleteMeetingDialogState.update { it.copy(loading = true) }
-            when (deleteMeetingForMeUseCase.invoke(meetingId = meetingId)) {
-                is DeleteMeetingForMeUseCase.Result.Success -> {
-                    UIText.StringResource(R.string.meeting_deleted_success, meetingTitle).asSnackBarMessage()
-                }
-
-                is DeleteMeetingForMeUseCase.Result.Failure -> {
-                    UIText.StringResource(R.string.meeting_deleted_failure, meetingTitle).asSnackBarMessage()
-                }
-            }.let {
-                sendAction(MeetingOptionsMenuViewAction.Message(it))
+        performDelete(meetingTitle) {
+            when (deleteMeetingForMeUseCase(meetingId)) {
+                DeleteMeetingForMeUseCase.Result.Success -> null
+                is DeleteMeetingForMeUseCase.Result.Failure.CleanupFailed -> DeleteMeetingError.CleanupFailed
+                is DeleteMeetingForMeUseCase.Result.Failure.Other -> DeleteMeetingError.LeaveFailed
             }
-            deleteMeetingDialogState.dismiss()
+        }
+    }
+
+    private fun performDelete(meetingTitle: String, delete: suspend () -> DeleteMeetingError?) {
+        val dialogState = deleteMeetingDialogState.savedState
+        if (dialogState?.loading == true || dialogState?.error?.retryable == false) return
+        deleteMeetingDialogState.update { it.copy(loading = true, error = null) }
+        viewModelScope.launch {
+            val error = delete()
+            if (error == null) {
+                deleteMeetingDialogState.update { it.copy(loading = false) }
+                deleteMeetingDialogState.dismiss()
+                sendAction(
+                    MeetingOptionsMenuViewAction.Message(
+                        UIText.StringResource(R.string.meeting_deleted_success, meetingTitle).asSnackBarMessage()
+                    )
+                )
+            } else {
+                deleteMeetingDialogState.update { it.copy(loading = false, error = error) }
+            }
         }
     }
 

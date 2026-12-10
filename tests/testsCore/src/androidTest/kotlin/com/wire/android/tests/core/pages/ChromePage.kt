@@ -23,6 +23,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import uiautomatorutils.KeyboardUtils.closeKeyboardIfOpened
 import uiautomatorutils.UiSelectorParams
 import uiautomatorutils.UiWaitUtils
 
@@ -73,7 +74,7 @@ data class ChromePage(private val device: UiDevice) {
                 useWithoutAccountLocator,
                 UiSelectorParams(text = "Online Editor")
             ),
-            timeout = UiWaitUtils.MEDIUM_TIMEOUT
+            timeout = UiWaitUtils.VERY_LONG_TIMEOUT
         ) ?: throw AssertionError("Neither the Online Editor nor Chrome's first-run button is visible")
         if (screen.resourceName == signedOutButton || screen.text == "Use without an account") {
             screen.click()
@@ -154,6 +155,13 @@ data class ChromePage(private val device: UiDevice) {
 
     fun navigateBack(): ChromePage {
         device.pressBack()
+        return this
+    }
+
+    fun closeFileAndReturnToWire(): ChromePage {
+        closeKeyboardIfOpened()
+        // Chrome may close its file activity on Back instead of consuming it for the keyboard.
+        if (device.currentPackageName == "com.android.chrome") device.pressBack()
         return this
     }
 

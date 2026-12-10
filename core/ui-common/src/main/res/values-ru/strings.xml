@@ -44,6 +44,7 @@
     <string name="connection_request_accepted">Запрос на добавление принят</string>
     <string name="connection_request_ignore_error">Запрос на добавление не может быть проигнорирован</string>
     <string name="error_unblocking_user">Пользователь не может быть разблокирован</string>
+    <string name="unblocking_user_success">%s разблокирован</string>
     <string name="conversation_viewer_access_banner">Доступ для просмотра: вы не можете загружать или редактировать файлы.</string>
     <string name="content_description_close_button">Закрыть</string>
     <string name="content_description_close">Закрыть</string>

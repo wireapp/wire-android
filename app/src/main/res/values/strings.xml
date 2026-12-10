@@ -1035,7 +1035,6 @@
     <string name="conversation_on_file_downloaded">The file %s was saved successfully to the Downloads folder</string>
     <string name="error_blocking_user">User could not be blocked</string>
     <string name="blocking_user_success">%s blocked</string>
-    <string name="unblocking_user_success">%s unblocked</string>
     <string name="conversation_removed_success">“%s” removed</string>
     <string name="conversation_removed_locally_success">“%s” deleted for me</string>
     <string name="leave_conversation_error">There was an error while leaving conversation</string>

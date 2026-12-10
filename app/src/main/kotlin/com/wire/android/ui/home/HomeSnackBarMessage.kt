@@ -41,7 +41,7 @@ sealed class HomeSnackBarMessage(override val uiText: UIText) : SnackBarMessage 
     data class BlockingUserOperationSuccess(val userName: String) :
         HomeSnackBarMessage(UIText.StringResource(R.string.blocking_user_success, userName))
     data class UnblockingUserOperationSuccess(val userName: String) :
-        HomeSnackBarMessage(UIText.StringResource(R.string.unblocking_user_success, userName))
+        HomeSnackBarMessage(UIText.StringResource(commonR.string.unblocking_user_success, userName))
 
     data object UnblockingUserOperationError : HomeSnackBarMessage(UIText.StringResource(commonR.string.error_unblocking_user))
     data class DeletedConversationGroupSuccess(val groupName: String) : HomeSnackBarMessage(

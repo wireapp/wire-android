@@ -836,6 +836,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.OPEN,
                     NodeBottomSheetAction.SHARE,
                     NodeBottomSheetAction.REMOVE_OFFLINE_ACCESS,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )

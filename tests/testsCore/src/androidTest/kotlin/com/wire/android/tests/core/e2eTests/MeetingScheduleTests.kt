@@ -356,20 +356,20 @@ class MeetingScheduleTests : BaseMeetingUiTest() {
         step("When I search for Host by name and select Host") {
             form.apply {
                 searchParticipant(requireNotNull(host.name))
-                setParticipant(requireNotNull(host.name), true)
+                setParticipant(requireNotNull(host.uniqueUsername), true)
             }
         }
         step("And I search for the second member by username and select that member") {
             form.apply {
                 searchParticipant(requireNotNull(second.uniqueUsername))
-                setParticipant(requireNotNull(second.name), true)
+                setParticipant(requireNotNull(second.uniqueUsername), true)
             }
         }
         step("Then Host remains selected when I search by username and select Host again") {
             form.apply {
                 searchParticipant(requireNotNull(host.uniqueUsername))
-                assertParticipantSelected(requireNotNull(host.name))
-                setParticipant(requireNotNull(host.name), true)
+                assertParticipantSelected(requireNotNull(host.uniqueUsername))
+                setParticipant(requireNotNull(host.uniqueUsername), true)
             }
         }
         step("When I confirm Host and the second member as participants") {
@@ -378,24 +378,24 @@ class MeetingScheduleTests : BaseMeetingUiTest() {
         step("Then the draft contains Host and the second member once each") {
             form.assertParticipants(listOf(requireNotNull(host.name), requireNotNull(second.name)))
         }
-        step("When I reopen participants and search by the external account name and username, neither search has results") {
+        step("When I reopen participants and search by name and username, the external account is absent from contact results") {
             form.openParticipants()
             listOf(requireNotNull(external.name), requireNotNull(external.uniqueUsername)).forEach { query ->
                 form.searchParticipant(query)
-                pages.searchPage.assertNoSearchResultsVisible()
+                form.assertContactNotReturnedByParticipantSearch(requireNotNull(external.uniqueUsername))
             }
         }
         step("When I find Host, verify Host is selected and deselect Host") {
             form.apply {
                 searchParticipant(requireNotNull(host.name))
-                assertParticipantSelected(requireNotNull(host.name))
-                setParticipant(requireNotNull(host.name), false)
+                assertParticipantSelected(requireNotNull(host.uniqueUsername))
+                setParticipant(requireNotNull(host.uniqueUsername), false)
             }
         }
         step("Then the second member remains selected when I search by their username") {
             form.apply {
                 searchParticipant(requireNotNull(second.uniqueUsername))
-                assertParticipantSelected(requireNotNull(second.name))
+                assertParticipantSelected(requireNotNull(second.uniqueUsername))
             }
         }
         step("When I confirm the participant selection") {

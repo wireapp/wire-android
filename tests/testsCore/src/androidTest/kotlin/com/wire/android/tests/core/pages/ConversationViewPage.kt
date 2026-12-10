@@ -30,6 +30,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.UiScrollable
 import androidx.test.uiautomator.UiSelector
+import androidx.test.uiautomator.Until
 import junit.framework.TestCase.assertFalse
 import org.junit.Assert
 import uiautomatorutils.UiSelectorParams
@@ -121,6 +122,7 @@ data class ConversationViewPage(private val device: UiDevice) {
     private val backButton = UiSelectorParams(description = "Go back to conversation list")
 
     private val conversationOptionsButton = UiSelectorParams(description = "Open conversation options")
+    private val closeConversationDetailsButton = By.desc("Close conversation details")
     private val messageDetailsOption = UiSelectorParams(description = "Open Message Details")
     private val replyOption = UiSelectorParams(description = "Reply to the message")
     private val cancelReplyButton = UiSelectorParams(description = "Cancel message reply")
@@ -1100,7 +1102,10 @@ data class ConversationViewPage(private val device: UiDevice) {
         return this
     }
 
-    fun assertSentMessageIsVisibleInCurrentConversation(message: String): ConversationViewPage {
+    fun assertSentMessageIsVisibleInCurrentConversation(message: String): ConversationViewPage =
+        assertOutgoingTextMessageVisible(message)
+
+    fun assertOutgoingTextMessageVisible(message: String): ConversationViewPage {
         val messageSelector = UiSelectorParams(text = message)
         val messageElement = UiWaitUtils.waitElement(messageSelector)
 
@@ -1486,14 +1491,27 @@ data class ConversationViewPage(private val device: UiDevice) {
     }
 
     fun clickOnGroupConversationDetails(userName: String): ConversationViewPage {
+        val header = By.clickable(true).enabled(true).hasDescendant(By.text(userName))
         UiWaitUtils.waitElement(backButton, timeout = UiWaitUtils.MEDIUM_TIMEOUT)
-        // Tap once: repeating the name after details opens can select its Group Name row.
-        UiWaitUtils.waitElement(conversationDetailsGroup(userName)).click()
-        UiWaitUtils.waitUntilVisibleOrThrow(
-            params = conversationOptionsButton,
-            timeout = UiWaitUtils.MEDIUM_TIMEOUT,
-            errorMessage = "Group conversation details for user '$userName' did not open."
-        )
+
+        val detailsOpened = UiWaitUtils.retryUntilTimeout(UiWaitUtils.MEDIUM_TIMEOUT) {
+            if (device.hasObject(closeConversationDetailsButton)) {
+                return@retryUntilTimeout true
+            }
+            // Only retry on the conversation toolbar. The details screen repeats the name in an editable row.
+            try {
+                val titleButton = findElementOrNull(backButton)?.parent?.findObject(header)
+                    ?: return@retryUntilTimeout false
+                titleButton.click()
+            } catch (_: StaleObjectException) {
+                return@retryUntilTimeout false
+            }
+            device.wait(Until.hasObject(closeConversationDetailsButton), UiWaitUtils.SHORT_WAIT.inWholeMilliseconds)
+        }
+
+        if (!detailsOpened) {
+            throw AssertionError("Group conversation details for user '$userName' did not open.")
+        }
         return this
     }
 

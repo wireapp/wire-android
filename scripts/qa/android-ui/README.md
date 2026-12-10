@@ -59,7 +59,8 @@ toggle; its default managed-pool runs exclude upgrade tests.
 - Leave `oldBuildNumber` empty to automatically select the previous APK,
   or supply a specific old build number.
 - For a category run with upgrades enabled, non-upgrade tests run first on
-  the new APK. The matching upgrade subset runs afterward on one device.
+  the new APK. The matching upgrade subset runs afterward across the ready
+  devices. Upgrade retries and Deflake can use any ready device in the pool.
 - Each upgrade-tagged test starts from the old APK and upgrades to the new APK;
   it must not inherit the upgraded installation from the previous test.
 - When targeting an upgrade test directly by ID, enable `isUpgrade` so both

@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from allure_sanitization import sanitize_allure_payload
-from extract_failed_tests import resolve_test_id
+from extract_failed_tests import normalize_allure_status, resolve_test_id
 from summarize_allure_results import selected_deflake_tests, summarize_results
 
 out_dir = Path(os.environ["OUT_DIR"])
@@ -200,7 +200,8 @@ for attempt, device_dir in attempt_device_dirs:
 
             # Match retries back to the same logical test.
             identity = result_identity(data, fallback=item.stem)
-            status = str(data.get("status") or "").strip().lower()
+            status = normalize_allure_status(data.get("status"))
+            data["status"] = status
             if identity not in first_status:
                 first_status[identity] = status
 

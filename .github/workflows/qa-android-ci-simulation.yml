@@ -20,7 +20,14 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Simulate device setup and verify actual sharding commands
-        run: python3 -m unittest discover -s scripts/qa/android-ui -p 'test_execution_setup.py' -v
-      - name: Verify incomplete coverage and Testiny notifications
-        run: python3 -m unittest discover -s scripts/qa/android-ui -p 'test_build_wire_notification.py' -v
+      - name: Check shell syntax for the changed CI scripts
+        run: |
+          bash -n scripts/qa/android-ui/run_ui_tests.sh
+          bash -n scripts/qa/android-ui/execution_setup.sh
+          bash -n scripts/qa/android-ui/reporting.sh
+      - name: Rehearse WPB-30741 with mocked devices and reporting
+        run: python3 -B -m unittest discover -s scripts/qa/android-ui/rehearsal -v
+      - name: Run existing Android UI CI tests
+        run: python3 -B -m unittest discover -s scripts/qa/android-ui -p 'test_*.py'
+      - name: Run existing release-log tests
+        run: make release-log/check

@@ -7,8 +7,6 @@ import json
 import os
 from pathlib import Path
 
-FAILED_STATUSES = {"failed", "broken", "unknown"}
-
 
 class ResultExtractionError(ValueError):
     """Raised when Allure output cannot prove which tests executed."""
@@ -59,6 +57,11 @@ def resolve_test_id(data: dict) -> str:
     return test_id_from_labels(data) or test_id_from_full_name(data)
 
 
+def normalize_allure_status(value: object) -> str:
+    status = value.strip().lower() if isinstance(value, str) else ""
+    return status if status in {"passed", "failed", "broken", "skipped", "unknown"} else "unknown"
+
+
 def result_dirs(base: Path) -> list[Path]:
     out = []
     # Per-attempt pull -> <serial>/allure-results/*
@@ -69,12 +72,13 @@ def result_dirs(base: Path) -> list[Path]:
     return out
 
 
-def extract_attempt(attempt_dir: Path) -> tuple[set[str], set[str]]:
+def extract_attempt(attempt_dir: Path, pending: set[str] | None = None) -> tuple[set[str], set[str]]:
     if not attempt_dir.is_dir():
         raise ResultExtractionError(f"ATTEMPT_RESULTS_DIR does not exist: {attempt_dir}")
 
     failed = set()
     executed = set()
+    passed = set()
     invalid_files = []
     missing_id_files = []
 
@@ -94,8 +98,11 @@ def extract_attempt(attempt_dir: Path) -> tuple[set[str], set[str]]:
                 missing_id_files.append(str(result_file))
                 continue
             executed.add(test_id)
-            status = data.get("status")
-            if isinstance(status, str) and status.strip().lower() in FAILED_STATUSES:
+            status = normalize_allure_status(data.get("status"))
+            if status == "passed":
+                passed.add(test_id)
+            elif status != "skipped":
+                # Missing or unrecognized outcomes still need a retry.
                 failed.add(test_id)
 
     problems = []
@@ -105,6 +112,9 @@ def extract_attempt(attempt_dir: Path) -> tuple[set[str], set[str]]:
         problems.append(f"result files without test identity: {len(missing_id_files)}")
     if problems:
         raise ResultExtractionError("; ".join(problems))
+    if pending is not None:
+        # A partial pull only clears cases with a confirmed pass and no failing result.
+        failed = pending - (passed - failed)
     return executed, failed
 
 
@@ -120,9 +130,11 @@ def main() -> None:
     attempt_dir = Path(os.environ["ATTEMPT_RESULTS_DIR"])
     failed_output = Path(os.environ["FAILED_TESTS_FILE"])
     executed_output = Path(os.environ["EXECUTED_TESTS_FILE"])
+    pending_path = os.environ.get("PENDING_TESTS_FILE")
 
     try:
-        executed, failed = extract_attempt(attempt_dir)
+        pending = set(Path(pending_path).read_text(encoding="utf-8").splitlines()) if pending_path else None
+        executed, failed = extract_attempt(attempt_dir, pending)
     except ResultExtractionError as error:
         raise SystemExit(f"ERROR: {error}") from error
 

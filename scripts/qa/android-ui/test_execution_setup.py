@@ -68,7 +68,7 @@ elif args[:2] == ["pull", "/sdcard/googletest/test_outputfiles/allure-results"]:
                 env.update(line.split("=", 1) for line in (root / "env").read_text().splitlines())
                 env.update(RUNNER_TEMP=str(root), RERUN_FAILED_ENABLED="false", TESTINY_RUN_NAME="",
                            RESOLVED_CATEGORY="simulation", RESOLVED_TESTCASE_ID="",
-                           INITIAL_FAILED_TESTS_FILE="", APP_APK_BEFORE_ATTEMPT="",
+                           INITIAL_FAILED_TESTS_FILE="",
                            GITHUB_STEP_SUMMARY=str(root / "summary"))
                 result = subprocess.run(["bash", str(SCRIPT.with_name("run_ui_tests.sh"))],
                                         env=env, cwd=SCRIPT.parents[3], capture_output=True, text=True)

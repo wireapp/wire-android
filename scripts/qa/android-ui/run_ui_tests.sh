@@ -6,7 +6,6 @@ set -euo pipefail
 # per-device test list so the workflow, not Android sharding, controls which
 # leftover failures execute.
 : "${DEVICE_LIST:?DEVICE_LIST missing}"
-: "${DEVICE_COUNT:?DEVICE_COUNT missing}"
 : "${APP_ID:?APP_ID missing}"
 : "${TEST_APP_ID:?TEST_APP_ID missing}"
 : "${TEST_APK_PATH:?TEST_APK_PATH missing}"
@@ -102,18 +101,6 @@ LOG_DIR="${RUNNER_TEMP}/instrumentation-logs/$(basename "${ALLURE_RESULTS_ROOT}"
 STATE_DIR="${RETRY_STATE_DIR:-${RUNNER_TEMP}/retry-state}"
 mkdir -p "${LOG_DIR}" "${STATE_DIR}" "${ALLURE_RESULTS_ROOT}"
 
-read -ra DEVICES <<< "${DEVICE_LIST}"
-RETRY_DEVICES=("${DEVICES[@]}")
-
-DEVICE_SDKS=()
-for serial in "${DEVICES[@]}"; do
-  sdk="$(adb -s "${serial}" shell getprop ro.build.version.sdk | tr -d '\r\n')"
-  [[ "${sdk}" =~ ^[0-9]+$ ]] || { echo "ERROR: Cannot read Android SDK for ${serial}."; exit 1; }
-  DEVICE_SDKS+=("${sdk}")
-done
-DEVICE_SDKS_CSV="$(IFS=,; echo "${DEVICE_SDKS[*]}")"
-SDK_REQUIREMENTS_FILE="${STATE_DIR}/test-min-sdk.tsv"
-
 # A minSdk tag may require a newer phone than the normal retry assignment.
 # Read the requirement discovered from the test APK, so new tagged tests need no script changes.
 device_can_run_test() {
@@ -127,11 +114,6 @@ device_can_run_test() {
   done
   return 1
 }
-
-BASE_NUM_SHARDS="${DEVICE_COUNT}"
-if [[ -n "${RESOLVED_TESTCASE_ID:-}" ]]; then
-  BASE_NUM_SHARDS="1"
-fi
 
 normalize_test_list() {
   local src="$1"
@@ -166,15 +148,35 @@ if [[ -n "${INITIAL_FAILED_TESTS_FILE}" ]]; then
     echo "ERROR: INITIAL_FAILED_TESTS_FILE did not contain any tests to execute."
     exit 1
   fi
+
+  # Carry the source cases forward even if device discovery or assignment fails.
+  pending_file="${STATE_DIR}/attempt-1-failed.txt"
+  cp "${NORMALIZED_INITIAL_FAILED_TESTS_FILE}" "${pending_file}"
+  if [[ -n "${GITHUB_ENV:-}" ]]; then
+    {
+      echo "FINAL_FAILED_TESTS_FILE=${pending_file}"
+      echo "FINAL_FAILED_TESTS_COUNT=$(wc -l < "${pending_file}" | tr -d ' ')"
+    } >> "${GITHUB_ENV}"
+  fi
 fi
 
-echo "Selector-mode sharding: numShards=${BASE_NUM_SHARDS}, deviceCount=${DEVICE_COUNT}"
-echo "Retry config: enabled=${RERUN_FAILED_ENABLED}, maxReruns=${MAX_RERUNS}, retryDevices=${RETRY_DEVICES[*]}"
-echo "Allure pull retries: maxAttempts=${MAX_PULL_ATTEMPTS}, baseDelaySec=${PULL_BASE_DELAY_SEC}"
-echo "Retry inline transport: partMaxChars=${INLINE_PART_MAX_CHARS}"
-if [[ -n "${NORMALIZED_INITIAL_FAILED_TESTS_FILE}" ]]; then
-  echo "Manual deflake source list: ${NORMALIZED_INITIAL_FAILED_TESTS_FILE}"
+read -ra prepared_devices <<< "${DEVICE_LIST}"
+DEVICES=()
+DEVICE_SDKS=()
+for serial in "${prepared_devices[@]}"; do
+  if sdk="$(timeout 15s adb -s "${serial}" shell getprop ro.build.version.sdk | tr -d '\r\n')" &&
+    [[ "${sdk}" =~ ^[0-9]+$ ]]; then
+    DEVICES+=("${serial}")
+    DEVICE_SDKS+=("${sdk}")
+  else
+    echo "::warning::Cannot read Android SDK for ${serial}. Excluding it before sharding."
+  fi
+done
+if (( ${#DEVICES[@]} == 0 )); then
+  echo "ERROR: No devices are available for this test phase."
+  exit 1
 fi
+SDK_REQUIREMENTS_FILE="${STATE_DIR}/test-min-sdk.tsv"
 
 declare -a RERUN_INLINE_PARTS=()
 
@@ -185,6 +187,7 @@ extract_failed_ids() {
   ATTEMPT_RESULTS_DIR="${ALLURE_RESULTS_ROOT}/attempt-${attempt}" \
     FAILED_TESTS_FILE="${failed_output}" \
     EXECUTED_TESTS_FILE="${executed_output}" \
+    PENDING_TESTS_FILE="${4:-}" \
     python3 scripts/qa/android-ui/extract_failed_tests.py
 }
 
@@ -259,42 +262,6 @@ count_tests_in_list_file() {
   fi
 
   wc -l < "${list_file}" | tr -d ' '
-}
-
-install_app_before_attempt_if_needed() {
-  local attempt="$1"
-  # The first argument is the attempt number and the remaining arguments are device serials.
-  # shift removes the first argument, so "$@" only contains device serials for the install loop.
-  shift
-  local devices=("$@")
-  local apk_path="${APP_APK_BEFORE_ATTEMPT:-}"
-
-  if [[ -z "${apk_path}" ]]; then
-    return
-  fi
-
-  echo "Installing app APK before attempt ${attempt}: ${apk_path}"
-  for serial in "${devices[@]}"; do
-    adb -s "${serial}" wait-for-device
-    # Upgrade attempts must start from the old APK. Uninstall first because
-    # Android rejects installing an older version over an already-newer app.
-    adb -s "${serial}" uninstall "${APP_ID}" >/dev/null 2>&1 || true
-    if [[ "${apk_path}" == /data/local/tmp/* ]]; then
-      local output
-      output="$(python3 scripts/qa/android-ui/install_apk_xiaomi.py "${serial}" "${APP_ID}" \
-        shell pm install -r -g "${apk_path}" 2>&1 | tr -d '\r' || true)"
-      if [[ "${output}" != *"Success"* ]]; then
-        echo "ERROR: Failed to install app APK on ${serial} from ${apk_path}. Output: ${output:-<empty>}"
-        exit 1
-      fi
-    else
-      if [[ ! -s "${apk_path}" ]]; then
-        echo "ERROR: APP_APK_BEFORE_ATTEMPT does not exist or is empty: ${apk_path}"
-        exit 1
-      fi
-      python3 scripts/qa/android-ui/install_apk_xiaomi.py "${serial}" "${APP_ID}" install -r "${apk_path}" >/dev/null
-    fi
-  done
 }
 
 rerun_list_file_for_device() {
@@ -386,25 +353,11 @@ device_reported_zero_tests() {
   grep -qE 'INSTRUMENTATION_STATUS: numtests=0|OK \(0 tests\)|No tests found' "${log_file}"
 }
 
-# Treat a zero-test attempt as valid only when every device log for that
-# attempt explicitly reported zero tests.
-attempt_reported_zero_tests() {
-  local attempt="$1"
-  shift
-  local devices=("$@")
-  [[ ${#devices[@]} -gt 0 ]] || return 1
-
-  for serial in "${devices[@]}"; do
-    if ! device_reported_zero_tests "${attempt}" "${serial}"; then
-      return 1
-    fi
-  done
-}
-
 pull_allure_results_for_attempt() {
   local attempt="$1"
   shift
   local devices=("$@")
+  local serial pull_failed=0
 
   if [[ ${#devices[@]} -eq 0 ]]; then
     return
@@ -428,6 +381,11 @@ pull_allure_results_for_attempt() {
   }
 
   for serial in "${devices[@]}"; do
+    if [[ ! -f "${LOG_DIR}/attempt-${attempt}-instrument-${serial}.log" ]]; then
+      echo "ERROR: Instrumentation did not start on ${serial}. Skipping its Allure pull."
+      pull_failed=1
+      continue
+    fi
     local device_dir="${attempt_dir}/${serial}"
     local pulled_ok=0
     local pull_try=0
@@ -463,9 +421,10 @@ pull_allure_results_for_attempt() {
         continue
       fi
       echo "ERROR: Failed to pull valid allure-results from ${serial} after ${MAX_PULL_ATTEMPTS} attempt(s)."
-      return 1
+      pull_failed=1
     fi
   done
+  return "${pull_failed}"
 }
 
 # Checks whether this attempt needs TC-12261's offline test-service connection.
@@ -513,7 +472,10 @@ run_attempt_on_devices() {
       set -euo pipefail
 
       local adb_cmd="adb -s ${serial}"
-      ${adb_cmd} wait-for-device
+      if ! timeout 15s ${adb_cmd} wait-for-device; then
+        echo "[${serial}] ERROR: Device unavailable for attempt ${attempt}."
+        exit 1
+      fi
       local instr_list instrumentation
       # testsCore is a library androidTest APK, so its instrumentation targets
       # the generated test app rather than the Wire app driven by UI Automator.
@@ -714,17 +676,17 @@ run_attempt_on_devices() {
 # scenario runs here. This also works for explicit deflake lists without a separate
 # hardcoded map of test names. Any selected phone can read this metadata.
 collect_test_device_requirements() {
-  local serial="${DEVICES[0]}" instrumentation instr_list index
-  instr_list="$(adb -s "${serial}" shell pm list instrumentation | tr -d '\r')"
+  local serial="$1" instrumentation instr_list index
+  instr_list="$(timeout 15s adb -s "${serial}" shell pm list instrumentation | tr -d '\r')" || return 1
   instrumentation="$(INSTRUMENTATION_LIST="${instr_list}" TEST_APP_ID="${TEST_APP_ID}" \
-    python3 scripts/qa/android-ui/resolve_instrumentation.py)"
+    python3 scripts/qa/android-ui/resolve_instrumentation.py)" || return 1
   local discovery_args=(-e log true -e ciListDeviceRequirements true
     -e filter com.wire.android.tests.support.suite.TaggedFilter)
   if [[ -n "${EXCLUDE_CATEGORY:-}" ]]; then
     discovery_args+=(-e excludeCategory "${EXCLUDE_CATEGORY}")
   fi
   if [[ -n "${NORMALIZED_INITIAL_FAILED_TESTS_FILE}" ]]; then
-    build_rerun_inline_parts "${NORMALIZED_INITIAL_FAILED_TESTS_FILE}" "${INLINE_PART_MAX_CHARS}"
+    build_rerun_inline_parts "${NORMALIZED_INITIAL_FAILED_TESTS_FILE}" "${INLINE_PART_MAX_CHARS}" || return 1
     discovery_args+=(-e enableRerunMode true -e rerunAttempt 1 -e rerunListInline "${RERUN_INLINE_PARTS[0]}")
     for index in "${!RERUN_INLINE_PARTS[@]}"; do
       if (( index > 0 )); then
@@ -736,9 +698,9 @@ collect_test_device_requirements() {
     [[ -z "${RESOLVED_CATEGORY:-}" ]] || discovery_args+=(-e category "${RESOLVED_CATEGORY}")
     [[ -z "${REQUIRED_CATEGORY:-}" ]] || discovery_args+=(-e requiredCategory "${REQUIRED_CATEGORY}")
   fi
-  local discovery_log="${LOG_DIR}/device-requirements.log"
-  adb -s "${serial}" shell am instrument -w -r "${discovery_args[@]}" "${instrumentation}" > "${discovery_log}" 2>&1
-  if ! grep -q '^INSTRUMENTATION_CODE: -1' "${discovery_log}" || \
+  local discovery_log="${LOG_DIR}/device-requirements-${serial}.log"
+  if ! timeout 90s adb -s "${serial}" shell am instrument -w -r "${discovery_args[@]}" "${instrumentation}" \
+      > "${discovery_log}" 2>&1 || ! grep -q '^INSTRUMENTATION_CODE: -1' "${discovery_log}" || \
       grep -qE 'INSTRUMENTATION_FAILED|shortMsg=|FAILURES!!!' "${discovery_log}"; then
     echo "ERROR: Test device requirement discovery failed. See ${discovery_log}."
     return 1
@@ -747,7 +709,43 @@ collect_test_device_requirements() {
     LC_ALL=C sort -u > "${SDK_REQUIREMENTS_FILE}"
 }
 
-collect_test_device_requirements
+for index in "${!DEVICES[@]}"; do
+  serial="${DEVICES[index]}"
+  if collect_test_device_requirements "${serial}"; then
+    break
+  fi
+  echo "::warning::Cannot discover test requirements on ${serial}. Excluding it before sharding."
+  unset 'DEVICES[index]' 'DEVICE_SDKS[index]'
+done
+if (( ${#DEVICES[@]} == 0 )); then
+  echo "ERROR: Cannot discover test device requirements on any available device."
+  exit 1
+fi
+# Only the upgrade phase of a split run may have an empty selection.
+discovery_log="${LOG_DIR}/device-requirements-${serial}.log"
+if [[ "${REQUIRED_CATEGORY:-}" == "upgrade" ]] && attempt_uses_selector_mode 0 &&
+  (( ${#DEVICES[@]} == ${#prepared_devices[@]} )) &&
+  grep -qE '^OK \(0 tests\)[[:space:]]*$' "${discovery_log}" &&
+  ! grep -q '^INSTRUMENTATION_STATUS: test=' "${discovery_log}"; then
+  echo "No upgrade tests match the selected category. Skipping the upgrade phase."
+  exit 0
+fi
+DEVICES=("${DEVICES[@]}")
+DEVICE_SDKS=("${DEVICE_SDKS[@]}")
+RETRY_DEVICES=("${DEVICES[@]}")
+DEVICE_SDKS_CSV="$(IFS=,; echo "${DEVICE_SDKS[*]}")"
+BASE_NUM_SHARDS="${#DEVICES[@]}"
+if [[ -n "${RESOLVED_TESTCASE_ID:-}" ]]; then
+  BASE_NUM_SHARDS="1"
+fi
+
+echo "Selector-mode sharding: numShards=${BASE_NUM_SHARDS}, deviceCount=${#DEVICES[@]}"
+echo "Retry config: enabled=${RERUN_FAILED_ENABLED}, maxReruns=${MAX_RERUNS}, retryDevices=${RETRY_DEVICES[*]}"
+echo "Allure pull retries: maxAttempts=${MAX_PULL_ATTEMPTS}, baseDelaySec=${PULL_BASE_DELAY_SEC}"
+echo "Retry inline transport: partMaxChars=${INLINE_PART_MAX_CHARS}"
+if [[ -n "${NORMALIZED_INITIAL_FAILED_TESTS_FILE}" ]]; then
+  echo "Manual deflake source list: ${NORMALIZED_INITIAL_FAILED_TESTS_FILE}"
+fi
 
 # Keep the first executed failed list in a separate file so later bookkeeping
 # can compare the run entry point against the final leftover failures.
@@ -789,45 +787,43 @@ while true; do
   fi
 
   echo "=== Attempt ${attempt} ==="
-  install_app_before_attempt_if_needed "${attempt}" "${attempt_devices[@]}"
   attempt_worker_failed=0
   if ! run_attempt_on_devices "${attempt}" "${attempt_num_shards}" "${attempt_devices[@]}"; then
     attempt_worker_failed=1
-    overall_infra_failed=1
-    infra_failed_attempts+=("${attempt}")
-  fi
-
-  if ! pull_allure_results_for_attempt "${attempt}" "${attempt_devices[@]}"; then
-    exit 1
   fi
 
   attempt_failed_file="${STATE_DIR}/attempt-${attempt}-failed.txt"
   attempt_executed_file="${STATE_DIR}/attempt-${attempt}-executed.txt"
-  extract_failed_ids "${attempt}" "${attempt_failed_file}" "${attempt_executed_file}"
+  results_incomplete=0
+  if ! pull_allure_results_for_attempt "${attempt}" "${attempt_devices[@]}" ||
+    ! extract_failed_ids "${attempt}" "${attempt_failed_file}" "${attempt_executed_file}" ||
+    { ! attempt_uses_selector_mode "${attempt}" &&
+      ! validate_explicit_attempt_coverage "${attempt}" "${attempt_executed_file}" "${attempt_devices[@]}"; }; then
+    results_incomplete=1
+  fi
+  if (( attempt_worker_failed != 0 || results_incomplete != 0 )); then
+    overall_infra_failed=1
+    infra_failed_attempts+=("${attempt}")
+  fi
+
+  if (( results_incomplete != 0 )); then
+    pending_file=""
+    if ! attempt_uses_selector_mode "${attempt}"; then
+      pending_file="${current_failed_file:-${NORMALIZED_INITIAL_FAILED_TESTS_FILE}}"
+      # Keep the entire pending set as a fallback if extraction cannot read the evidence.
+      cp "${pending_file}" "${attempt_failed_file}"
+    fi
+    if extract_failed_ids "${attempt}" "${attempt_failed_file}" "${attempt_executed_file}" "${pending_file}" ||
+      [[ -n "${pending_file}" ]]; then
+      [[ -f "${first_failed_file}" ]] || cp "${attempt_failed_file}" "${first_failed_file}"
+      current_failed_file="${attempt_failed_file}"
+    fi
+    break
+  fi
   executed_count="$(wc -l < "${attempt_executed_file}" | tr -d ' ')"
   if (( executed_count == 0 )); then
-    # During reruns, a shard can legitimately end up with no tests assigned.
-    # Only treat that as valid when every device log explicitly reported
-    # zero tests and the instrumentation command itself did not fail.
-    if ! attempt_uses_selector_mode "${attempt}" && attempt_reported_zero_tests "${attempt}" "${attempt_devices[@]}"; then
-      if (( attempt_worker_failed != 0 )); then
-        echo "ERROR: Attempt ${attempt} reported zero tests but instrumentation failed."
-        exit 1
-      fi
-      echo "Attempt ${attempt} executed zero tests across all shards."
-      if [[ ! -f "${first_failed_file}" ]]; then
-        cp "${attempt_failed_file}" "${first_failed_file}"
-      fi
-      current_failed_file="${attempt_failed_file}"
-      break
-    fi
     echo "ERROR: Attempt ${attempt} produced no identifiable executed tests."
     exit 1
-  fi
-  if ! attempt_uses_selector_mode "${attempt}"; then
-    if ! validate_explicit_attempt_coverage "${attempt}" "${attempt_executed_file}" "${attempt_devices[@]}"; then
-      exit 1
-    fi
   fi
   failed_count="$(wc -l < "${attempt_failed_file}" | tr -d ' ')"
   echo "Attempt ${attempt} results: executed=${executed_count}, failed=${failed_count}"
@@ -905,6 +901,7 @@ if [[ -n "${GITHUB_STEP_SUMMARY:-}" && -z "${NORMALIZED_INITIAL_FAILED_TESTS_FIL
     echo "- failed on first attempt: ${first_failed_count}"
     echo "- passed on rerun: ${recovered_count}"
     echo "- failed after retries: ${final_failed_count}"
+    echo "- devices unavailable before sharding: $((${#prepared_devices[@]} - ${#DEVICES[@]}))"
     if (( overall_infra_failed > 0 )); then
       echo "- infra shard failures: yes (attempts: ${infra_failed_attempts[*]})"
     else
@@ -920,5 +917,10 @@ fi
 
 if (( overall_infra_failed > 0 )); then
   echo "ERROR: Infrastructure-level shard failures occurred in attempt(s): ${infra_failed_attempts[*]}."
+  exit 1
+fi
+
+if (( ${#DEVICES[@]} < ${#prepared_devices[@]} )); then
+  echo "ERROR: One or more prepared devices became unavailable before sharding."
   exit 1
 fi

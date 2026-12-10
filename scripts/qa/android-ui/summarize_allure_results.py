@@ -7,7 +7,7 @@ import json
 import os
 from pathlib import Path
 
-from extract_failed_tests import resolve_test_id
+from extract_failed_tests import normalize_allure_status, resolve_test_id
 
 
 def env(name: str) -> str:
@@ -26,15 +26,14 @@ def selected_deflake_tests() -> set[str] | None:
 
 def summarize_results(results: list[dict], selected: set[str] | None = None) -> dict[str, int]:
     if selected is None:
-        statuses = [str(data.get("status") or "").strip().lower() for data in results]
-        statuses = [status for status in statuses if status]
+        statuses = [normalize_allure_status(data.get("status")) for data in results]
         missing = 0
         total = len(statuses)
     else:
         # Only explicit results for the selected source failures prove recovery.
         by_test = {resolve_test_id(data): data for data in results}
         statuses = [
-            str(by_test[test].get("status") or "unknown").strip().lower()
+            normalize_allure_status(by_test[test].get("status"))
             for test in selected if test in by_test
         ]
         missing = len(selected - by_test.keys())

@@ -257,11 +257,11 @@ install_apks_on_devices() {
       ${adb_cmd} wait-for-device
 
       local installed
-      installed="$(${adb_cmd} shell pm list packages || true)"
+      installed="$(${adb_cmd} shell pm list packages | tr -d '\r' || true)"
       # Remove every flavor variant the runner config says can conflict so the
       # device starts from one predictable app installation state.
       for pkg in "${PACKAGES[@]-}"; do
-        if [[ -n "${pkg}" ]] && echo "${installed}" | grep -qx "package:${pkg}"; then
+        if [[ -n "${pkg}" ]] && grep -Fxq "package:${pkg}" <<< "${installed}"; then
           ${adb_cmd} uninstall "${pkg}" || true
         fi
       done

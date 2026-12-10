@@ -495,7 +495,7 @@ jobs:
             python3 scripts/qa/android-ui/prepare_testiny_run.py
           else
             python3 scripts/qa/android-ui/prepare_testiny_run.py --existing-only ||
-              echo "::warning::Could not resolve the Testiny notification link; continuing tests without it."
+              echo "::warning::Could not resolve the Testiny run. Continuing tests with upgrade Testiny sync disabled."
           fi
 
       # Build androidTest APK once and reuse it across selected devices.
@@ -555,20 +555,20 @@ jobs:
           # Testiny sync is keyed by testcase ids but grouped under one run name.
           TESTINY_PROJECT_NAME: Wire-Prism
           TESTINY_RUN_NAME: ${{ steps.prepare_testiny.outputs.testinyRunName || needs.validate-and-resolve-inputs.outputs.resolvedTestinyRunName }}
+          UPGRADE_TESTINY_RUN_NAME: ${{ steps.prepare_testiny.outputs.testinyRunName }}
           TESTINY_SOURCE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           if [[ "${IS_UPGRADE}" == "true" && ( "${RESOLVED_CATEGORY}" == "upgrade" || -n "${RESOLVED_TESTCASE_ID}" ) ]]; then
-            # A single test uses one device. Only upgrade-tagged tests reinstall
-            # the old APK in their per-test setup; ordinary tests keep the new APK.
-            upgrade_device="${DEVICE_LIST%% *}"
-            DEVICE_LIST="${upgrade_device}" \
-              DEVICE_COUNT="1" \
-              RETRY_STATE_DIR="${RUNNER_TEMP}/retry-state-upgrade" \
+            # Device setup selects one phone for a single test ID.
+            # Upgrade-tagged tests install the old APK in their per-test setup.
+            if [[ "${RESOLVED_CATEGORY}" == "upgrade" ]]; then
+              TESTINY_RUN_NAME="${UPGRADE_TESTINY_RUN_NAME}"
+            fi
+            RETRY_STATE_DIR="${RUNNER_TEMP}/retry-state-upgrade" \
               make qa-ui-run
           elif [[ "${IS_UPGRADE}" == "true" && -z "${RESOLVED_TESTCASE_ID}" ]]; then
             # For broad upgrade runs, run the selected normal tests on the new APK first.
             # Then run only the selected upgrade subset afterward, starting from the old APK.
-            upgrade_device="${DEVICE_LIST%% *}"
             normal_category="${RESOLVED_CATEGORY}"
             normal_status=0
             upgrade_status=0
@@ -580,12 +580,10 @@ jobs:
               ALLURE_RESULTS_ROOT="${RUNNER_TEMP}/allure-results/normal" \
               make qa-ui-run || normal_status=$?
 
-            echo "Running upgrade tests last with old APK installed before each attempt."
-            DEVICE_LIST="${upgrade_device}" \
-              DEVICE_COUNT="1" \
-              RESOLVED_CATEGORY="${normal_category}" \
+            echo "Running upgrade tests last. Each test installs the old APK on its assigned device."
+            RESOLVED_CATEGORY="${normal_category}" \
               REQUIRED_CATEGORY="upgrade" \
-              APP_APK_BEFORE_ATTEMPT="${OLD_APK_DEVICE_PATH:-/data/local/tmp/Wire.old.apk}" \
+              TESTINY_RUN_NAME="${UPGRADE_TESTINY_RUN_NAME}" \
               RETRY_STATE_DIR="${RUNNER_TEMP}/retry-state-upgrade" \
               ALLURE_RESULTS_ROOT="${RUNNER_TEMP}/allure-results/upgrade" \
               make qa-ui-run || upgrade_status=$?
@@ -973,7 +971,7 @@ jobs:
           TESTINY_RUN_NAME_INPUT: ${{ steps.validate_deflake_input.outputs.effectiveTestinyRunName }}
         run: |
           python3 scripts/qa/android-ui/prepare_testiny_run.py --existing-only ||
-            echo "::warning::Could not resolve the source Testiny notification link; continuing deflake without it."
+            echo "::warning::Could not resolve the source Testiny run. Continuing Deflake with upgrade Testiny sync disabled."
 
       - name: Build test APK (assemble once)
         env:
@@ -1030,6 +1028,7 @@ jobs:
           # Reuse the same Testiny run so deflake updates the original run.
           TESTINY_PROJECT_NAME: Wire-Prism
           TESTINY_RUN_NAME: ${{ steps.validate_deflake_input.outputs.effectiveTestinyRunName }}
+          UPGRADE_TESTINY_RUN_NAME: ${{ steps.prepare_testiny.outputs.testinyRunName }}
           TESTINY_SOURCE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           if [[ "${IS_UPGRADE}" == "true" ]]; then
@@ -1051,11 +1050,8 @@ jobs:
             fi
 
             if [[ -s "${upgrade_failed_file}" ]]; then
-              upgrade_device="${DEVICE_LIST%% *}"
-              DEVICE_LIST="${upgrade_device}" \
-                DEVICE_COUNT="1" \
-                INITIAL_FAILED_TESTS_FILE="${upgrade_failed_file}" \
-                APP_APK_BEFORE_ATTEMPT="${OLD_APK_DEVICE_PATH:-/data/local/tmp/Wire.old.apk}" \
+              INITIAL_FAILED_TESTS_FILE="${upgrade_failed_file}" \
+                TESTINY_RUN_NAME="${UPGRADE_TESTINY_RUN_NAME}" \
                 RETRY_STATE_DIR="${RUNNER_TEMP}/retry-state-upgrade-deflake" \
                 ALLURE_RESULTS_ROOT="${RUNNER_TEMP}/allure-results/upgrade" \
                 make qa-ui-run || upgrade_status=$?

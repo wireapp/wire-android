@@ -21,8 +21,11 @@ import android.app.Application
 import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.ContextWrapper
+import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import com.wire.android.config.TestDispatcherProvider
@@ -33,6 +36,7 @@ import okio.Path.Companion.toOkioPath
 import okio.Path.Companion.toPath
 import java.io.ByteArrayOutputStream
 import java.io.File
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -41,13 +45,45 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
 class FileManagerTest {
 
-    private val fileManager = FileManager(ApplicationProvider.getApplicationContext())
+    private val context = ApplicationProvider.getApplicationContext<Application>()
+    private val fileManager = FileManager(context)
+
+    @Config(sdk = [Build.VERSION_CODES.VANILLA_ICE_CREAM])
+    @Test
+    fun givenExtensionlessVideoName_whenOpeningExternally_thenProviderAndIntentIdentifyMp4() {
+        val originalBytes = byteArrayOf(1, 2, 3, 4)
+        val sourceFile = File.createTempFile("decoded-video", ".mp4", context.cacheDir).apply {
+            writeBytes(originalBytes)
+        }
+        val displayName = "VideoFile"
+        val resolver = context.contentResolver
+        // Attach the provider to this test's cache directory before it creates a URI.
+        requireNotNull(resolver.acquireContentProviderClient(context.getProviderAuthority())).close()
+
+        fileManager.openWithExternalApp(sourceFile.toOkioPath(), displayName) {
+            error("Opening the video failed")
+        }
+
+        val intent = requireNotNull(shadowOf(context).nextStartedActivity)
+        val uri = requireNotNull(intent.data)
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals("video/mp4", intent.type)
+        assertEquals("video/mp4", resolver.getType(uri))
+        assertTrue(intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        requireNotNull(resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(displayName, cursor.getString(0))
+        }
+        val sharedBytes = requireNotNull(resolver.openInputStream(uri)).use { it.readBytes() }
+        assertArrayEquals(originalBytes, sharedBytes)
+    }
 
     @Test
     fun givenContentUri_whenCheckingScheme_thenItIsAccepted() {

@@ -27,8 +27,10 @@ import com.wire.android.di.metro.WireApplicationGraph
 import com.wire.android.model.LocalWireSessionImageLoader
 import com.wire.android.navigation.navigation3.WireEntryEnvironment
 import com.wire.android.ui.authentication.LocalAuthenticationCancelUserId
+import com.wire.android.ui.theme.WireTheme
 import com.wire.android.ui.userprofile.self.LocalSelfUserProfileLogoutAction
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.navigation.AuthenticationRoute
 import com.wire.navigation.SessionRoute
 import com.wire.navigation.WireRoute
 import com.wire.navigation.WireSessionId
@@ -150,7 +152,12 @@ internal class MetroWireEntryEnvironment(
                     LocalWireSessionImageLoader provides entryGraph.sessionGraph?.wireSessionImageLoader,
                     LocalSelfUserProfileLogoutAction provides logoutAction,
                 ) {
-                    content()
+                    if (route is AuthenticationRoute) {
+                        // Adding an account keeps the previous account active until sign-in.
+                        WireTheme(content = content)
+                    } else {
+                        content()
+                    }
                 }
             }
 

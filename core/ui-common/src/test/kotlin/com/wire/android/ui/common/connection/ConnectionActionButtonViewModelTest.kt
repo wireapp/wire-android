@@ -36,6 +36,7 @@ import com.wire.kalium.logic.feature.connection.IgnoreConnectionRequestUseCase
 import com.wire.kalium.logic.feature.connection.IgnoreConnectionRequestUseCaseResult
 import com.wire.kalium.logic.feature.connection.SendConnectionRequestResult
 import com.wire.kalium.logic.feature.connection.SendConnectionRequestUseCase
+import com.wire.kalium.logic.feature.connection.UnblockUserResult
 import com.wire.kalium.logic.feature.connection.UnblockUserUseCase
 import com.wire.kalium.logic.feature.conversation.CreateConversationResult
 import com.wire.kalium.logic.feature.conversation.GetOrCreateOneToOneConversationUseCase
@@ -338,6 +339,21 @@ class ConnectionActionButtonViewModelTest {
 
             assertEquals(UnableToStartConversation, expectMostRecentItem())
             assertEquals(false, viewModel.actionableState().isPerformingAction)
+        }
+    }
+
+    @Test
+    fun `given success, when unblocking a user, then emit the confirmation with their display name`() = runTest {
+        val (arrangement, viewModel) = ConnectionActionButtonArrangement().arrange()
+        val displayName = "Alice Example"
+        coEvery { arrangement.unblockUser(TestUser.USER_ID) } returns UnblockUserResult.Success
+
+        viewModel.infoMessage.test {
+            viewModel.onUnblockUser(displayName)
+
+            assertEquals(UIText.StringResource(R.string.unblocking_user_success, displayName), awaitItem())
+            assertEquals(false, viewModel.actionableState().isPerformingAction)
+            expectNoEvents()
         }
     }
 

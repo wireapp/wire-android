@@ -11,6 +11,7 @@
 package com.wire.android.feature.cells.navigation
 
 import com.wire.android.feature.cells.ui.CellFilesNavArgs
+import com.wire.android.feature.cells.ui.details.NodeDetails
 import com.wire.android.feature.cells.ui.movetofolder.NodeToMove
 import com.wire.android.feature.cells.ui.search.DriveSearchScreenType
 import com.wire.android.feature.cells.ui.search.sort.SortCriteriaNavArg
@@ -39,6 +40,26 @@ class CellsNavigation3Test {
             RenameNodeRoute(sessionId, "uuid", "path", false, "name"),
             AddRemoveTagsRoute(sessionId, "uuid", emptyList()),
             VersionHistoryRoute(sessionId, "uuid", "name"),
+            NodeDetailsRoute(
+                sessionId,
+                NodeDetails(
+                    name = "name",
+                    remotePath = null,
+                    sizeInBytes = null,
+                    ownerName = null,
+                    ownerHandle = null,
+                    ownerUserId = null,
+                    conversationName = null,
+                    conversationId = null,
+                    modifiedTime = null,
+                    mimeType = null,
+                    previewUrl = null,
+                    contentHash = null,
+                    isSharedPublicly = false,
+                    isFolder = false,
+                    tags = emptyList(),
+                )
+            ),
             CellImageViewerRoute(sessionId),
             VideoPlayerRoute(sessionId),
             AudioPlayerRoute(sessionId),

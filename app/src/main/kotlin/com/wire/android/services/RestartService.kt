@@ -35,6 +35,8 @@ import com.wire.android.appLogger
 import com.wire.android.ui.WireActivity
 import com.wire.android.ui.debug.StartServiceReceiver
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Short-lived helper in :restart. It must not initialize Kalium or open user databases. */
@@ -42,6 +44,7 @@ class RestartService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var restartRequested = false
     private var reopenApp = false
+    private var keepRestartActivity = false
     private var previousProcessToken: IBinder? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -63,6 +66,7 @@ class RestartService : Service() {
             return
         }
         // Keep the Binder proxy alive until its death notification is delivered.
+        mainProcessExitedInHelper.value = false
         previousProcessToken = previousProcess
         // Binder death confirms the old process is gone before asking Android to recreate it.
         val onDeath = IBinder.DeathRecipient {
@@ -77,6 +81,7 @@ class RestartService : Service() {
                 if (!restartRequested) {
                     restartRequested = true
                     reopenApp = data?.getBoolean(EXTRA_REOPEN_APP) == true
+                    keepRestartActivity = data?.getBoolean(EXTRA_KEEP_RESTART_ACTIVITY) == true
                     Process.killProcess(previousPid)
                 }
             }
@@ -106,22 +111,34 @@ class RestartService : Service() {
                 }
             }
         } finally {
+            if (keepRestartActivity) mainProcessExitedInHelper.value = true
             stopSelf()
-            Process.killProcess(Process.myPid())
+            if (!keepRestartActivity) Process.killProcess(Process.myPid())
         }
     }
 
     /** A ready helper that can be told to terminate the main process after its cleanup completes. */
     class PreparedRestart internal constructor(private val proceed: ResultReceiver) {
+        fun restartWithVisibleActivity() = signalRestart(reopenApp = false, keepActivity = true)
+
         fun restart(reopenApp: Boolean) {
+            signalRestart(reopenApp, keepActivity = false)
+        }
+
+        private fun signalRestart(reopenApp: Boolean, keepActivity: Boolean) {
             appLogger.i("$TAG: Signalling restart service to proceed after main-process cleanup")
-            proceed.send(0, Bundle().apply { putBoolean(EXTRA_REOPEN_APP, reopenApp) })
+            val extras = Bundle().apply {
+                putBoolean(EXTRA_REOPEN_APP, reopenApp)
+                putBoolean(EXTRA_KEEP_RESTART_ACTIVITY, keepActivity)
+            }
+            proceed.send(0, extras)
         }
     }
 
     companion object {
         private const val TAG = "RestartService"
         private const val EXTRA_REOPEN_APP = "reopen_app"
+        private const val EXTRA_KEEP_RESTART_ACTIVITY = "keep_restart_activity"
         private const val EXTRA_PROCEED = "restart_helper_proceed"
         private const val EXTRA_READY = "restart_helper_ready"
         private const val READY_TIMEOUT_MS = 2_000L
@@ -129,8 +146,12 @@ class RestartService : Service() {
         private const val EXTRA_PROCESS = "previous_process_binder"
         private const val ACTION_RESTORE_SERVICES = "com.wire.android.action.RESTORE_SERVICES_AFTER_RESTART"
         private val processToken = Binder()
+        private val mainProcessExitedInHelper = MutableStateFlow(false)
 
-        private fun resultReceiver(onResult: (Bundle?) -> Unit): ResultReceiver {
+        // Shared only by the service and activity in the :restart process.
+        internal val mainProcessExited = mainProcessExitedInHelper.asStateFlow()
+
+        internal fun resultReceiver(onResult: (Bundle?) -> Unit): ResultReceiver {
             val receiver = object : ResultReceiver(Handler(Looper.getMainLooper())) {
                 override fun onReceiveResult(resultCode: Int, resultData: Bundle?) = onResult(resultData)
             }

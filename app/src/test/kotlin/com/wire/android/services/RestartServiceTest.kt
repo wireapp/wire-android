@@ -46,7 +46,10 @@ class RestartServiceTest {
     @Test
     fun stillRecoversServicesWhenUiRelaunchFails() = verifyRecovery(reopenApp = true, launchFails = true)
 
-    private fun verifyRecovery(reopenApp: Boolean, launchFails: Boolean = false) {
+    @Test
+    fun keepsRestartProcessAliveWhenActivityOwnsRelaunch() = verifyRecovery(reopenApp = false, keepActivity = true)
+
+    private fun verifyRecovery(reopenApp: Boolean, launchFails: Boolean = false, keepActivity: Boolean = false) {
         val broadcasts = mutableListOf<Intent>()
         val service = spyk(Robolectric.buildService(RestartService::class.java).create().get())
         every { service.sendBroadcast(capture(broadcasts)) } returns Unit
@@ -78,7 +81,11 @@ class RestartServiceTest {
         assertFalse(ShadowProcess.wasKilled(Process.myPid() + 1))
         assertTrue(broadcasts.isEmpty())
 
-        sendThroughBinder(proceed, Bundle().apply { putBoolean("reopen_app", reopenApp) })
+        val restartOptions = Bundle().apply {
+            putBoolean("reopen_app", reopenApp)
+            putBoolean("keep_restart_activity", keepActivity)
+        }
+        sendThroughBinder(proceed, restartOptions)
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(ShadowProcess.wasKilled(Process.myPid() + 1))
         assertFalse(ShadowProcess.wasKilled(Process.myPid()))
@@ -91,7 +98,7 @@ class RestartServiceTest {
         val recovery = broadcasts.single()
         assertEquals(StartServiceReceiver::class.java.name, recovery.component?.className)
         assertEquals("com.wire.android.action.RESTORE_SERVICES_AFTER_RESTART", recovery.action)
-        assertTrue(ShadowProcess.wasKilled(Process.myPid()))
+        assertEquals(!keepActivity, ShadowProcess.wasKilled(Process.myPid()))
         assertEquals(if (reopenApp) 1 else 0, launches.size)
         if (reopenApp) {
             assertEquals(WireActivity::class.java.name, launches.single().component?.className)

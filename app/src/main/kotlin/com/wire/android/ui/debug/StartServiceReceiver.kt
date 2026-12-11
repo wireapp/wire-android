@@ -24,12 +24,15 @@ import android.os.Build
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.wire.android.appLogger
 import com.wire.android.di.KaliumCoreLogic
 import com.wire.android.di.metro.wireApplicationGraph
 import com.wire.android.feature.StartPersistentWebsocketIfNecessaryUseCase
 import com.wire.android.notification.broadcastreceivers.CoroutineReceiver
 import com.wire.android.services.RestartService
+import com.wire.android.ui.RestartActivity
 import com.wire.android.util.dispatchers.DispatcherProvider
 import com.wire.kalium.logic.CoreLogic
 import com.wire.kalium.logic.feature.server.UpdateApiVersionsUseCase
@@ -68,9 +71,14 @@ class StartServiceReceiver : CoroutineReceiver() {
         reopenApp = false
         try {
             if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
-                val restartRequired = withTimeoutOrNull(API_REFRESH_TIMEOUT_MS) {
-                    coreLogic.value.getGlobalScope().updateApiVersions() == UpdateApiVersionsUseCase.Result.Changed
-                } ?: false
+                val isVisibleBeforeRefresh = isAppVisible()
+                val restartRequired = if (isVisibleBeforeRefresh) {
+                    false
+                } else {
+                    withTimeoutOrNull(API_REFRESH_TIMEOUT_MS) {
+                        coreLogic.value.getGlobalScope().updateApiVersions() == UpdateApiVersionsUseCase.Result.Changed
+                    } ?: false
+                }
                 if (restartRequired) {
                     reopenApp = wasVisibleBeforeUpdate(context)
                     preparedRestart = try {
@@ -100,7 +108,26 @@ class StartServiceReceiver : CoroutineReceiver() {
     }
 
     override suspend fun onReceiveFinished(context: Context, intent: Intent) {
-        preparedRestart?.restart(reopenApp = reopenApp)
+        restartAfterCleanup(context)
+    }
+
+    internal suspend fun restartAfterCleanup(context: Context) {
+        preparedRestart?.let { restart ->
+            // The user may open the updated app while API negotiation or sync shutdown is still running.
+            // Read the current UI state after cleanup, immediately before handing off the restart.
+            val isVisibleNow = isAppVisible()
+            if (isVisibleNow && RestartActivity.show(context)) {
+                restart.restartWithVisibleActivity()
+            } else {
+                // The user can leave Wire while we wait for the restart screen to take focus.
+                val shouldReopen = if (isVisibleNow) isAppVisible() else reopenApp
+                restart.restart(reopenApp = shouldReopen)
+            }
+        }
+    }
+
+    private suspend fun isAppVisible(): Boolean = withContext(dispatcherProvider.main()) {
+        ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
     }
 
     internal fun wasVisibleBeforeUpdate(context: Context): Boolean {

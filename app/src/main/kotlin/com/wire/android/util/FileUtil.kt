@@ -62,7 +62,7 @@ import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
-import java.io.InputStream
+import java.nio.file.Files
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -95,7 +95,13 @@ suspend fun createPemFile(
     }
 }
 
-private fun Context.saveFileDataToDownloadsFolder(assetName: String, downloadedDataPath: Path, fileSize: Long): Uri? {
+private fun Context.saveFileDataToDownloadsFolder(assetName: String, downloadedDataPath: Path, fileSize: Long): Uri {
+    val sourceFile = downloadedDataPath.toFile()
+    val cachedBytes = Files.size(sourceFile.toPath())
+    if (fileSize > 0L && cachedBytes == 0L) {
+        throw IOException("Attachment cache is empty before saving to Downloads (expectedBytes=$fileSize, cachedBytes=$cachedBytes)")
+    }
+
     val resolver = contentResolver
     val mimeType = Uri.parse(downloadedDataPath.toString()).getMimeType(this@saveFileDataToDownloadsFolder)
     val downloadsDir = Environment.getExternalStoragePublicDirectory(DIRECTORY_DOWNLOADS)
@@ -118,15 +124,16 @@ private fun Context.saveFileDataToDownloadsFolder(assetName: String, downloadedD
             contentValues.put(DISPLAY_NAME, availableAssetName.withTimestampSuffix(System.currentTimeMillis()))
             resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
         }
-        insertedUri?.also { downloadedUri ->
-            resolver.copyFile(downloadedUri, downloadedDataPath)
+        val downloadedUri = insertedUri ?: throw IOException("Could not create an entry in Downloads")
+        downloadedUri.also {
+            resolver.copyFileToDownloads(it, sourceFile, fileSize, cachedBytes)
         }
     } else {
         val authority = getProviderAuthority()
         val destinationFile = File(downloadsDir, availableAssetName)
         val downloadManager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         FileProvider.getUriForFile(this, authority, destinationFile).also { downloadedUri ->
-            resolver.copyFile(downloadedUri, downloadedDataPath)
+            resolver.copyFileToDownloads(downloadedUri, sourceFile, fileSize, cachedBytes)
             downloadManager.addCompletedDownload(
                 /* title = */
                 availableAssetName,
@@ -168,15 +175,33 @@ internal fun String.withTimestampSuffix(timestamp: Long): String {
 }
 
 fun ContentResolver.copyFile(destinationUri: Uri, sourcePath: Path) {
-    openOutputStream(destinationUri).use { outputStream ->
-        val brr = ByteArray(DATA_COPY_BUFFER_SIZE)
-        var len: Int
-        val bufferedInputStream: InputStream = File(sourcePath.toString()).inputStream()
-        while ((bufferedInputStream.read(brr, 0, brr.size).also { len = it }) != -1) {
-            outputStream?.write(brr, 0, len)
+    copyFileBytes(destinationUri, sourcePath.toFile())
+}
+
+private fun ContentResolver.copyFileBytes(destinationUri: Uri, sourceFile: File): Long? =
+    openOutputStream(destinationUri)?.use { output ->
+        sourceFile.inputStream().use { input -> input.copyTo(output) }.also { output.flush() }
+    }
+
+@Suppress("TooGenericExceptionCaught")
+private fun ContentResolver.copyFileToDownloads(destinationUri: Uri, sourceFile: File, expectedBytes: Long, cachedBytes: Long) {
+    try {
+        val copiedBytes = copyFileBytes(destinationUri, sourceFile)
+            ?: throw IOException("Could not open Downloads for writing (expectedBytes=$expectedBytes, cachedBytes=$cachedBytes)")
+        if (expectedBytes > 0L || cachedBytes > 0L) {
+            // Read the saved file after closing the output. MediaStore's size column can reflect the supplied metadata.
+            val firstByte = if (copiedBytes == 0L) -1 else openInputStream(destinationUri)?.use { it.read() }
+                ?: throw IOException("Could not verify the attachment in Downloads (cachedBytes=$cachedBytes, copiedBytes=$copiedBytes)")
+            if (firstByte == -1) {
+                throw IOException(
+                    "Attachment became empty while saving to Downloads " +
+                        "(expectedBytes=$expectedBytes, cachedBytes=$cachedBytes, copiedBytes=$copiedBytes)"
+                )
+            }
         }
-        outputStream?.flush()
-        bufferedInputStream.close()
+    } catch (e: Exception) {
+        runCatching { delete(destinationUri, null, null) }.exceptionOrNull()?.let(e::addSuppressed)
+        throw e
     }
 }
 
@@ -312,7 +337,7 @@ fun Context.startFileShareIntent(path: Path, assetName: String?) {
 fun Context.fileShareUri(path: Path, assetName: String?): Uri =
     shareableFileProviderUri(path.toFile(), assetName ?: path.name)
 
-fun saveFileToDownloadsFolder(assetName: String, assetDataPath: Path, assetDataSize: Long, context: Context): Uri? =
+fun saveFileToDownloadsFolder(assetName: String, assetDataPath: Path, assetDataSize: Long, context: Context): Uri =
     context.saveFileDataToDownloadsFolder(assetName, assetDataPath, assetDataSize)
 
 fun saveFileDataToMediaFolder(assetName: String, assetDataPath: Path, assetDataSize: Long, assetMimeType: String, context: Context): Uri? =
@@ -511,6 +536,5 @@ fun getAudioLengthInMs(dataPath: Path, mimeType: String): Long =
     }
 
 private const val ATTACHMENT_FILENAME = "attachment"
-private const val DATA_COPY_BUFFER_SIZE = 2048
 const val SDK_VERSION = 33
 const val SUPPORTED_AUDIO_MIME_TYPE = "audio/wav"

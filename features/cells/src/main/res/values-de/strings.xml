@@ -109,6 +109,7 @@
     <string name="loading_files">Dateien werden geladen…</string>
     <string name="tap_to_cancel_loading">Tippen, um Laden abzubrechen</string>
     <string name="tap_to_cancel_download">Zum Abbruch des Downloads tippen</string>
+    <string name="tap_to_cancel_queued_download">Warten auf den Download. Zum Abbrechen antippen</string>
     <string name="unable_to_load_retry">Laden unmöglich, wiederholen</string>
     <string name="ready_to_open">Bereit zum Öffnen</string>
     <string name="cancel_loading_label">Laden abbrechen…</string>
@@ -130,6 +131,19 @@
     <string name="no_subfolders_message">Es gibt keine Unterordner in diesem Ordner.</string>
     <string name="item_move_success">Objekt wurde in Ordner verschoben.</string>
     <string name="item_move_failure">Objekt kann nicht verschoben werden.</string>
+    <plurals name="cells_items_move_success">
+        <item quantity="one">%1$d Objekt wurde in Ordner verschoben.</item>
+        <item quantity="other">%1$d Objekte wurden in Ordner verschoben.</item>
+    </plurals>
+    <string name="cells_item_move_success_to_folder">Objekt wurde in \"%1$s \"verschoben.</string>
+    <plurals name="cells_items_move_success_to_folder">
+        <item quantity="one">%1$d Objekt wurde in \"%2$s\" verschoben.</item>
+        <item quantity="other">%1$d Objekte wurden in \"%2$s\" verschoben.</item>
+    </plurals>
+    <string name="cells_move_failure_dialog_title_one">Objekt nicht verschoben</string>
+    <string name="cells_move_failure_dialog_title_many">Objekte nicht verschoben</string>
+    <string name="cells_move_failure_dialog_message_one">Beim Verschieben des Objekts ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.</string>
+    <string name="cells_move_failure_dialog_message_one_no_network">Das Objekt konnte nicht verschoben werden, da Sie offline sind. Überprüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.</string>
     <string name="content_description_conversation_files_more_button">Datei-Optionen öffnen</string>
     <string name="content_description_cell_item_more_button">Weitere Optionen für %1$s</string>
     <string name="recycle_bin">Papierkorb</string>
@@ -341,6 +355,14 @@
         <item quantity="one">%1$d Objekt dauerhaft löschen</item>
         <item quantity="other">%1$d Objekte dauerhaft löschen</item>
     </plurals>
+    <plurals name="cells_bulk_permanent_delete_confirmation_message">
+        <item quantity="one">%1$d Objekt wird für alle Teilnehmer dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.</item>
+        <item quantity="other">Diese %1$d Objekte werden für alle Teilnehmer dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.</item>
+    </plurals>
+    <plurals name="cells_bulk_permanent_delete_success">
+        <item quantity="one">%1$d Objekt wurde dauerhaft gelöscht</item>
+        <item quantity="other">%1$d Objekte wurden dauerhaft gelöscht</item>
+    </plurals>
     <string name="cells_bulk_delete_failure_title_one">Objekt nicht gelöscht</string>
     <string name="cells_bulk_delete_failure_title_many">Objekte nicht gelöscht</string>
     <string name="cells_bulk_delete_failure_message_one">Beim Löschen des Objekts ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.</string>
@@ -357,4 +379,7 @@
     <string name="cells_empty_recycle_bin_failure_title">Papierkorb nicht geleert</string>
     <string name="cells_bulk_offline_confirmation_button">Herunterladen</string>
     <string name="cells_bulk_offline_not_enough_storage_title">Nicht genügend Speicherplatz</string>
+    <string name="cells_bulk_remove_offline_confirmation_button">Entfernen</string>
+    <string name="cells_offline_files_label">Offline-Dateien</string>
+    <string name="cells_show_all_files_content_description">Alle Dateien anzeigen</string>
 </resources>

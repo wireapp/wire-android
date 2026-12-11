@@ -25,6 +25,7 @@ internal interface CellsFilesNavigation {
     fun rename(node: CellNodeUi)
     fun tags(node: CellNodeUi)
     fun versionHistory(uuid: String, fileName: String)
+    fun details(node: CellNodeUi)
     fun image(file: CellNodeUi.File)
     fun video(file: CellNodeUi.File)
     fun audio(file: CellNodeUi.File)
@@ -44,6 +45,7 @@ internal object NoOpCellsFilesNavigation : CellsFilesNavigation {
     override fun rename(node: CellNodeUi) = Unit
     override fun tags(node: CellNodeUi) = Unit
     override fun versionHistory(uuid: String, fileName: String) = Unit
+    override fun details(node: CellNodeUi) = Unit
     override fun image(file: CellNodeUi.File) = Unit
     override fun video(file: CellNodeUi.File) = Unit
     override fun audio(file: CellNodeUi.File) = Unit

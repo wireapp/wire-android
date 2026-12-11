@@ -41,6 +41,8 @@ import com.wire.android.feature.cells.ui.search.SearchNavArgs
 import com.wire.android.feature.cells.ui.tags.AddRemoveTagsNavArgs
 import com.wire.android.feature.cells.ui.tags.AddRemoveTagsViewModel
 import com.wire.android.feature.cells.ui.upload.UploadStatusViewModel
+import com.wire.android.feature.cells.ui.details.NodeDetailsNavArgs
+import com.wire.android.feature.cells.ui.details.NodeDetailsViewModel
 import com.wire.android.feature.cells.ui.versioning.VersionHistoryViewModel
 import com.wire.android.feature.cells.ui.versioning.VersionHistoryNavArgs
 import dev.zacsweers.metro.BindingContainer
@@ -62,6 +64,7 @@ internal interface CellsManualViewModelFactory : ManualViewModelAssistedFactory 
     fun search(navArgs: SearchNavArgs): SearchScreenViewModel
     fun addRemoveTags(navArgs: AddRemoveTagsNavArgs): AddRemoveTagsViewModel
     fun versionHistory(navArgs: VersionHistoryNavArgs): VersionHistoryViewModel
+    fun nodeDetails(navArgs: NodeDetailsNavArgs): NodeDetailsViewModel
     fun imageViewer(navArgs: CellImageViewerNavArgs): CellImageViewerViewModel
     fun uploadStatus(conversationId: String?): UploadStatusViewModel
 }
@@ -85,6 +88,7 @@ object CellsMetroViewModelBindings {
         searchFactory: SearchScreenViewModel.Factory,
         addRemoveTagsFactory: AddRemoveTagsViewModel.Factory,
         versionHistoryFactory: VersionHistoryViewModel.Factory,
+        nodeDetailsFactory: NodeDetailsViewModel.Factory,
         imageViewerFactory: CellImageViewerViewModel.Factory,
         uploadStatusFactory: UploadStatusViewModel.Factory,
     ): ManualViewModelAssistedFactory =
@@ -103,6 +107,7 @@ object CellsMetroViewModelBindings {
             override fun search(navArgs: SearchNavArgs) = searchFactory.create(navArgs)
             override fun addRemoveTags(navArgs: AddRemoveTagsNavArgs) = addRemoveTagsFactory.create(navArgs)
             override fun versionHistory(navArgs: VersionHistoryNavArgs) = versionHistoryFactory.create(navArgs)
+            override fun nodeDetails(navArgs: NodeDetailsNavArgs) = nodeDetailsFactory.create(navArgs)
             override fun imageViewer(navArgs: CellImageViewerNavArgs) = imageViewerFactory.create(navArgs)
             override fun uploadStatus(conversationId: String?) = uploadStatusFactory.create(conversationId)
         }

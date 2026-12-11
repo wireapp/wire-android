@@ -31,6 +31,10 @@ on:
     secrets:
       CODECOV_TOKEN:
         required: false
+      DEPENDENCYTRACKURL:
+        required: false
+      DEPENDENCYTRACKKEY:
+        required: false
       ENCODED_KEYSTORE_DEBUG:
         required: false
       SIGNING_KEY_ALIAS_DEBUG:
@@ -466,6 +470,7 @@ jobs:
           retention-days: 7
 
       - name: Generate SBOM
+        id: generate_sbom
         if: github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]'
         continue-on-error: true
         run: ./gradlew generateSbom
@@ -478,6 +483,19 @@ jobs:
           name: sbom-${{ matrix.flavor }}-${{ matrix.variant }}
           path: build/reports/cyclonedx/
           retention-days: 30
+
+      - name: Upload SBOM to Dependency-Track
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && steps.generate_sbom.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: DependencyTrack/gh-upload-sbom@331f980a6eba119842052f447c54b09e4888b4c6 # v4.3.0
+        with:
+          server-hostname: ${{ secrets.DEPENDENCYTRACKURL }}
+          api-key: ${{ secrets.DEPENDENCYTRACKKEY }}
+          project-name: wire-android
+          project-version: ${{ github.sha }}
+          bom-filename: build/reports/cyclonedx/bom.json
+          auto-create: true
 
       - name: Build summary
         env:

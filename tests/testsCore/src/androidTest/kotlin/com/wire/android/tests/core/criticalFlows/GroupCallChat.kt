@@ -237,5 +237,12 @@ class GroupCallChat : BaseCallUiTest() {
             }
             callHelper.iSeeParticipantsInGroupCall("user2Name, user3Name")
         }
+
+        step("And I hang up and wait for the group call screen to close") {
+            pages.callingPage.apply {
+                iTapOnHangUpButton()
+                iDoNotSeeOngoingGroupCall()
+            }
+        }
     }
 }

@@ -23,6 +23,8 @@ def adb(*args):
 if adb("shell", "getprop", "ro.product.manufacturer").stdout.strip().lower() != "xiaomi":
     sys.exit(subprocess.call(adb_command + command))
 label = {"com.wire.internal": "Wire Alpha", "com.wire.android.internal": "Wire Beta", "com.wire": "Wire"}.get(package, package)
+# The notification shade can cover MIUI's USB install prompt.
+adb("shell", "cmd", "statusbar", "collapse")
 process = subprocess.Popen(adb_command + command)
 try:
     for _ in range(12):

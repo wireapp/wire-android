@@ -379,4 +379,7 @@
     <string name="cells_empty_recycle_bin_failure_title">Papierkorb nicht geleert</string>
     <string name="cells_bulk_offline_confirmation_button">Herunterladen</string>
     <string name="cells_bulk_offline_not_enough_storage_title">Nicht genügend Speicherplatz</string>
+    <string name="cells_bulk_remove_offline_confirmation_button">Entfernen</string>
+    <string name="cells_offline_files_label">Offline-Dateien</string>
+    <string name="cells_show_all_files_content_description">Alle Dateien anzeigen</string>
 </resources>

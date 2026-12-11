@@ -53,20 +53,25 @@ import com.wire.android.util.EMPTY
 import com.wire.android.util.FILE_PROVIDER_SHARED_FILES_ROOT
 import com.wire.android.util.dispatchers.DispatcherProvider
 import com.wire.android.util.getProviderAuthority
+import com.wire.kalium.common.error.StorageFailure
+import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.message.SelfDeletionTimer
 import com.wire.kalium.logic.data.message.SelfDeletionTimer.Companion.SELF_DELETION_LOG_TAG
 import com.wire.kalium.logic.feature.client.IsWireCellsEnabledUseCase
+import com.wire.kalium.logic.feature.conversation.ObserveConversationDetailsUseCase
 import com.wire.kalium.logic.feature.selfDeletingMessages.ObserveSelfDeletionTimerSettingsForConversationUseCase
 import com.wire.kalium.logic.feature.selfDeletingMessages.PersistNewSelfDeletionTimerUseCase
 import com.wire.kalium.logic.feature.user.ObserveSelfUserUseCase
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -80,6 +85,7 @@ class ImportMediaAuthenticatedViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val getSelf: ObserveSelfUserUseCase,
     private val getConversationsPaginated: GetConversationsFromSearchUseCase,
+    private val observeConversationDetails: ObserveConversationDetailsUseCase,
     private val handleUriAsset: HandleUriAssetUseCase,
     private val persistNewSelfDeletionTimerUseCase: PersistNewSelfDeletionTimerUseCase,
     private val observeSelfDeletionSettingsForConversation: ObserveSelfDeletionTimerSettingsForConversationUseCase,
@@ -122,6 +128,7 @@ class ImportMediaAuthenticatedViewModel @Inject constructor(
 
     private val _infoMessage = MutableSharedFlow<SnackBarMessage>()
     val infoMessage = _infoMessage.asSharedFlow()
+    private var selectedConversationJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -152,25 +159,53 @@ class ImportMediaAuthenticatedViewModel @Inject constructor(
             appLogger.i("$TAG: Ignoring selection of a conversation with viewer only access")
             return
         }
-        viewModelScope.launch {
-            with(conversationItem) {
-                val selfDeletingTimer = observeSelfDeletionSettingsForConversation(
-                    conversationId = conversationId,
-                    considerSelfUserSettings = true
-                ).first().also { timer ->
-                    if (timer !is SelfDeletionTimer.Disabled) {
-                        val logMap = timer.toLogString(
-                            "User timer update for conversationId=${conversationId.toLogString()} on ImportMediaScreen"
-                        )
-                        appLogger.d("$SELF_DELETION_LOG_TAG: $logMap")
-                    }
-                }
-                importMediaState = importMediaState.copy(
-                    selectedConversationItem = listOf(this.conversationId),
-                    selfDeletingTimer = selfDeletingTimer
+        val conversationId = conversationItem.conversationId
+        selectedConversationJob?.cancel()
+        clearSelection()
+        selectedConversationJob = viewModelScope.launch {
+            val selfDeletingTimer = observeSelfDeletionSettingsForConversation(
+                conversationId = conversationId,
+                considerSelfUserSettings = true
+            ).first()
+            if (selfDeletingTimer !is SelfDeletionTimer.Disabled) {
+                val logMap = selfDeletingTimer.toLogString(
+                    "User timer update for conversationId=${conversationId.toLogString()} on ImportMediaScreen"
                 )
+                appLogger.d("$SELF_DELETION_LOG_TAG: $logMap")
+            }
+            importMediaState = importMediaState.copy(
+                selectedConversationItem = listOf(conversationId),
+                selfDeletingTimer = selfDeletingTimer
+            )
+            val missingConversation = observeConversationDetails(conversationId).firstOrNull { it.isMissingConversation() }
+            if (missingConversation != null) {
+                clearSelection()
             }
         }
+    }
+
+    suspend fun isSelectedConversationAvailable(conversationId: ConversationId): Boolean {
+        if (importMediaState.selectedConversationItem.firstOrNull() != conversationId) return false
+
+        val selectionJob = selectedConversationJob
+        val result = observeConversationDetails(conversationId).firstOrNull()
+        val isStillSelected = selectedConversationJob == selectionJob &&
+            importMediaState.selectedConversationItem.firstOrNull() == conversationId
+
+        if (isStillSelected && result?.isMissingConversation() == true) {
+            clearSelection()
+        }
+        return isStillSelected && result is ObserveConversationDetailsUseCase.Result.Success
+    }
+
+    private fun ObserveConversationDetailsUseCase.Result.isMissingConversation(): Boolean =
+        this is ObserveConversationDetailsUseCase.Result.Failure && storageFailure == StorageFailure.DataNotFound
+
+    private fun clearSelection() {
+        importMediaState = importMediaState.copy(
+            selectedConversationItem = emptyList(),
+            selfDeletingTimer = SelfDeletionTimer.Disabled
+        )
     }
 
     suspend fun handleReceivedDataFromSharingIntent(activity: AppCompatActivity) {
@@ -240,7 +275,7 @@ class ImportMediaAuthenticatedViewModel @Inject constructor(
 
     fun onNewSelfDeletionTimerPicked(selfDeletionDuration: SelfDeletionDuration) =
         viewModelScope.launch {
-            importMediaState.selectedConversationItem.first().let {
+            importMediaState.selectedConversationItem.firstOrNull()?.let {
                 importMediaState = importMediaState.copy(
                     selfDeletingTimer = SelfDeletionTimer.Enabled(selfDeletionDuration.value)
                 )

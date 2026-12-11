@@ -157,15 +157,9 @@ enum class FeatureConfigs(val value: String, val configType: ConfigType) {
 
     BLOCK_CROSS_BACKEND_LOGIN("block_cross_backend_login", ConfigType.BOOLEAN),
 
-    PENDING_MESSAGES("pending_messages", ConfigType.BOOLEAN),
-
-    PENDING_CONNECTIONS("pending_connections", ConfigType.BOOLEAN),
-
     LINK_PREVIEW_ENABLED("link_preview_enabled", ConfigType.BOOLEAN),
 
     DRIVE_PERMISSIONS_ENABLED("drive_permissions_enabled", ConfigType.BOOLEAN),
-
-    MEETINGS_GUESTS_LINKS_ENABLED("meetings_guests_links_enabled", ConfigType.BOOLEAN),
 
     DRIVE_OFFBOARDING_ENABLED("drive_offboarding_enabled", ConfigType.BOOLEAN),
 

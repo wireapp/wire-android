@@ -29,9 +29,10 @@ internal fun selectShareTarget(device: UiDevice, receiverLabel: String) {
     // Wait for Android to load the available receiving apps.
     UiWaitUtils.waitAnyVisible(
         selectors = listOf(
+            UiSelectorParams(text = receiverLabel),
             UiSelectorParams(resourceId = "android:id/chooser_header"),
-            UiSelectorParams(resourceId = "miui:id/alertTitle", text = "Share"),
-            UiSelectorParams(resourceId = "miuix.stub:id/alertTitle", text = "Share")
+            UiSelectorParams(resourceId = "miui:id/alertTitle", textMatches = "Share(?: via)?"),
+            UiSelectorParams(resourceId = "miuix.stub:id/alertTitle", textMatches = "Share(?: via)?")
         ),
         timeout = UiWaitUtils.LONG_TIMEOUT
     ) ?: throw AssertionError("Android's share sheet is not visible for $receiverLabel")

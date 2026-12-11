@@ -220,6 +220,18 @@ fun BackendClient.getUserNameByID(domain: String, id: String, user: ClientUser):
     return JSONObject(response.body).getString("name")
 }
 
+fun BackendClient.getSelfUserHandle(user: ClientUser): String? {
+    val token = runBlocking { getAuthToken(user) }
+    val response = NetworkBackendClient.sendJsonRequestWithCookies(
+        url = URL("self".composePublicApiUrl()),
+        method = "GET",
+        headers = defaultheaders + (BackendClient.AUTHORIZATION to "${token?.type} ${token?.value}"),
+        options = RequestOptions(accessToken = token)
+    )
+    val profile = JSONObject(response.body)
+    return if (profile.isNull("handle")) null else profile.getString("handle")
+}
+
 fun BackendClient.isDevelopmentApiEnabled(user: ClientUser): Boolean {
     return getFeatureConfig("mls", user).get("status").equals("enabled")
 }

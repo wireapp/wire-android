@@ -479,18 +479,14 @@ class WireApplication : BaseApp() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        appLogger.w(
-            "onTrimMemory called - App info: Memory trim level=${MemoryLevel.byLevel(level)}. " +
-                    "See more at https://developer.android.com/reference/kotlin/android/content/ComponentCallbacks2"
-        )
+        val memoryLevel = MemoryLevel.byLevel(level)
+        val message = "onTrimMemory level=$memoryLevel ($level)"
+        if (memoryLevel.isPressure) appLogger.w(message) else appLogger.i(message)
     }
 
     override fun onLowMemory() {
         super.onLowMemory()
-        appLogger.w("onLowMemory called - Stopping logging, buckling the seatbelt and hoping for the best!")
-        globalAppScope.launch {
-            logFileWriter.value.stop()
-        }
+        appLogger.w("onLowMemory called - the system is low on memory")
     }
 
     internal companion object {
@@ -511,17 +507,23 @@ class WireApplication : BaseApp() {
             )
         }
 
-        enum class MemoryLevel(val level: Int) {
-            TRIM_MEMORY_BACKGROUND(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND),
-            TRIM_MEMORY_COMPLETE(ComponentCallbacks2.TRIM_MEMORY_COMPLETE),
-            TRIM_MEMORY_MODERATE(ComponentCallbacks2.TRIM_MEMORY_MODERATE),
-            TRIM_MEMORY_RUNNING_CRITICAL(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL),
-            TRIM_MEMORY_RUNNING_LOW(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW),
-            TRIM_MEMORY_RUNNING_MODERATE(ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE),
-            TRIM_MEMORY_UI_HIDDEN(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN),
+        /**
+         * [isPressure] marks the levels where the system is short of memory. UI_HIDDEN and BACKGROUND
+         * arrive on every app exit and while the app is cached, so they are routine.
+         * Since API 34 only UI_HIDDEN and BACKGROUND are delivered; the other levels reach API 26-33 only.
+         */
+        @Suppress("DEPRECATION")
+        enum class MemoryLevel(val level: Int, val isPressure: Boolean) {
+            TRIM_MEMORY_UI_HIDDEN(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN, isPressure = false),
+            TRIM_MEMORY_BACKGROUND(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND, isPressure = false),
+            TRIM_MEMORY_RUNNING_MODERATE(ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE, isPressure = false),
+            TRIM_MEMORY_RUNNING_LOW(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW, isPressure = true),
+            TRIM_MEMORY_RUNNING_CRITICAL(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL, isPressure = true),
+            TRIM_MEMORY_MODERATE(ComponentCallbacks2.TRIM_MEMORY_MODERATE, isPressure = true),
+            TRIM_MEMORY_COMPLETE(ComponentCallbacks2.TRIM_MEMORY_COMPLETE, isPressure = true),
 
             @Suppress("MagicNumber")
-            TRIM_MEMORY_UNKNOWN(-1);
+            TRIM_MEMORY_UNKNOWN(-1, isPressure = true);
 
             companion object {
                 fun byLevel(value: Int) =

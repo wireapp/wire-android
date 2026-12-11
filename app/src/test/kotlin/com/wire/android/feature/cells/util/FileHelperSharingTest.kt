@@ -24,10 +24,12 @@ import android.net.Uri
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import com.wire.android.util.FILE_PROVIDER_SHARED_FILES_ROOT
+import com.wire.android.util.getProviderAuthority
 import okio.Path.Companion.toOkioPath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -41,6 +43,11 @@ class FileHelperSharingTest {
 
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val fileHelper = FileHelper(context)
+
+    @Before
+    fun attachFileProvider() {
+        requireNotNull(context.contentResolver.acquireContentProviderClient(context.getProviderAuthority())).close()
+    }
 
     @Test
     fun givenCellFileOutsideProviderRoot_whenOpeningExternally_thenSharedCacheUriIsGranted() {

@@ -95,6 +95,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import com.wire.android.di.metro.WireAssistedViewModelBinding
 import com.wire.android.ui.home.conversations.ConversationCoreManualViewModelFactoryGroup
@@ -405,16 +406,18 @@ class SendMessageViewModel @AssistedInject constructor(
         viewModelScope.launch(dispatchers.io()) {
             when (assetType) {
                 AttachmentType.IMAGE -> {
-                    if (kaliumFileSystem.exists(attachmentBundle.dataPath)) {
-                        val (imgWidth, imgHeight) = imageUtil.extractImageWidthAndHeight(
-                            kaliumFileSystem,
-                            attachmentBundle.dataPath
-                        )
-                        sendAssetMessage(attachmentBundle.uploadParams(imgHeight, imgWidth))
+                    val dimensions = try {
+                        imageUtil.extractImageWidthAndHeight(kaliumFileSystem, attachmentBundle.dataPath)
+                    } catch (e: IOException) {
+                        appLogger.e("Could not read the image asset", e)
+                        null
+                    }
+                    if (dimensions != null) {
+                        val (imgWidth, imgHeight) = dimensions
+                        sendAssetMessage(attachmentBundle.uploadParams(assetWidth = imgWidth, assetHeight = imgHeight))
                             .handleLegalHoldFailureAfterSendingMessage(conversationId)
                             .handleAssetContributionEvent(assetType)
                     } else {
-                        appLogger.e("There was a FileNotFoundException error while sending image asset")
                         onSnackbarMessage(ConversationSnackbarMessages.ErrorSendingImage)
                     }
                 }

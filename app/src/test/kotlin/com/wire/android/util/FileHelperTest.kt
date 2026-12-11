@@ -31,11 +31,13 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlinx.coroutines.test.runTest
 import okio.Path
 import okio.Path.Companion.toOkioPath
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -56,6 +58,12 @@ class FileHelperTest {
 
     @get:Rule
     val tempDir: TemporaryFolder = TemporaryFolder()
+
+    @After
+    fun tearDown() {
+        unmockkStatic(Environment::class, FileProvider::class, Uri::class)
+        unmockkStatic("com.wire.android.util.FileUtilKt")
+    }
 
     @Test
     fun `given file does not exist when finding first unique name in directory then return this name`() {

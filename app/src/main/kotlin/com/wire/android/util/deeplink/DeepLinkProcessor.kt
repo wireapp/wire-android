@@ -63,8 +63,16 @@ sealed class DeepLinkResult {
         val targetSessionId: QualifiedID? = null,
     ) : DeepLinkResult()
 
+    /**
+     * @param folderPath the folder to open, starting with its conversation id, the root of the conversation when null.
+     * @param fileUuid a file of that folder to open.
+     */
     data class OpenDriveFiles(
         val conversationId: ConversationId,
+        val folderPath: String? = null,
+        val folderName: String? = null,
+        val conversationName: String? = null,
+        val fileUuid: String? = null,
         val switchedAccount: Boolean = false,
         val targetSessionId: QualifiedID? = null,
     ) : DeepLinkResult()
@@ -254,7 +262,18 @@ class DeepLinkProcessor @Inject constructor(
         targetSessionId: QualifiedID?,
     ): DeepLinkResult =
         uri.lastPathSegment?.toQualifiedID(qualifiedIdMapper)?.let { conversationId ->
-            DeepLinkResult.OpenDriveFiles(conversationId, switchedAccount, targetSessionId)
+            val folderPath = uri.getQueryParameter(DRIVE_FILES_PATH_QUERY_PARAM)
+                // Only a folder of the conversation the link is about.
+                ?.takeIf { it == conversationId.toString() || it.startsWith("$conversationId/") }
+            DeepLinkResult.OpenDriveFiles(
+                conversationId = conversationId,
+                folderPath = folderPath,
+                folderName = uri.getQueryParameter(DRIVE_FILES_TITLE_QUERY_PARAM),
+                conversationName = uri.getQueryParameter(DRIVE_FILES_CONVERSATION_NAME_QUERY_PARAM),
+                fileUuid = folderPath?.let { uri.getQueryParameter(DRIVE_FILES_FILE_QUERY_PARAM) },
+                switchedAccount = switchedAccount,
+                targetSessionId = targetSessionId,
+            )
         } ?: DeepLinkResult.Unknown
 
     private fun getOpenOtherUserProfileDeepLinkResult(
@@ -335,6 +354,10 @@ class DeepLinkProcessor @Inject constructor(
         const val MEETINGS_DEEPLINK_HOST = "meetings"
         const val CONVERSATION_DEEPLINK_HOST = "conversation"
         const val DRIVE_FILES_DEEPLINK_HOST = "drive-files"
+        const val DRIVE_FILES_PATH_QUERY_PARAM = "path"
+        const val DRIVE_FILES_TITLE_QUERY_PARAM = "title"
+        const val DRIVE_FILES_CONVERSATION_NAME_QUERY_PARAM = "conversation-name"
+        const val DRIVE_FILES_FILE_QUERY_PARAM = "file"
         const val OTHER_USER_PROFILE_DEEPLINK_HOST = "other-user-profile"
         const val MIGRATION_LOGIN_HOST = "migration-login"
         const val JOIN_MEETING_DEEPLINK_HOST = "meeting-join"

@@ -26,6 +26,8 @@ data class CellFilesNavArgs(
     val isSearchByDefaultActive: Boolean? = false,
     /** Opens the folder listing only its files saved for offline use, see [CellViewModel.isOfflineOnly]. */
     val isOfflineOnly: Boolean = false,
+    /** A file of the listed folder to open once the listing is loaded, see [CellViewModel.openFileUuid]. */
+    val openFileUuid: String? = null,
 ) {
 
     override fun hashCode(): Int {

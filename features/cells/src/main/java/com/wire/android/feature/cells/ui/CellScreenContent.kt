@@ -64,6 +64,7 @@ import com.wire.android.feature.cells.ui.recyclebin.RestoreConfirmationDialog
 import com.wire.android.feature.cells.ui.recyclebin.RestoreParentFolderConfirmationDialog
 import com.wire.android.feature.cells.ui.recyclebin.UnableToRestoreDialog
 import com.wire.android.feature.cells.ui.search.sort.SortBy
+import com.wire.android.feature.cells.ui.shortcut.DriveShortcuts
 import com.wire.android.util.CustomTabsHelper
 import com.wire.android.util.SupportPage
 import com.wire.android.ui.common.HandleActions
@@ -271,6 +272,9 @@ internal fun CellScreenContent(
             is ShowAddRemoveTagsScreen -> showAddRemoveTagsScreen(action.cellNode)
             is ShowVersionHistoryScreen -> showVersionHistoryScreen(action.uuid, action.fileName)
             is ShowDetailsScreen -> showDetailsScreen(action.cellNode)
+            is AddToHomeScreen -> if (!DriveShortcuts.pin(context, action.shortcut)) {
+                Toast.makeText(context, R.string.add_to_home_screen_not_supported, Toast.LENGTH_SHORT).show()
+            }
             is RefreshData -> pagingListItems.refresh()
             is ShowUnableToRestoreDialog -> showRestoreError = action
             is ShowRestoreParentFolderDialog -> restoreParentFolderConfirmation = action.cellNode

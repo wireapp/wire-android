@@ -290,6 +290,8 @@ class CellFileActionsMenu @Inject constructor(
             NodeBottomSheetAction.EDIT -> Edit(node)
             NodeBottomSheetAction.VERSION_HISTORY -> Action(ShowVersionHistoryScreen(node.uuid, node.name ?: ""))
             NodeBottomSheetAction.DETAILS -> Action(ShowDetailsScreen(node))
+            // Needs the account the shortcut belongs to, which the view model knows.
+            NodeBottomSheetAction.ADD_TO_HOME_SCREEN -> return
             NodeBottomSheetAction.CANCEL_LOADING -> CancelLoading(node)
             NodeBottomSheetAction.CANCEL_DOWNLOAD -> CancelDownload(node)
             NodeBottomSheetAction.MAKE_AVAILABLE_OFFLINE -> {

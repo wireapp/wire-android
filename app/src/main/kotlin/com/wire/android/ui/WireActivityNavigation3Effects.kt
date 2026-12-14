@@ -40,6 +40,7 @@ import com.wire.android.ui.home.conversations.ConversationRouteId
 import com.wire.android.ui.userprofile.UserProfileQualifiedId
 import com.wire.android.ui.userprofile.other.OtherUserProfileRoute
 import com.wire.android.ui.userprofile.qr.SelfQrCodeRoute
+import com.wire.android.util.deeplink.DeepLinkResult
 import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.navigation.WireBackStackMode
 import com.wire.navigation.WireNavEntryId
@@ -265,15 +266,30 @@ internal object WireActivityNavigation3EffectResolver {
                 navigate(
                     ConversationFilesRoute(
                         sessionId = sessionId,
-                        args = CellsFilesArguments(
-                            conversationId = action.result.conversationId.toString(),
-                        ),
+                        args = driveFilesArguments(action.result),
                     ),
                     WireBackStackMode.UPDATE_EXISTING,
                 )
             )
         }
         return WireActivityNavigation3EffectResolution(mutations)
+    }
+
+    private fun driveFilesArguments(result: DeepLinkResult.OpenDriveFiles): CellsFilesArguments {
+        val conversationId = result.conversationId.toString()
+        val folderPath = result.folderPath ?: return CellsFilesArguments(conversationId = conversationId)
+        // As when browsing down to it: the conversation, then each folder.
+        val subFolders = folderPath.removePrefix(conversationId).split("/").filter { it.isNotEmpty() }
+        return CellsFilesArguments(
+            conversationId = folderPath,
+            screenTitle = result.folderName,
+            breadcrumbs = if (subFolders.isEmpty()) {
+                listOfNotNull(result.conversationName)
+            } else {
+                listOf(result.conversationName.orEmpty()) + subFolders
+            },
+            openFileUuid = result.fileUuid,
+        )
     }
 
     private fun openUserProfile(

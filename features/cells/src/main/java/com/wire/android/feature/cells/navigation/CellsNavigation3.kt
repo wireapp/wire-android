@@ -27,6 +27,8 @@ data class CellsFilesArguments(
     val parentFolderUuid: String? = null,
     val isSearchByDefaultActive: Boolean = false,
     val isOfflineOnly: Boolean = false,
+    /** A file of the listed folder to open once the listing is loaded, e.g. when coming from a home screen shortcut. */
+    val openFileUuid: String? = null,
 )
 
 @Serializable

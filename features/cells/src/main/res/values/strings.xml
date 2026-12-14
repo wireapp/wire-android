@@ -116,6 +116,8 @@
     <string name="cancel_loading_label">Cancel loading…</string>
     <string name="cancel_download_label">Cancel download</string>
     <string name="make_available_offline_label">Make available offline</string>
+    <string name="add_to_home_screen_label">Add to home screen</string>
+    <string name="add_to_home_screen_not_supported">Adding shortcuts is not supported by your launcher</string>
     <string name="remove_offline_access_label">Remove offline access</string>
     <string name="viewer_access_label">Viewer access</string>
     <string name="viewer_access_disabled_content_description">%1$s, disabled in viewer access</string>

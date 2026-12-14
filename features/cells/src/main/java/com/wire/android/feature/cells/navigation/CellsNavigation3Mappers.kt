@@ -31,6 +31,7 @@ internal fun CellsFilesArguments.toScreenArgs() = CellFilesNavArgs(
     parentFolderUuid = parentFolderUuid,
     isSearchByDefaultActive = isSearchByDefaultActive,
     isOfflineOnly = isOfflineOnly,
+    openFileUuid = openFileUuid,
 )
 
 internal fun CellFilesNavArgs.toNavigation3() = CellsFilesArguments(
@@ -41,6 +42,7 @@ internal fun CellFilesNavArgs.toNavigation3() = CellsFilesArguments(
     parentFolderUuid = parentFolderUuid,
     isSearchByDefaultActive = isSearchByDefaultActive ?: false,
     isOfflineOnly = isOfflineOnly,
+    openFileUuid = openFileUuid,
 )
 
 internal fun CreateFolderRoute.toScreenArgs() = CreateFolderScreenNavArgs(parentUuid)

@@ -25,6 +25,7 @@ import com.wire.android.feature.cells.ui.dialog.BulkRestoreDialog
 import com.wire.android.feature.cells.ui.dialog.EmptyRecycleBinDialog
 import com.wire.android.feature.cells.ui.model.CellNodeUi
 import com.wire.android.feature.cells.ui.model.NodeBottomSheetAction
+import com.wire.android.feature.cells.ui.model.NodeMenuItem
 import com.wire.android.feature.cells.ui.model.OpenLoadState
 import com.wire.android.feature.cells.ui.model.canOpenWithUrl
 import com.wire.android.feature.cells.ui.model.isOfflineDownloadPending
@@ -32,6 +33,7 @@ import com.wire.android.feature.cells.ui.model.localFileAvailable
 import com.wire.android.feature.cells.ui.search.SearchNavArgs
 import com.wire.android.feature.cells.ui.search.sort.SortBy
 import com.wire.android.feature.cells.ui.search.sort.SortingCriteria
+import com.wire.android.feature.cells.ui.shortcut.DriveShortcuts
 import com.wire.android.ui.common.ActionsViewModel
 import com.wire.kalium.network.NetworkState
 import com.wire.kalium.network.NetworkStateObserver
@@ -77,6 +79,8 @@ class CellViewModel @AssistedInject constructor(
     private val cellFileActionsMenu: CellFileActionsMenu,
     nodeChangesObserver: CellNodeChangesObserver,
     private val nodeListRegistry: CellNodeListRegistry,
+    private val driveShortcuts: DriveShortcuts,
+    private val fileLookup: CellFileLookup,
     sharedPathCache: CellFileLocalPathCache,
 ) : ActionsViewModel<CellViewAction>() {
 
@@ -205,8 +209,18 @@ class CellViewModel @AssistedInject constructor(
             nodeList.load()
             nodeChangesObserver.observe(host)
         }
+        openRequestedFile()
         if (screenContext.isSearchableListing) nodeListRegistry.register(screenContext.currentPath, nodeList)
         dismissBulkSelectionHintOnceSelectionIsUsed()
+    }
+
+    /** Opens the file this screen was asked for, e.g. by a home screen shortcut, without waiting for the list to load. */
+    private fun openRequestedFile() {
+        val uuid = screenContext.openFileUuid ?: return
+        viewModelScope.launch {
+            val file = fileLookup.find(uuid)
+            if (file == null) sendAction(ShowError(CellError.OTHER_ERROR)) else onFileClick(screenContext.withConversation(file))
+        }
     }
 
     override fun onCleared() {
@@ -354,10 +368,26 @@ class CellViewModel @AssistedInject constructor(
             isOnline = isOnline.value && !(isOfflineOnly.value && node is CellNodeUi.Folder),
             isOfflineOnly = isOfflineOnly.value,
         )
-        _menu.emit(MenuOptions(node, menuItems))
+        _menu.emit(MenuOptions(node, withAddToHomeScreen(node, menuItems)))
+    }
+
+    /** Offered wherever the node can be opened, not in the recycle bin, nor for the placeholder folders of the offline listing. */
+    private fun withAddToHomeScreen(node: CellNodeUi, items: List<NodeMenuItem>): List<NodeMenuItem> {
+        val canAdd = !screenContext.isRecycleBin &&
+                !(isOfflineOnly.value && node is CellNodeUi.Folder) &&
+                items.any { it.action == NodeBottomSheetAction.OPEN } &&
+                driveShortcuts.shortcutFor(node) != null
+        if (!canAdd) return items
+        val detailsIndex = items.indexOfFirst { it.action == NodeBottomSheetAction.DETAILS }
+        val item = NodeMenuItem(NodeBottomSheetAction.ADD_TO_HOME_SCREEN)
+        return if (detailsIndex >= 0) items.toMutableList().apply { add(detailsIndex, item) } else items + item
     }
 
     private fun onMenuItemAction(node: CellNodeUi, action: NodeBottomSheetAction) {
+        if (action == NodeBottomSheetAction.ADD_TO_HOME_SCREEN) {
+            driveShortcuts.shortcutFor(node)?.let { sendAction(AddToHomeScreen(it)) }
+            return
+        }
         if (action.needsAvailableNode()) {
             ifAvailable(node) { performMenuItemAction(it, action) }
         } else {

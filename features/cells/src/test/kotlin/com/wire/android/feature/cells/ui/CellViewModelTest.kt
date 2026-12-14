@@ -2419,6 +2419,8 @@ class CellViewModelTest {
                     nodeChangeEvents = nodeChangeEvents,
                 ),
                 nodeListRegistry = nodeListRegistry,
+                driveShortcuts = DriveShortcuts(currentAccount = UserId("user", "domain")),
+                fileLookup = CellFileLookup(getCellFile = mockk(), getOfflineFile = getOfflineFile),
                 sharedPathCache = sharedPathCache,
             )
         }

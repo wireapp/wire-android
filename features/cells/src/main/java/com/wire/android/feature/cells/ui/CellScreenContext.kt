@@ -42,6 +42,7 @@ class CellScreenContext(
 
     val screenTitle: String? get() = navArgs.screenTitle
     val breadcrumbs: Array<String>? get() = navArgs.breadcrumbs
+    val openFileUuid: String? get() = navArgs.openFileUuid
     val isOfflineOnlyRequested: Boolean get() = navArgs.isOfflineOnly
 
     val isRecycleBin: Boolean = navArgs.isRecycleBin ?: false

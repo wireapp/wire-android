@@ -49,6 +49,7 @@
     <string name="label_try_again">Try Again</string>
     <string name="label_done">Done</string>
     <string name="label_message_sent_failure">Message could not be sent due to connectivity issues.</string>
+    <string name="error_conversation_unavailable_on_send">This conversation may no longer be available. If it’s a group, choose Leave from the conversation menu.</string>
     <string name="label_message_edit_sent_failure">The edited message could not be sent due to connectivity issues.</string>
     <string name="label_message_sent_remotely_failure">Message could not be sent, as the backend of %s could not be reached.</string>
     <string name="label_message_edit_sent_remotely_failure">The edited message could not be sent, as the backend of %s could not be reached.</string>
@@ -1981,6 +1982,15 @@ In group conversations, the group admin can overwrite this setting.</string>
     <string name="profile_deeplink_feature_unavailable_title_alert">This feature is not available. Please contact your administrator.</string>
     <string name="conversation_options_shared_drive_label">Shared Drive</string>
     <string name="conversation_options_shared_drive_description">Permanently on for this conversation.</string>
+    <string name="shared_drive_permissions_title">Shared Drive</string>
+    <string name="shared_drive_permissions_editor_access">Editor access</string>
+    <string name="shared_drive_permissions_viewer_access">Viewer access</string>
+    <string name="shared_drive_permissions_access_header">Shared Drive access</string>
+    <string name="shared_drive_permissions_editors_description">Editors can access all files feature.</string>
+    <string name="shared_drive_permissions_viewers_description">Viewers can only see files, they can’t upload, edit, manage files and folders.</string>
+    <string name="shared_drive_permissions_external_description">People outside of the team that created the conversation are viewers by default.</string>
+    <string name="shared_drive_permissions_editor">Editor</string>
+    <string name="shared_drive_permissions_viewer">Viewer</string>
     <plurals name="reply_multiple_files">
         <item quantity="one">%1$d file</item>
         <item quantity="other">%1$d files</item>
@@ -2016,9 +2026,6 @@ In group conversations, the group admin can overwrite this setting.</string>
     <string name="notification_meeting_cancel">%1$s canceled this meeting</string>
     <string name="notification_meeting_cancel_short">Meeting canceled</string>
     <string name="notification_meeting_starting_at">Starting at %1$s</string>
-    <string name="meeting_reminder_exact_alarm_title">Enable precise meeting reminders</string>
-    <string name="meeting_reminder_exact_alarm_description">Allow alarms and reminders for Wire in device settings to receive meeting reminders on time.</string>
-    <string name="meeting_reminder_exact_alarm_settings">Open settings</string>
     <plurals name="startup_account_limit_title">
         <item quantity="one">Remove an account</item>
         <item quantity="other">Remove %1$d accounts</item>
@@ -2037,4 +2044,16 @@ In group conversations, the group admin can overwrite this setting.</string>
     </plurals>
     <string name="startup_account_limit_logout">Log out of this account</string>
     <string name="startup_account_limit_later">Later</string>
+    <string name="join_meeting_title">Join meeting</string>
+    <string name="join_meeting_password_title">Enter meeting password</string>
+    <string name="join_meeting_password_description">Enter the password shared with the meeting link.</string>
+    <string name="join_meeting_password_label">Meeting password</string>
+    <string name="join_meeting_learn_more">Learn more about guest links</string>
+    <string name="join_meeting_failure_description">Unable to join the meeting.</string>
+    <string name="join_meeting_not_found_title">Meeting not found</string>
+    <string name="join_meeting_not_found_description">This meeting link has expired or is no longer valid.</string>
+    <string name="join_meeting_unavailable_title">Meeting link unavailable</string>
+    <string name="join_meeting_unavailable_description">Joining meeting through a link is not supported.</string>
+    <string name="message_written_at_time">Written at %1$s</string>
+    <string name="message_written_at_date_and_time">Written at %1$s, %2$s</string>
 </resources>

@@ -31,4 +31,9 @@
     <string name="label_add_member_services">Apps</string>
     <string name="label_search_people_or_apps">Personen oder Apps suchen</string>
     <string name="label_search_people">Personen suchen</string>
+    <string name="label_search_name_or_email">Name oder E-Mail-Adresse eingeben</string>
+    <string name="email_invitation_hint">E-Mail-Adresse eingeben</string>
+    <string name="email_invitation_description">Einen Meeting-Link an diese E-Mail-Adresse senden</string>
+    <string name="email_invitation_invalid">Ungültiges E-Mail-Format</string>
+    <string name="email_invitation_duplicate">E-Mail bereits hinzugefügt</string>
 </resources>

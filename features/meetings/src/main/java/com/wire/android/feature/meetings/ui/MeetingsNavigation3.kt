@@ -119,7 +119,7 @@ fun NewMeetingType.toNavigation3Type(): NewMeetingRouteType = when (this) {
 internal fun NewMeetingRouteType.toLegacyType(meetingId: MeetingId? = null): NewMeetingType = when (this) {
     NewMeetingRouteType.MEET_NOW -> NewMeetingType.MeetNow
     NewMeetingRouteType.SCHEDULE -> NewMeetingType.Schedule
-    NewMeetingRouteType.EDIT -> NewMeetingType.Edit(requireNotNull(meetingId))
+    NewMeetingRouteType.EDIT -> NewMeetingType.Edit(meetingId)
 }
 
 @Serializable
@@ -130,6 +130,15 @@ data class MeetingLinkRoute(
     override val entryId: WireNavEntryId = WireNavEntryId.random(),
 ) : SessionRoute {
     override val routeId: String = "meetings/link"
+}
+
+@Serializable
+data class CreateMeetingLinkRoute(
+    override val sessionId: WireSessionId,
+    val meetingId: MeetingId,
+    override val entryId: WireNavEntryId = WireNavEntryId.random(),
+) : SessionRoute {
+    override val routeId: String = "meetings/link/create"
 }
 
 @Serializable

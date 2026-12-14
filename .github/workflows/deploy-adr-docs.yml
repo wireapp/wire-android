@@ -3,6 +3,7 @@ name: Deploy ADR Docs
 on:
   push:
     branches: [ 'develop' ]
+    paths: [ 'docs/**' ]
   pull_request:
     types: [ opened, synchronize ]
     paths: [ 'docs/adr/**' ]
@@ -16,6 +17,7 @@ env:
 
 jobs:
   publish:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - name: Checkout project
@@ -33,7 +35,7 @@ jobs:
 
       - name: Deploy docs 🚀
         if: github.event_name == 'push' && github.ref_name == 'develop'
-        uses: JamesIves/github-pages-deploy-action@d92aa235d04922e8f08b40ce78cc5442fcfbfa2f # v4.8.0
+        uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
         with:
           branch: gh-pages
           clean: false

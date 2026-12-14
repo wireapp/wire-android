@@ -294,21 +294,6 @@ class GlobalObserversManagerTest {
     }
 
     @Test
-    fun `given pending messages disabled when app becomes visible then never retry sending pending messages`() {
-        val appVisibleFlow = MutableStateFlow(false)
-        val (arrangement, manager) = Arrangement()
-            .withPendingMessagesDisabled()
-            .withCurrentSession(CurrentSessionResult.Success(AccountInfo.Valid(TestUser.SELF_USER.id)))
-            .withAppVisibleFlow(appVisibleFlow)
-            .arrange()
-
-        manager.observe()
-        appVisibleFlow.value = true
-
-        coVerify(exactly = 0) { arrangement.sendPendingMessagesAfterForegroundSync(any()) }
-    }
-
-    @Test
     fun `given app visible and session failure, when handling ephemeral messages, then do not call deleteEphemeralMessageEndDate`() {
         val (arrangement, manager) = Arrangement()
             .withCurrentSessionFlow(CurrentSessionResult.Failure.Generic(CoreFailure.Unknown(RuntimeException("error"))))
@@ -543,7 +528,6 @@ class GlobalObserversManagerTest {
         @MockK
         lateinit var meetingReminderScheduler: MeetingReminderScheduler
 
-        private var pendingMessagesEnabled = true
         private var wipeOnDeviceRemoval = false
         private var wipeOnCookieInvalid = false
 
@@ -564,7 +548,6 @@ class GlobalObserversManagerTest {
                 sendPendingMessagesAfterForegroundSync = sendPendingMessagesAfterForegroundSync,
                 networkStateObserver = networkStateObserver,
                 kaliumConfigs = KaliumConfigs(
-                    pendingMessages = pendingMessagesEnabled,
                     wipeOnDeviceRemoval = wipeOnDeviceRemoval,
                     wipeOnCookieInvalid = wipeOnCookieInvalid,
                 ),
@@ -640,10 +623,6 @@ class GlobalObserversManagerTest {
 
         fun withUserDataStoreClearThrowing(exception: Throwable) = apply {
             coEvery { userDataStoreProvider.getOrCreate(any()).clear() } throws exception
-        }
-
-        fun withPendingMessagesDisabled() = apply {
-            pendingMessagesEnabled = false
         }
 
         fun arrange() = this to manager

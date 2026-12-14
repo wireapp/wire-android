@@ -42,10 +42,10 @@ import com.wire.kalium.logic.feature.conversation.createconversation.CreateChann
 import com.wire.kalium.logic.feature.conversation.createconversation.CreateRegularGroupUseCase
 import com.wire.kalium.logic.feature.featureConfig.AppsAllowedResult
 import com.wire.kalium.logic.feature.featureConfig.ObserveIsAppsAllowedForUsageUseCase
+import com.wire.kalium.logic.feature.service.HasWhitelistedServicesUseCase
 import com.wire.kalium.logic.feature.user.GetDefaultProtocolUseCase
 import com.wire.kalium.logic.feature.user.GetSelfUserUseCase
 import com.wire.kalium.logic.feature.user.IsMLSEnabledUseCase
-import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import io.mockk.MockKAnnotations
 import io.mockk.coEvery
 import io.mockk.impl.annotations.MockK
@@ -66,6 +66,7 @@ internal class NewConversationViewModelArrangement {
         coEvery { getDefaultProtocol() } returns SupportedProtocol.PROTEUS
         coEvery { isWireCellsEnabled() } returns false
         withAppsAllowedResult(AppsAllowedResult.Disabled)
+        withWhitelistedServices(false)
     }
 
     @MockK
@@ -91,6 +92,9 @@ internal class NewConversationViewModelArrangement {
 
     @MockK
     lateinit var isWireCellsEnabled: IsWireCellsEnabledUseCase
+
+    @MockK
+    lateinit var hasWhitelistedServices: HasWhitelistedServicesUseCase
 
     private var createGroupState: CreateGroupState = CreateGroupState.Default
 
@@ -247,7 +251,9 @@ internal class NewConversationViewModelArrangement {
         coEvery { observeIsAppsAllowedForUsage() } returns flowOf(result)
     }
 
-    var pendingConnectionsEnabled = true
+    fun withWhitelistedServices(available: Boolean) = apply {
+        coEvery { hasWhitelistedServices() } returns available
+    }
 
     fun arrange() = this to NewConversationViewModel(
         createRegularGroup = createRegularGroup,
@@ -257,7 +263,7 @@ internal class NewConversationViewModelArrangement {
         getDefaultProtocol = getDefaultProtocol,
         isWireCellsFeatureEnabled = isWireCellsEnabled,
         observeIsAppsAllowedForUsage = observeIsAppsAllowedForUsage,
-        kaliumConfigs = KaliumConfigs(pendingConnections = pendingConnectionsEnabled),
+        hasWhitelistedServices = hasWhitelistedServices,
     ).also {
         it.createGroupState = createGroupState
     }

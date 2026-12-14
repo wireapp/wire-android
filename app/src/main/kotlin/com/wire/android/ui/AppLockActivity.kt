@@ -18,7 +18,9 @@
 package com.wire.android.ui
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.biometric.BiometricManager
@@ -67,6 +69,15 @@ class AppLockActivity : BaseActivity() {
                 finish()
                 return
             }
+        // Android 10+ inherits this from the call activity through the manifest.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && intent.getBooleanExtra(EXTRA_SHOW_WHEN_LOCKED, false)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                setShowWhenLocked(true)
+            } else {
+                window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+            }
+        }
+
         val setTeamAppLock = intent.getBooleanExtra(SET_TEAM_APP_LOCK, false)
         val canAuthenticateWithBiometrics = BiometricManager
             .from(this)
@@ -119,7 +130,11 @@ class AppLockActivity : BaseActivity() {
             object : AppLockNavigation3Actions {
                 override fun completeUnlock() = finish()
 
-                override fun cancelUnlock() = finishAffinity()
+                override fun cancelUnlock() {
+                    // Hide the task before finishing so a call with a different affinity cannot resume and reopen app lock.
+                    moveTaskToBack(true)
+                    finishAffinity()
+                }
 
                 override fun restartAfterLogout() = this@AppLockActivity.restartAfterLogout()
             }
@@ -162,5 +177,6 @@ class AppLockActivity : BaseActivity() {
     companion object {
         const val SET_TEAM_APP_LOCK = "set_team_app_lock"
         const val EXTRA_USER_ID = "user_id"
+        const val EXTRA_SHOW_WHEN_LOCKED = "show_when_locked"
     }
 }

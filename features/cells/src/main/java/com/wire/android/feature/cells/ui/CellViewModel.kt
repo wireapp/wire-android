@@ -102,6 +102,15 @@ class CellViewModel @AssistedInject constructor(
     private val _isSelfUserViewerOnly = MutableStateFlow(false)
     internal val isSelfUserViewerOnly: StateFlow<Boolean> = _isSelfUserViewerOnly.asStateFlow()
 
+    // Null until resolved, only for conversation files: the item menu stays hidden meanwhile instead of flashing.
+    private val _isDriveOffboarded = MutableStateFlow<Boolean?>(if (screenContext.isConversationFiles) null else false)
+    internal val isDriveOffboarded: StateFlow<Boolean> = _isDriveOffboarded
+        .map { it == true }
+        .stateInScope(false)
+    internal val showItemMenu: StateFlow<Boolean> = _isDriveOffboarded
+        .map { it == false }
+        .stateInScope(!screenContext.isConversationFiles)
+
     // Show menu with actions for the selected file.
     private val _menu: MutableSharedFlow<MenuOptions> = MutableSharedFlow()
     internal val menu: SharedFlow<MenuOptions> = _menu.asSharedFlow()
@@ -129,9 +138,10 @@ class CellViewModel @AssistedInject constructor(
         source = nodesSource,
         isOnline = isOnline,
         offlineFilesEnabled = featureFlags.offlineFilesEnabled,
-        // Not in search results nor in the recycle bin.
-        offlineOnlyFilterEnabled = featureFlags.offlineFilesEnabled && !screenContext.isSearch &&
-                (screenContext.isAllFiles || screenContext.isConversationFiles),
+        // Not in the recycle bin, nor in search unless opened from a listing showing only offline files.
+        offlineOnlyFilterEnabled = featureFlags.offlineFilesEnabled &&
+                (screenContext.isAllFiles || screenContext.isConversationFiles) &&
+                (!screenContext.isSearch || screenContext.isOfflineOnlyRequested),
     )
 
     private val host = object : CellScreenHost {
@@ -186,7 +196,10 @@ class CellViewModel @AssistedInject constructor(
     init {
         offlineAccess.observeDownloads(host)
         viewModelScope.launch { fileOpener.loadConfig() }
-        viewModelScope.launch { _isSelfUserViewerOnly.value = viewerAccess.isViewerOnly(screenContext) }
+        viewModelScope.launch {
+            _isDriveOffboarded.value = viewerAccess.isDriveOffboarded(screenContext)
+            _isSelfUserViewerOnly.value = viewerAccess.isViewerOnly(screenContext)
+        }
         // A shared list is already loaded, and kept in sync, by the listing that owns it.
         if (sharedNodeList == null) {
             nodeList.load()
@@ -237,7 +250,7 @@ class CellViewModel @AssistedInject constructor(
     internal fun confirmUpload() = uploadController.confirm(host)
     internal fun cancelUploadConfirmation() = uploadController.cancel()
 
-    internal fun editNode(nodeUuid: String) = fileOpener.edit(nodeUuid, viewModelScope, host)
+    internal fun editNode(nodeUuid: String, readOnly: Boolean = false) = fileOpener.edit(nodeUuid, viewModelScope, host, readOnly)
 
     @Suppress("CyclomaticComplexMethod")
     internal fun sendIntent(intent: CellViewIntent) {
@@ -339,6 +352,7 @@ class CellViewModel @AssistedInject constructor(
             // The folders of the offline listing only stand for the path of the files saved in them, there is no such
             // node to act on: they get the menu they'd get offline.
             isOnline = isOnline.value && !(isOfflineOnly.value && node is CellNodeUi.Folder),
+            isOfflineOnly = isOfflineOnly.value,
         )
         _menu.emit(MenuOptions(node, menuItems))
     }
@@ -395,4 +409,4 @@ class CellViewModel @AssistedInject constructor(
 }
 
 internal fun SearchNavArgs.toCellFilesNavArgs(): CellFilesNavArgs =
-    CellFilesNavArgs(conversationId = conversationId)
+    CellFilesNavArgs(conversationId = conversationId, isOfflineOnly = isOfflineOnly)

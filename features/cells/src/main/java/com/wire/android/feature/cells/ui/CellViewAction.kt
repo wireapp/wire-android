@@ -32,6 +32,7 @@ internal data class ShowRenameScreen(val cellNode: CellNodeUi) : CellViewAction
 internal data class ShowAddRemoveTagsScreen(val cellNode: CellNodeUi) : CellViewAction
 internal data class ShowMoveToFolderScreen(val currentPath: String, val nodeToMovePath: String, val uuid: String) : CellViewAction
 internal data class ShowBulkMoveToFolderScreen(val currentPath: String, val nodes: List<NodeToMove>) : CellViewAction
+internal data class ShowDetailsScreen(val cellNode: CellNodeUi) : CellViewAction
 internal data class ShowVersionHistoryScreen(val uuid: String, val fileName: String) : CellViewAction
 internal data class ShowUnableToRestoreDialog(val isFolder: Boolean) : CellViewAction
 internal data class ShowRestoreParentFolderDialog(val cellNode: CellNodeUi) : CellViewAction
@@ -42,7 +43,7 @@ internal data class ShowNodesRestoredMessage(val restoredCount: Int) : CellViewA
 internal data object ShowRecycleBinEmptiedMessage : CellViewAction
 internal data object RefreshData : CellViewAction
 internal data class OpenFolder(val path: String, val title: String, val parentFolderUuid: String?) : CellViewAction
-internal data class ShowEditErrorDialog(val nodeUuid: String) : CellViewAction
+internal data class ShowEditErrorDialog(val nodeUuid: String, val readOnly: Boolean = false) : CellViewAction
 internal data object ShowOfflineFileSaved : CellViewAction
 internal data class ShowOfflineFilesSaved(val savedCount: Int) : CellViewAction
 internal data class ShowOfflineAccessRemoved(val removedCount: Int) : CellViewAction

@@ -18,6 +18,7 @@
 
 package com.wire.android.mapper
 
+import com.wire.android.R
 import com.wire.android.config.CoroutineTestExtension
 import com.wire.android.framework.TestMessage
 import com.wire.android.framework.TestUser
@@ -43,11 +44,15 @@ import io.mockk.impl.annotations.MockK
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Instant
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.toKotlinInstant
 import org.junit.jupiter.api.Assertions.assertEquals
 import com.wire.android.assertions.shouldBeEqualTo
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
@@ -56,6 +61,35 @@ import kotlin.time.Duration.Companion.days
 @OptIn(ExperimentalCoroutinesApi::class)
 @ExtendWith(CoroutineTestExtension::class)
 class MessageMapperTest {
+
+    @Test
+    fun writingDelayLabelUsesTimeOnlyWhenWrittenAndSentOnTheSameLocalDay() {
+        val writtenAt = LocalDate.of(2026, 11, 16).atTime(9, 30)
+            .atZone(ZoneId.systemDefault()).toInstant().toKotlinInstant()
+        val message = TestMessage.TEXT_MESSAGE.copy(
+            status = Message.Status.Sent,
+            clientCreatedAtMillis = writtenAt.toEpochMilliseconds(),
+            date = writtenAt + 30.minutes,
+        )
+
+        val label = message.writingDelayLabel() as UIText.StringResource
+
+        assertEquals(R.string.message_written_at_time, label.resId)
+        assertEquals(writtenAt.uiMessageDateTime(), label.formatArgs.single())
+    }
+
+    @Test
+    fun writingDelayLabelRequiresASentMessageWithAValidWritingTime() {
+        val message = TestMessage.TEXT_MESSAGE.copy(
+            status = Message.Status.Sent,
+            clientCreatedAtMillis = 1_000,
+            date = Instant.fromEpochMilliseconds(301_001),
+        )
+
+        assertEquals(null, message.copy(date = Instant.fromEpochMilliseconds(999)).writingDelayLabel())
+        assertEquals(null, message.copy(status = Message.Status.Pending).writingDelayLabel())
+        assertEquals(null, message.copy(clientCreatedAtMillis = null).writingDelayLabel())
+    }
 
     @Test
     fun givenMessagesList_whenGettingMemberIdList_thenReturnCorrectList() = runTest {

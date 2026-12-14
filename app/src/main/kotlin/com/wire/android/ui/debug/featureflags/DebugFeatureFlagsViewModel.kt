@@ -68,6 +68,8 @@ class DebugFeatureFlagsViewModel @Inject constructor(
                             addFeature("Wire Cells", cellsModel?.status)
                             addFeature("User Profile QR code", enableUserProfileQRCodeConfigModel?.status)
                             addFeature("Prevent Adminless Groups", preventAdminlessGroupsModel?.status)
+                            addFeature("Meetings", meetingsConfigModel?.status)
+                            addFeature("Meetings Premium", meetingsPremiumConfigModel?.status)
                             add(
                                 Feature(
                                     name = "Channels",

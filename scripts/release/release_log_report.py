@@ -184,6 +184,15 @@ def _validate_run(run, repository, run_id, run_attempt):
     return path, WORKFLOW_KINDS[path]
 
 
+def _finished_at(run):
+    """The finish time of the attempt. GitHub fixes `updated_at` once an attempt completes, so a replay reads the same value."""
+    try:
+        contract.finished_at(run.get("updated_at"))
+    except ValueError:
+        raise CollectionError("The run has no valid finish time") from None
+    return run["updated_at"]
+
+
 def _is_release_run(run, kind, default_branch=None):
     if kind == "regression":
         branch = run.get("head_branch")
@@ -350,7 +359,7 @@ def _assemble(api, repository, run, path, kind, all_jobs, artifacts):
     run_id, attempt, conclusion = run["id"], run["run_attempt"], run["conclusion"]
     flavor = BUILD_FLAVORS[kind]
     jobs = _release_jobs(all_jobs, kind)
-    leaves = [_release_leaf(kind, entry.get("name")) or "" for entry in all_jobs if isinstance(entry, dict)]
+    leaves = [_release_leaf(kind, entry.get("name")) or "" for entry in _ran_jobs(all_jobs, run)]
     if CONTEXT_JOB not in leaves and not _has_export_evidence(artifacts, run_id):
         return None
     gaps, incomplete = [], False
@@ -386,7 +395,8 @@ def _assemble(api, repository, run, path, kind, all_jobs, artifacts):
         "evidence": {
             "source": {"repository": repository, "run_id": run_id, "run_attempt": attempt, "workflow_path": path,
                        "url": "https://github.com/%s/actions/runs/%d/attempts/%d" % (repository, run_id, attempt),
-                       "tag": tag, "sha": run["head_sha"]},
+                       "tag": tag, "sha": run["head_sha"],
+                       "finished_at": _finished_at(run)},
             "conclusion": conclusion, "jobs": jobs, "build": build, "qa": None, "origin": None, "gaps": gaps,
         },
     }
@@ -402,6 +412,14 @@ def _parse_time(value):
         return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
     except (TypeError, ValueError):
         return None
+
+
+def _ran_jobs(jobs, run):
+    """Return the jobs that ran in this attempt; a rerun also lists the jobs it reused, with their old start time."""
+    begun = _parse_time(run.get("run_started_at"))
+    return [entry for entry in jobs if isinstance(entry, dict)
+            and (begun is None or _parse_time(entry.get("started_at")) is None
+                 or _parse_time(entry["started_at"]) >= begun)]
 
 
 def _label_parts(label):
@@ -461,8 +479,13 @@ def _exporter_build_succeeded(api, base, attempt, problem):
     except (ApiError, CollectionError):
         problem(_UNVERIFIED_LISTING)
         return False
-    if CONTEXT_JOB not in [_release_leaf("production", entry.get("name")) for entry in jobs
-                           if isinstance(entry, dict)]:
+    try:
+        run = api.get("%s/attempts/%d" % (base, attempt)) if attempt > 1 else {}
+    except (ApiError, CollectionError):
+        problem(_UNVERIFIED_LISTING)
+        return False
+    jobs = _ran_jobs(jobs, run)
+    if CONTEXT_JOB not in [_release_leaf("production", entry.get("name")) for entry in jobs]:
         return False
     return any(entry["conclusion"] == "success" and _BUILD_JOB.match(entry["name"])
                for entry in _release_jobs(jobs, "production"))
@@ -642,7 +665,7 @@ def _assemble_regression(api, repository, run, path, all_jobs, artifacts, defaul
     if run.get("event") != "workflow_dispatch":
         raise CollectionError("The run is not a manual production regression")
     jobs = _release_jobs(all_jobs, "regression", _QA_JOB)
-    qa_ran = any(_QA_RUN_JOB.match(_leaf(entry.get("name"))) for entry in all_jobs if isinstance(entry, dict))
+    qa_ran = any(_QA_RUN_JOB.match(_leaf(entry.get("name"))) for entry in _ran_jobs(all_jobs, run))
     gaps, incomplete = [], False
     qa, reason = _load_export(api, artifacts, "release-log-qa-%d-%d" % (run_id, attempt), "regression", run, path)
     if reason is Export.MISSING and _is_skipped(api, artifacts, repository, run_id, attempt):
@@ -663,7 +686,8 @@ def _assemble_regression(api, repository, run, path, all_jobs, artifacts, defaul
         "kind": "regression",
         "evidence": {
             "source": {"repository": repository, "run_id": run_id, "run_attempt": attempt, "workflow_path": path,
-                       "url": contract.run_url(repository, run_id, attempt), "tag": None, "sha": run["head_sha"]},
+                       "url": contract.run_url(repository, run_id, attempt), "tag": None, "sha": run["head_sha"],
+                       "finished_at": _finished_at(run)},
             "conclusion": conclusion, "jobs": jobs, "build": None, "qa": qa, "origin": origin, "gaps": gaps,
         },
     }

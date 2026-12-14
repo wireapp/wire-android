@@ -31,8 +31,11 @@ import com.wire.android.framework.TestUser
 import com.wire.android.ui.home.conversations.model.AssetBundle
 import com.wire.android.ui.home.conversations.usecase.GetConversationsFromSearchUseCase
 import com.wire.android.ui.home.conversations.usecase.HandleUriAssetUseCase
+import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.logic.data.asset.AttachmentType
 import com.wire.kalium.logic.data.message.SelfDeletionTimer
+import com.wire.kalium.logic.feature.client.IsWireCellsEnabledUseCase
+import com.wire.kalium.logic.feature.conversation.ObserveConversationDetailsUseCase
 import com.wire.kalium.logic.feature.selfDeletingMessages.ObserveSelfDeletionTimerSettingsForConversationUseCase
 import com.wire.kalium.logic.feature.selfDeletingMessages.PersistNewSelfDeletionTimerUseCase
 import com.wire.kalium.logic.feature.user.ObserveSelfUserUseCase
@@ -43,6 +46,7 @@ import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -53,6 +57,7 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @ExtendWith(CoroutineTestExtension::class, SnapshotExtension::class)
@@ -131,6 +136,100 @@ class ImportMediaAuthenticatedViewModelTest {
                 listOf(TestConversationItem.VIEWER_ONLY_GROUP.conversationId),
                 viewModel.importMediaState.selectedConversationItem
             )
+        }
+
+    @Test
+    fun `given team drive is offboarded, when clicking a drive conversation, then do not select it`() =
+        runTest(dispatcherProvider.main()) {
+            val (_, viewModel) = Arrangement(driveOffboarded = true).arrange()
+
+            viewModel.onConversationClicked(TestConversationItem.GROUP.copy(isDriveConversation = true))
+            advanceUntilIdle()
+
+            assertTrue(viewModel.importMediaState.selectedConversationItem.isEmpty())
+        }
+
+    @Test
+    fun `given team drive is offboarded, when clicking a regular group, then select it`() =
+        runTest(dispatcherProvider.main()) {
+            val (_, viewModel) = Arrangement(driveOffboarded = true).arrange()
+
+            viewModel.onConversationClicked(TestConversationItem.GROUP)
+            advanceUntilIdle()
+
+            assertEquals(listOf(TestConversationItem.GROUP.conversationId), viewModel.importMediaState.selectedConversationItem)
+        }
+
+    @Test
+    fun `given a selected conversation, when it is deleted, then clear the selection and timer`() =
+        runTest(dispatcherProvider.main()) {
+            val conversation = TestConversationItem.GROUP
+            val details = MutableStateFlow<ObserveConversationDetailsUseCase.Result>(
+                ObserveConversationDetailsUseCase.Result.Success(mockk())
+            )
+            val arrangement = Arrangement()
+            val timer = SelfDeletionTimer.Enabled(1.minutes)
+            coEvery {
+                arrangement.observeSelfDeletionSettingsForConversation(conversation.conversationId, true)
+            } returns flowOf(timer)
+            coEvery { arrangement.observeConversationDetails(conversation.conversationId) } returns details
+            val (_, viewModel) = arrangement.arrange()
+
+            viewModel.onConversationClicked(conversation)
+            advanceUntilIdle()
+            assertEquals(listOf(conversation.conversationId), viewModel.importMediaState.selectedConversationItem)
+            assertEquals(timer, viewModel.importMediaState.selfDeletingTimer)
+
+            details.value = ObserveConversationDetailsUseCase.Result.Failure(StorageFailure.DataNotFound)
+            advanceUntilIdle()
+
+            assertTrue(viewModel.importMediaState.selectedConversationItem.isEmpty())
+            assertEquals(SelfDeletionTimer.Disabled, viewModel.importMediaState.selfDeletingTimer)
+        }
+
+    @Test
+    fun `given deletion has not reached the selection observer, when checking before send, then reject the conversation`() =
+        runTest(dispatcherProvider.main()) {
+            val conversation = TestConversationItem.GROUP
+            val arrangement = Arrangement()
+            coEvery { arrangement.observeConversationDetails(conversation.conversationId) } returnsMany listOf(
+                flowOf(ObserveConversationDetailsUseCase.Result.Success(mockk())),
+                flowOf(ObserveConversationDetailsUseCase.Result.Failure(StorageFailure.DataNotFound))
+            )
+            val (_, viewModel) = arrangement.arrange()
+
+            viewModel.onConversationClicked(conversation)
+            advanceUntilIdle()
+            assertEquals(listOf(conversation.conversationId), viewModel.importMediaState.selectedConversationItem)
+
+            assertFalse(viewModel.isSelectedConversationAvailable(conversation.conversationId))
+            assertTrue(viewModel.importMediaState.selectedConversationItem.isEmpty())
+        }
+
+    @Test
+    fun `given a different conversation is selected, when the previous one is deleted, then keep the new selection`() =
+        runTest(dispatcherProvider.main()) {
+            val previousConversation = TestConversationItem.GROUP
+            val currentConversation = TestConversationItem.PRIVATE.copy(
+                conversationId = previousConversation.conversationId.copy(value = "current")
+            )
+            val details = MutableStateFlow<ObserveConversationDetailsUseCase.Result>(
+                ObserveConversationDetailsUseCase.Result.Success(mockk())
+            )
+            val arrangement = Arrangement()
+            coEvery { arrangement.observeConversationDetails(previousConversation.conversationId) } returns details
+            val (_, viewModel) = arrangement.arrange()
+
+            viewModel.onConversationClicked(previousConversation)
+            advanceUntilIdle()
+            viewModel.onConversationClicked(currentConversation)
+            advanceUntilIdle()
+
+            details.value = ObserveConversationDetailsUseCase.Result.Failure(StorageFailure.DataNotFound)
+            advanceUntilIdle()
+
+            assertEquals(listOf(currentConversation.conversationId), viewModel.importMediaState.selectedConversationItem)
+            assertTrue(viewModel.isSelectedConversationAvailable(currentConversation.conversationId))
         }
 
     @Test
@@ -521,7 +620,10 @@ class ImportMediaAuthenticatedViewModelTest {
         assetType = AttachmentType.GENERIC_FILE
     )
 
-    inner class Arrangement(private val drivePermissionsEnabled: Boolean = false) {
+    inner class Arrangement(
+        private val drivePermissionsEnabled: Boolean = false,
+        private val driveOffboarded: Boolean = false,
+    ) {
         val context = mockk<Context> {
             every { packageName } returns "com.wire.android"
         }
@@ -533,7 +635,13 @@ class ImportMediaAuthenticatedViewModelTest {
         lateinit var getConversationsPaginated: GetConversationsFromSearchUseCase
 
         @MockK
+        lateinit var observeConversationDetails: ObserveConversationDetailsUseCase
+
+        @MockK
         lateinit var handleUriAssetUseCase: HandleUriAssetUseCase
+
+        @MockK
+        lateinit var isWireCellsEnabled: IsWireCellsEnabledUseCase
 
         @MockK
         lateinit var persistNewSelfDeletionTimerUseCase: PersistNewSelfDeletionTimerUseCase
@@ -551,9 +659,11 @@ class ImportMediaAuthenticatedViewModelTest {
             coEvery {
                 getSelfUser.invoke()
             } returns flowOf(TestUser.SELF_USER)
+            coEvery { observeConversationDetails(any()) } returns flowOf(ObserveConversationDetailsUseCase.Result.Success(mockk()))
             coEvery {
                 observeSelfDeletionSettingsForConversation(any(), any())
             } returns flowOf(SelfDeletionTimer.Disabled)
+            coEvery { isWireCellsEnabled() } returns !driveOffboarded
             mockUri()
         }
 
@@ -569,11 +679,14 @@ class ImportMediaAuthenticatedViewModelTest {
             context = context,
             getSelf = getSelfUser,
             getConversationsPaginated = getConversationsPaginated,
+            observeConversationDetails = observeConversationDetails,
             handleUriAsset = handleUriAssetUseCase,
             persistNewSelfDeletionTimerUseCase = persistNewSelfDeletionTimerUseCase,
             observeSelfDeletionSettingsForConversation = observeSelfDeletionSettingsForConversation,
             dispatchers = dispatcherProvider,
             drivePermissionsEnabled = drivePermissionsEnabled,
+            isWireCellsEnabled = isWireCellsEnabled,
+            driveOffboardingEnabled = true,
         )
     }
 }

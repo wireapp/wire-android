@@ -113,22 +113,6 @@ class OtherUserProfileScreenViewModelTest {
     }
 
     @Test
-    fun `disabled feature ignores pending data and keeps ordinary missing user loading`() = runTest {
-        val arrangement = OtherUserProfileViewModelArrangement().apply { pendingConnectionsEnabled = false }
-            .withUserInfo(GetUserInfoResult.Success(OTHER_USER.copy(contactStatus = ContactStatus.NON_CONTACTABLE), null))
-        val (_, viewModel) = arrangement.arrange()
-        viewModel.onForeground()
-        advanceUntilIdle()
-        viewModel.onBackground()
-        viewModel.onForeground()
-        advanceUntilIdle()
-        assertEquals(false, viewModel.state.isOnboardingPending)
-        assertEquals(OTHER_USER.name, viewModel.state.fullName)
-        coVerify(exactly = 0) { arrangement.refreshContactStatuses(any()) }
-        coVerify(exactly = 1) { arrangement.observeUserInfo(USER_ID) }
-    }
-
-    @Test
     fun `failed refresh clears pending while retaining cached profile`() = runTest {
         val arrangement = OtherUserProfileViewModelArrangement()
         coEvery { arrangement.refreshContactStatuses(any()) } returns mapOf(USER_ID to ContactStatus.NON_CONTACTABLE)

@@ -31,7 +31,6 @@ import com.wire.android.util.dispatchers.DispatcherProvider
 import com.wire.kalium.logic.data.user.ContactStatus
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.conversation.AddMemberToConversationUseCase
-import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -46,7 +45,6 @@ class AddMembersToConversationViewModel @AssistedInject constructor(
     private val addMemberToConversation: AddMemberToConversationUseCase,
     private val dispatchers: DispatcherProvider,
     @Assisted private val addMembersSearchNavArgs: AddMembersSearchNavArgs,
-    private val kaliumConfigs: KaliumConfigs,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -72,7 +70,7 @@ class AddMembersToConversationViewModel @AssistedInject constructor(
     private var contactStatuses: Map<UserId, ContactStatus?> = emptyMap()
 
     fun updateContactStatuses(statuses: Map<UserId, ContactStatus?>) {
-        contactStatuses = if (kaliumConfigs.pendingConnections) statuses else emptyMap()
+        contactStatuses = statuses
         newGroupState = newGroupState.copy(
             selectedContacts = newGroupState.selectedContacts.map { contact ->
                 contact.copy(contactStatus = contactStatuses[UserId(contact.id, contact.domain)])
@@ -82,11 +80,7 @@ class AddMembersToConversationViewModel @AssistedInject constructor(
 
     fun updateSelectedContacts(selected: Boolean, contact: Contact) {
         val userId = UserId(contact.id, contact.domain)
-        val status = if (kaliumConfigs.pendingConnections) {
-            if (contactStatuses.containsKey(userId)) contactStatuses[userId] else contact.contactStatus
-        } else {
-            null
-        }
+        val status = if (contactStatuses.containsKey(userId)) contactStatuses[userId] else contact.contactStatus
         if (selected && status == ContactStatus.NON_CONTACTABLE) return
         newGroupState = if (selected) {
             newGroupState.copy(

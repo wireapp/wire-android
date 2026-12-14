@@ -32,6 +32,7 @@ import com.wire.kalium.logic.data.asset.AssetTransferStatus.UPLOADED
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.feature.asset.GetMessageAssetUseCase
 import com.wire.kalium.logic.feature.asset.MessageAssetResult
+import com.wire.kalium.logic.feature.message.linkpreview.ResolveLinkPreviewImagesUseCase
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -45,6 +46,7 @@ interface ConversationAssetPathsViewModel {
         assetStatus: AssetTransferStatus?,
         downloadIfNeeded: Boolean = false,
     ): String? = null
+    fun resolveLinkPreviewImages(conversationId: ConversationId, messageId: String) = Unit
 }
 
 object ConversationAssetPathsViewModelPreview : ConversationAssetPathsViewModel
@@ -52,10 +54,21 @@ object ConversationAssetPathsViewModelPreview : ConversationAssetPathsViewModel
 class ConversationAssetPathsViewModelImpl @Inject constructor(
     private val getMessageAsset: GetMessageAssetUseCase,
     private val dispatchers: DispatcherProvider,
+    private val resolveLinkPreviewImagesUseCase: ResolveLinkPreviewImagesUseCase,
 ) : ViewModel(), ConversationAssetPathsViewModel {
 
     private val localAssetPaths = mutableStateMapOf<String, String>()
     private val resolvingJobs = mutableMapOf<String, Job>()
+    private val linkPreviewJobs = mutableMapOf<Pair<ConversationId, String>, Job>()
+
+    /** Downloads a shown message's preview images; the message flow then carries their local paths. */
+    override fun resolveLinkPreviewImages(conversationId: ConversationId, messageId: String) {
+        val key = conversationId to messageId
+        if (linkPreviewJobs[key]?.isActive == true) return
+        val job = viewModelScope.launch(dispatchers.io()) { resolveLinkPreviewImagesUseCase(conversationId, messageId) }
+        linkPreviewJobs[key] = job
+        job.invokeOnCompletion { if (linkPreviewJobs[key] === job) linkPreviewJobs.remove(key) }
+    }
 
     override fun localAssetPath(messageId: String): String? = localAssetPaths[messageId]
 

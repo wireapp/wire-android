@@ -34,6 +34,10 @@ class CellFileActionsMenu @Inject constructor(
     @Named("drivePermissionsEnabled") val drivePermissionsEnabled: Boolean,
     @Named("driveOfflineEnabled") private val driveOfflineEnabled: Boolean,
 ) {
+    /**
+     * @param isOfflineOnly whether only the files saved for offline use are listed: the actions changing the node on the
+     * server are left out, see [SERVER_ACTIONS].
+     */
     internal fun buildMenu(
         cellNode: CellNodeUi,
         isRecycleBin: Boolean,
@@ -42,6 +46,28 @@ class CellFileActionsMenu @Inject constructor(
         isSearching: Boolean,
         isCollaboraEnabled: Boolean,
         isOnline: Boolean = true,
+        isOfflineOnly: Boolean = false,
+    ): List<NodeMenuItem> {
+        val menu = buildFullMenu(
+            cellNode = cellNode,
+            isRecycleBin = isRecycleBin,
+            isConversationFiles = isConversationFiles,
+            isAllFiles = isAllFiles,
+            isSearching = isSearching,
+            isCollaboraEnabled = isCollaboraEnabled,
+            isOnline = isOnline,
+        )
+        return if (isOfflineOnly) menu.filterNot { it.action in SERVER_ACTIONS } else menu
+    }
+
+    private fun buildFullMenu(
+        cellNode: CellNodeUi,
+        isRecycleBin: Boolean,
+        isConversationFiles: Boolean,
+        isAllFiles: Boolean,
+        isSearching: Boolean,
+        isCollaboraEnabled: Boolean,
+        isOnline: Boolean,
     ): List<NodeMenuItem> {
         if (offlineFilesEnabled && !isOnline) {
             return buildList {
@@ -55,7 +81,7 @@ class CellFileActionsMenu @Inject constructor(
                 }
             }
         }
-        return when {
+        val actions = when {
             isRecycleBin -> recycleBinActions()
 
             isAllFiles || isSearching -> {
@@ -78,6 +104,13 @@ class CellFileActionsMenu @Inject constructor(
 
             else -> emptyList()
         }
+
+        val showDetails = !isRecycleBin &&
+                actions.isNotEmpty() &&
+                cellNode is CellNodeUi.File &&
+                !cellNode.isOpenLoading &&
+                !cellNode.isOfflineDownloadPending()
+        return if (showDetails) actions + NodeMenuItem(NodeBottomSheetAction.DETAILS) else actions
     }
 
     private fun recycleBinActions(): List<NodeMenuItem> = listOf(
@@ -193,6 +226,17 @@ class CellFileActionsMenu @Inject constructor(
         )
     }
 
+    private companion object {
+        // Delete, rename, move to folder, share via link, add or remove tags.
+        val SERVER_ACTIONS = setOf(
+            NodeBottomSheetAction.DELETE,
+            NodeBottomSheetAction.RENAME,
+            NodeBottomSheetAction.MOVE,
+            NodeBottomSheetAction.PUBLIC_LINK,
+            NodeBottomSheetAction.ADD_REMOVE_TAGS,
+        )
+    }
+
     internal sealed interface MenuActionResult
     internal data class Action(val action: CellViewAction) : MenuActionResult
     internal data class Open(val node: CellNodeUi) : MenuActionResult
@@ -245,6 +289,7 @@ class CellFileActionsMenu @Inject constructor(
             NodeBottomSheetAction.DELETE -> Action(ShowDeleteConfirmation(node = node, isPermanentDelete = false))
             NodeBottomSheetAction.EDIT -> Edit(node)
             NodeBottomSheetAction.VERSION_HISTORY -> Action(ShowVersionHistoryScreen(node.uuid, node.name ?: ""))
+            NodeBottomSheetAction.DETAILS -> Action(ShowDetailsScreen(node))
             NodeBottomSheetAction.CANCEL_LOADING -> CancelLoading(node)
             NodeBottomSheetAction.CANCEL_DOWNLOAD -> CancelDownload(node)
             NodeBottomSheetAction.MAKE_AVAILABLE_OFFLINE -> {

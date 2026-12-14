@@ -5,6 +5,7 @@
 
 package com.wire.android.feature.cells.navigation
 
+import com.wire.android.feature.cells.ui.details.NodeDetails
 import com.wire.android.feature.cells.ui.movetofolder.NodeToMove
 import com.wire.android.feature.cells.ui.search.sort.SortCriteriaNavArg
 import com.wire.navigation.SessionRoute
@@ -165,6 +166,16 @@ data class VersionHistoryRoute(
 }
 
 @Serializable
+data class NodeDetailsRoute(
+    override val sessionId: WireSessionId,
+    val details: NodeDetails,
+    override val entryId: WireNavEntryId = WireNavEntryId.random(),
+) : CellsRoute {
+    override val routeId = ROUTE_ID
+    companion object { const val ROUTE_ID = "cells/node_details_screen" }
+}
+
+@Serializable
 data class CellImageViewerRoute(
     override val sessionId: WireSessionId,
     val localPath: String? = null,
@@ -229,6 +240,7 @@ data class SearchRoute(
     val sortCriteria: SortCriteriaNavArg? = null,
     val screenType: CellsSearchType = CellsSearchType.SHARED_DRIVE,
     val parentRoute: String? = null,
+    val isOfflineOnly: Boolean = false,
     override val entryId: WireNavEntryId = WireNavEntryId.random(),
 ) : CellsRoute {
     override val routeId = ROUTE_ID

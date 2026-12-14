@@ -152,6 +152,25 @@ class EmulatorPool:
         emulator = self.preflight()
         if run("adb", "start-server").returncode:
             raise RuntimeError("Could not start ADB.")
+        for attempt in range(2):
+            try:
+                self.start_once(emulator)
+                return
+            except InterruptedError:
+                raise
+            except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
+                processes = [entry[key] for entry in self.state for key in ("emulator", "logcat") if key in entry]
+                if attempt or any(alive(process) for process in processes):
+                    raise
+                print(f"Startup failed: {error}. Retrying once with a fresh emulator pool.", flush=True)
+                archived = self.root / "startup-attempt-1"
+                self.logs.rename(archived)
+                self.logs.mkdir()
+                archived.rename(self.logs / archived.name)
+                self.state = []
+                self.save()
+
+    def start_once(self, emulator: Path) -> None:
         pool_started = time.monotonic()
         try:
             # Two booting guests leave capacity for the host and already-running
@@ -220,6 +239,10 @@ class EmulatorPool:
             else:
                 try:
                     self.collect()
+                except InterruptedError:
+                    raise
+                except (RuntimeError, OSError, subprocess.TimeoutExpired) as diagnostic_error:
+                    print(f"Startup diagnostics: {diagnostic_error}", flush=True)
                 finally:
                     self.stop()
             raise

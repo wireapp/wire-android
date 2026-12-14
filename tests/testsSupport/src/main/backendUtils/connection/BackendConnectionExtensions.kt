@@ -95,6 +95,14 @@ suspend fun BackendClient.acceptIncomingConnectionRequest(asUser: ClientUser, fr
     )
 }
 
+suspend fun BackendClient.getConnectionStatus(asUser: ClientUser, otherUser: ClientUser): ConnectionStatus {
+    val domain = BackendClient.loadBackend(otherUser.backendName.orEmpty()).domain
+    val connection = getAllConnections(asUser).single {
+        it.to == otherUser.id && it.domain == domain
+    }
+    return requireNotNull(connection.status)
+}
+
 private suspend fun BackendClient.updateConnections(
     asUser: ClientUser,
     srcStatus: ConnectionStatus,

@@ -27,6 +27,7 @@
 package call
 
 import android.graphics.Bitmap
+import androidx.test.platform.app.InstrumentationRegistry
 import backendUtils.BackendClient
 import call.models.BackendDTO
 import call.models.Call
@@ -36,6 +37,7 @@ import call.models.Instance
 import call.models.InstanceRequest
 import call.models.InstanceStatus
 import call.models.VersionedInstanceType
+import com.wire.android.testSupport.BuildConfig
 import user.utils.ClientUser
 
 class CallingServiceClient {
@@ -53,15 +55,26 @@ class CallingServiceClient {
         name: String,
         beta: Boolean
     ): Instance {
-        val callingServiceEnv = "custom"
-
-        var backendDTO = BackendDTO.fromBackend(BackendClient.loadBackend(user.backendName.orEmpty()))
+        val callingServiceEnv = (
+            InstrumentationRegistry.getArguments()
+                .getString("callingServiceEnv") ?: BuildConfig.CALLING_SERVICE_ENV
+            )
+            .trim()
+            .lowercase()
+        require(callingServiceEnv in setOf("custom", "master")) {
+            "callingServiceEnv must be custom or master"
+        }
+        val backend = BackendClient.loadBackend(user.backendName.orEmpty())
+        require(callingServiceEnv != "master" || backend.domain == "staging.zinfra.io") {
+            "The master calling-service environment uses the staging backend"
+        }
+        val backendDTO = BackendDTO.fromBackend(backend)
 
         val request = InstanceRequest(
             email = user.email.orEmpty(),
             password = user.password.orEmpty(),
             verificationCode = verificationCode,
-            backend = callingServiceEnv,
+            backend = callingServiceEnv.uppercase(),
             customBackend = backendDTO,
             instanceType = instanceType,
             name = name,

@@ -72,7 +72,7 @@ media3 = "1.11.1"
 commonmark = "0.28.0"
 
 # Countly
-countly = "26.1.2"
+countly = "26.1.3"
 
 # RSS
 rss-parser = "6.0.7"

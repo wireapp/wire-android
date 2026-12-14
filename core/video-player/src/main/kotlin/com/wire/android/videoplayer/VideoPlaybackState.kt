@@ -25,4 +25,5 @@ data class VideoPlaybackState(
     val isMuted: Boolean = false,
     val currentPositionMs: Int = 0,
     val durationMs: Int = 0,
+    val hasError: Boolean = false,
 )

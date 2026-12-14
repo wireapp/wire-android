@@ -18,21 +18,25 @@
 package com.wire.android.tests.core.e2eTests
 
 import android.Manifest
+import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import backendUtils.team.TeamRoles
 import com.wire.android.tests.core.BaseUiTest
 import com.wire.android.tests.support.UiAutomatorSetup
 import com.wire.android.tests.support.tags.Category
 import com.wire.android.tests.support.tags.TestCaseId
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import uiautomatorutils.PermissionUtils.grantRuntimePermsForForegroundApp
+import uiautomatorutils.KeyboardUtils.closeKeyboardIfOpened
 import uiautomatorutils.UiWaitUtils
 import user.usermanager.ClientUserManager
 import user.utils.ClientUser
 import kotlin.time.Duration.Companion.seconds
 
+@Suppress("LargeClass")
 @RunWith(AndroidJUnit4::class)
 class AudioMessages : BaseUiTest() {
     private var member1: ClientUser? = null
@@ -42,6 +46,553 @@ class AudioMessages : BaseUiTest() {
         initCommonTestHelpers()
         device = UiAutomatorSetup.start(UiAutomatorSetup.APP_ALPHA)
         grantRuntimePermsForForegroundApp(device, Manifest.permission.RECORD_AUDIO)
+    }
+
+    @Suppress("LongMethod")
+    @TestCaseId("TC-13085")
+    @Category("audioMessages", "regression", "RC")
+    @Test
+    fun givenRecordedVoiceNote_whenDiscardingAndRecordingReplacement_thenOnlyReplacementIsPlayableAndSent() {
+        step("Given TeamOwner creates team AudioDiscard") {
+            backendSetupHelper.createTeamOwnerByAlias(
+                "user1Name",
+                "AudioDiscard",
+                "en_US",
+                true,
+                backendClient,
+                context
+            )
+        }
+
+        step("And TeamOwner configures MLS for AudioDiscard") {
+            backendSetupHelper.userConfiguresMLSForTeam("user1Name", "AudioDiscard", backendClient)
+        }
+
+        step("And TeamOwner adds Member1 to AudioDiscard") {
+            backendSetupHelper.userXAddsUsersToTeam(
+                "user1Name",
+                "user2Name",
+                "AudioDiscard",
+                TeamRoles.Member,
+                backendClient,
+                context,
+                true
+            )
+        }
+
+        step("And MLS devices are registered for TeamOwner and Member1") {
+            testServiceHelper.apply {
+                addDevice("user1Name", null, "Device1")
+                addDevice("user2Name", null, "Device1")
+            }
+        }
+
+        step("And TeamOwner creates Conversation AudioDiscard with Member1") {
+            testServiceHelper.userCreatesMLSGroupConversation(
+                "user1Name",
+                "user2Name",
+                "AudioDiscard",
+                "Device1"
+            )
+        }
+
+        step("And Member1 is selected as the logged-in user") {
+            member1 = clientUserManager.findUserByNameOrNameAlias("user2Name")
+            clientUserManager.setSelfUser(requireNotNull(member1))
+        }
+
+        step("And Member1 signs in to Staging and completes the login prompts") {
+            pages.registrationPage.assertEmailWelcomePage()
+            loginToStagingAs(requireNotNull(member1))
+        }
+
+        step("And Member1 opens Conversation AudioDiscard with no voice notes") {
+            pages.conversationListPage.apply {
+                assertGroupConversationVisible("AudioDiscard")
+                clickGroupConversation("AudioDiscard")
+            }
+            pages.conversationViewPage.assertAudioMessageNotVisible()
+        }
+
+        step("When Member1 records a five-second voice note and taps Stop") {
+            pages.conversationViewPage.apply {
+                iTapFileSharingButton()
+                tapSharingOption("Audio")
+                tapRecordAudioButton()
+                waitForRecordingTime("00:05")
+                tapStopRecordingAudioButton()
+                assertAudioMessageWasRecorded()
+            }
+        }
+
+        step("And Member1 taps Close and confirms Discard") {
+            pages.conversationViewPage.apply {
+                closeAudioRecording()
+                confirmDiscardAudioRecording()
+            }
+        }
+
+        step("Then Conversation AudioDiscard contains no voice note") {
+            pages.conversationViewPage.assertAudioMessageNotVisible()
+        }
+
+        step("When Member1 opens the recorder again and records an eight-second replacement") {
+            pages.conversationViewPage.apply {
+                iTapFileSharingButton()
+                tapSharingOption("Audio")
+                tapRecordAudioButton()
+                waitForRecordingTime("00:08")
+                tapStopRecordingAudioButton()
+                assertAudioMessageWasRecorded()
+            }
+        }
+
+        var replacementDuration = ""
+
+        step("Then the replacement preview lasts at least eight seconds and plays through to completion") {
+            pages.conversationViewPage.apply {
+                replacementDuration = recordedAudioDuration()
+                assertTrue("Replacement duration is shorter than eight seconds", replacementDuration >= "00:08")
+                clickPlayButtonOnAudioMessage()
+                assertAudioPlaybackCompletes()
+            }
+        }
+
+        step("When Member1 sends the replacement voice note") {
+            pages.conversationViewPage.sendRecordedAudioMessage()
+        }
+
+        step("Then Conversation AudioDiscard has one voice note matching the replacement duration and it plays to completion") {
+            pages.conversationViewPage.apply {
+                assertSingleAudioMessageWithDuration(replacementDuration)
+                clickPlayButtonOnAudioMessage()
+                assertAudioPlaybackCompletes()
+            }
+        }
+    }
+
+    @Suppress("LongMethod")
+    @TestCaseId("TC-13086")
+    @Category("audioMessages", "regression", "RC")
+    @Test
+    fun givenOpenConversation_whenSendingTwoConsecutiveVoiceNotes_thenBothAreSentAndRemainSeparatelyPlayable() {
+        step("Given TeamOwner creates team AudioConsecutive") {
+            backendSetupHelper.createTeamOwnerByAlias(
+                "user1Name",
+                "AudioConsecutive",
+                "en_US",
+                true,
+                backendClient,
+                context
+            )
+        }
+
+        step("And TeamOwner configures MLS for AudioConsecutive") {
+            backendSetupHelper.userConfiguresMLSForTeam("user1Name", "AudioConsecutive", backendClient)
+        }
+
+        step("And TeamOwner adds Member1 to AudioConsecutive") {
+            backendSetupHelper.userXAddsUsersToTeam(
+                "user1Name",
+                "user2Name",
+                "AudioConsecutive",
+                TeamRoles.Member,
+                backendClient,
+                context,
+                true
+            )
+        }
+
+        step("And MLS devices are registered for TeamOwner and Member1") {
+            testServiceHelper.apply {
+                addDevice("user1Name", null, "Device1")
+                addDevice("user2Name", null, "Device1")
+            }
+        }
+
+        step("And TeamOwner creates Conversation AudioConsecutive with Member1") {
+            testServiceHelper.userCreatesMLSGroupConversation(
+                "user1Name",
+                "user2Name",
+                "AudioConsecutive",
+                "Device1"
+            )
+        }
+
+        step("And Member1 is selected as the logged-in user") {
+            member1 = clientUserManager.findUserByNameOrNameAlias("user2Name")
+            clientUserManager.setSelfUser(requireNotNull(member1))
+        }
+
+        step("And Member1 signs in to Staging and completes the login prompts") {
+            pages.registrationPage.assertEmailWelcomePage()
+            loginToStagingAs(requireNotNull(member1))
+        }
+
+        step("And Member1 opens Conversation AudioConsecutive with no voice notes") {
+            pages.conversationListPage.apply {
+                assertGroupConversationVisible("AudioConsecutive")
+                clickGroupConversation("AudioConsecutive")
+            }
+            pages.conversationViewPage.assertAudioMessageNotVisible()
+        }
+
+        var firstDuration = ""
+        var secondDuration = ""
+
+        step("When Member1 records a five-second voice note with Apply audio filter OFF and taps Stop") {
+            pages.conversationViewPage.apply {
+                iTapFileSharingButton()
+                tapSharingOption("Audio")
+                setAudioFilterEnabled(false)
+                tapRecordAudioButton()
+                waitForRecordingTime("00:05")
+                tapStopRecordingAudioButton()
+                assertAudioMessageWasRecorded()
+            }
+        }
+
+        step("Then the first preview lasts at least five seconds and plays through to completion") {
+            pages.conversationViewPage.apply {
+                firstDuration = recordedAudioDuration()
+                assertTrue("First recording is shorter than five seconds", firstDuration >= "00:05")
+                clickPlayButtonOnAudioMessage()
+                assertAudioPlaybackCompletes()
+            }
+        }
+
+        step("When Member1 sends the first note and immediately starts a second recording with the filter OFF") {
+            pages.conversationViewPage.apply {
+                sendRecordedAudioMessage()
+                iTapFileSharingButton()
+                tapSharingOption("Audio")
+                setAudioFilterEnabled(false)
+                tapRecordAudioButton()
+                waitForRecordingTime("00:08")
+                tapStopRecordingAudioButton()
+            }
+        }
+
+        step("Then the second preview lasts at least eight seconds and plays through to completion") {
+            pages.conversationViewPage.apply {
+                assertAudioRecordingReadyToSend()
+                secondDuration = recordedAudioDuration()
+                assertTrue("Second recording is shorter than eight seconds", secondDuration >= "00:08")
+                assertTrue("The second recording must have its own longer duration", secondDuration > firstDuration)
+                clickPlayButtonOnAudioMessage()
+                assertAudioPlaybackCompletes()
+            }
+        }
+
+        step("When Member1 sends the second voice note") {
+            pages.conversationViewPage.sendRecordedAudioMessage()
+        }
+
+        step("Then Conversation AudioConsecutive contains two separate notes matching both preview durations") {
+            pages.conversationViewPage.assertAudioMessagesWithDurations(firstDuration, secondDuration)
+        }
+
+        step("And Member1 plays one sent voice note through to completion") {
+            pages.conversationViewPage.apply {
+                clickPlayButtonOnAudioMessage()
+                assertAudioPlaybackCompletes()
+            }
+        }
+
+        step("And Member1 plays the other sent voice note through to completion") {
+            pages.conversationViewPage.apply {
+                clickPlayButtonOnAudioMessage(1)
+                assertAudioPlaybackCompletes(1)
+            }
+        }
+    }
+
+    @Suppress("LongMethod")
+    @TestCaseId("TC-13087")
+    @Category("audioMessages", "regression", "RC")
+    @Test
+    fun givenFilteredRecording_whenDiscardingAfterStop_thenReplacementAndUnfilteredVoiceNotesRemainPlayable() {
+        step("Given TeamOwner creates team AudioFilterDiscard") {
+            backendSetupHelper.createTeamOwnerByAlias(
+                "user1Name",
+                "AudioFilterDiscard",
+                "en_US",
+                true,
+                backendClient,
+                context
+            )
+        }
+
+        step("And TeamOwner configures MLS for AudioFilterDiscard") {
+            backendSetupHelper.userConfiguresMLSForTeam("user1Name", "AudioFilterDiscard", backendClient)
+        }
+
+        step("And TeamOwner adds Member1 to AudioFilterDiscard") {
+            backendSetupHelper.userXAddsUsersToTeam(
+                "user1Name",
+                "user2Name",
+                "AudioFilterDiscard",
+                TeamRoles.Member,
+                backendClient,
+                context,
+                true
+            )
+        }
+
+        step("And MLS devices are registered for TeamOwner and Member1") {
+            testServiceHelper.apply {
+                addDevice("user1Name", null, "Device1")
+                addDevice("user2Name", null, "Device1")
+            }
+        }
+
+        step("And TeamOwner creates Conversation AudioFilterDiscard with Member1") {
+            testServiceHelper.userCreatesMLSGroupConversation(
+                "user1Name",
+                "user2Name",
+                "AudioFilterDiscard",
+                "Device1"
+            )
+        }
+
+        step("And Member1 is selected as the logged-in user") {
+            member1 = clientUserManager.findUserByNameOrNameAlias("user2Name")
+            clientUserManager.setSelfUser(requireNotNull(member1))
+        }
+
+        step("And Member1 signs in to Staging and completes the login prompts") {
+            pages.registrationPage.assertEmailWelcomePage()
+            loginToStagingAs(requireNotNull(member1))
+        }
+
+        step("And Member1 opens Conversation AudioFilterDiscard with no voice notes") {
+            pages.conversationListPage.apply {
+                assertGroupConversationVisible("AudioFilterDiscard")
+                clickGroupConversation("AudioFilterDiscard")
+            }
+            pages.conversationViewPage.assertAudioMessageNotVisible()
+        }
+
+        var filteredDuration = ""
+        var unfilteredDuration = ""
+
+        step("When Member1 enables Apply audio filter and records for five seconds") {
+            pages.conversationViewPage.apply {
+                iTapFileSharingButton()
+                tapSharingOption("Audio")
+                setAudioFilterEnabled(true)
+                tapRecordAudioButton()
+                waitForRecordingTime("00:05")
+            }
+        }
+
+        step("And Member1 taps Stop, immediately taps Close and confirms Discard") {
+            pages.conversationViewPage.apply {
+                stopRecordingAndImmediatelyDiscard()
+            }
+        }
+
+        step("Then Conversation AudioFilterDiscard contains no voice note") {
+            pages.conversationViewPage.assertAudioMessageNotVisible()
+        }
+
+        step("When Member1 immediately starts a replacement with Apply audio filter ON") {
+            pages.conversationViewPage.apply {
+                iTapFileSharingButton()
+                tapSharingOption("Audio")
+                setAudioFilterEnabled(true)
+                tapRecordAudioButton()
+            }
+        }
+
+        step("Then the replacement keeps recording for five seconds without becoming a sendable preview") {
+            pages.conversationViewPage.assertRecordingContinuesUntil("00:05")
+        }
+
+        step("When Member1 taps Stop for the replacement recorded with the filter ON") {
+            pages.conversationViewPage.tapStopRecordingAudioButton()
+        }
+
+        step("Then the replacement preview lasts at least five seconds and plays through to completion") {
+            pages.conversationViewPage.apply {
+                assertAudioRecordingReadyToSend()
+                filteredDuration = recordedAudioDuration()
+                assertTrue("Replacement recording is shorter than five seconds", filteredDuration >= "00:05")
+                assertAudioFilterIsApplied()
+                clickPlayButtonOnAudioMessage()
+                assertAudioPlaybackCompletes()
+            }
+        }
+
+        step("When Member1 sends the replacement and immediately starts a new recording with the filter OFF") {
+            pages.conversationViewPage.apply {
+                sendRecordedAudioMessage()
+                iTapFileSharingButton()
+                tapSharingOption("Audio")
+                setAudioFilterEnabled(false)
+                tapRecordAudioButton()
+                waitForRecordingTime("00:05")
+                tapStopRecordingAudioButton()
+            }
+        }
+
+        step("Then the preview recorded with the filter OFF lasts at least five seconds and plays to completion") {
+            pages.conversationViewPage.apply {
+                assertAudioRecordingReadyToSend()
+                unfilteredDuration = recordedAudioDuration()
+                assertTrue("Recording is shorter than five seconds", unfilteredDuration >= "00:05")
+                clickPlayButtonOnAudioMessage()
+                assertAudioPlaybackCompletes()
+            }
+        }
+
+        step("When Member1 sends the voice note recorded with the filter OFF") {
+            pages.conversationViewPage.sendRecordedAudioMessage()
+        }
+
+        step("Then only the two replacement notes are present with their preview durations") {
+            pages.conversationViewPage.assertAudioMessagesWithDurations(filteredDuration, unfilteredDuration)
+        }
+
+        step("And Member1 plays one sent voice note through to completion") {
+            pages.conversationViewPage.apply {
+                clickPlayButtonOnAudioMessage()
+                assertAudioPlaybackCompletes()
+            }
+        }
+
+        step("And Member1 plays the other sent voice note through to completion") {
+            pages.conversationViewPage.apply {
+                clickPlayButtonOnAudioMessage(1)
+                assertAudioPlaybackCompletes(1)
+            }
+        }
+    }
+
+    @Suppress("LongMethod")
+    @TestCaseId("TC-13088")
+    @Category("audioMessages", "regression", "RC")
+    @Test
+    fun givenActiveVoiceRecording_whenPressingBackAndUsingAnotherRecorder_thenMicrophoneIsReleasedAndDraftCanBeSent() {
+        step("Given TeamOwner creates team AudioLeave") {
+            backendSetupHelper.createTeamOwnerByAlias(
+                "user1Name",
+                "AudioLeave",
+                "en_US",
+                true,
+                backendClient,
+                context
+            )
+        }
+
+        step("And TeamOwner configures MLS for AudioLeave") {
+            backendSetupHelper.userConfiguresMLSForTeam("user1Name", "AudioLeave", backendClient)
+        }
+
+        step("And TeamOwner adds Member1 to AudioLeave") {
+            backendSetupHelper.userXAddsUsersToTeam(
+                "user1Name",
+                "user2Name",
+                "AudioLeave",
+                TeamRoles.Member,
+                backendClient,
+                context,
+                true
+            )
+        }
+
+        step("And MLS devices are registered for TeamOwner and Member1") {
+            testServiceHelper.apply {
+                addDevice("user1Name", null, "Device1")
+                addDevice("user2Name", null, "Device1")
+            }
+        }
+
+        step("And TeamOwner creates Conversation AudioLeave with Member1") {
+            testServiceHelper.userCreatesMLSGroupConversation(
+                "user1Name",
+                "user2Name",
+                "AudioLeave",
+                "Device1"
+            )
+        }
+
+        step("And Member1 is selected as the logged-in user") {
+            member1 = clientUserManager.findUserByNameOrNameAlias("user2Name")
+            clientUserManager.setSelfUser(requireNotNull(member1))
+        }
+
+        step("And Member1 signs in to Staging and completes the login prompts") {
+            pages.registrationPage.assertEmailWelcomePage()
+            loginToStagingAs(requireNotNull(member1))
+        }
+
+        step("And Member1 opens Conversation AudioLeave with no voice notes") {
+            pages.conversationListPage.apply {
+                assertGroupConversationVisible("AudioLeave")
+                clickGroupConversation("AudioLeave")
+            }
+            pages.conversationViewPage.assertAudioMessageNotVisible()
+        }
+
+        var recordingStartedAt = 0L
+        var recordingSecondsBeforeLeaving = 0L
+
+        step("When Member1 opens the recorder with the filter OFF and records for at least five seconds") {
+            pages.conversationViewPage.apply {
+                iTapFileSharingButton()
+                tapSharingOption("Audio")
+                setAudioFilterEnabled(false)
+                recordingStartedAt = SystemClock.elapsedRealtime()
+                tapRecordAudioButton()
+                waitForRecordingTime("00:05")
+            }
+        }
+
+        step("And Member1 dismisses the recorder with one Android Back") {
+            pages.conversationViewPage.dismissAudioPanelWithAndroidBack()
+            recordingSecondsBeforeLeaving = (SystemClock.elapsedRealtime() - recordingStartedAt) / 1_000
+        }
+
+        step("Then another recorder app captures microphone audio and plays it after Member1 leaves Wire") {
+            pages.audioRecorderPage.apply {
+                open()
+                recordAudioAndPlayToCompletion()
+                close()
+            }
+            pages.commonAppPage.assertWireAppIsInForeground()
+        }
+
+        step("When Member1 opens the audio recorder again in Conversation AudioLeave") {
+            pages.conversationViewPage.apply {
+                iTapFileSharingButton()
+                tapSharingOption("Audio")
+            }
+        }
+
+        var preservedDuration = ""
+
+        step("Then the stopped draft is preserved without recording the time spent in the other app") {
+            pages.conversationViewPage.apply {
+                assertAudioRecordingReadyToSend()
+                assertAudioDurationBetween(5, recordingSecondsBeforeLeaving + 1)
+                preservedDuration = recordedAudioDuration()
+                clickPlayButtonOnAudioMessage()
+                assertAudioPlaybackCompletes()
+            }
+        }
+
+        step("When Member1 sends the preserved voice note") {
+            pages.conversationViewPage.sendRecordedAudioMessage()
+        }
+
+        step("Then Conversation AudioLeave contains exactly one matching voice note and it plays to completion") {
+            pages.conversationViewPage.apply {
+                assertSingleAudioMessageWithDuration(preservedDuration)
+                clickPlayButtonOnAudioMessage()
+                assertAudioPlaybackCompletes()
+            }
+        }
     }
 
     @Suppress("CyclomaticComplexMethod", "LongMethod")
@@ -493,5 +1044,26 @@ class AudioMessages : BaseUiTest() {
                 assertAudioMessageIsVisible()
             }
         }
+    }
+
+    // Shared staging login flow, including post-login prompts and the service notification wait.
+    private fun loginToStagingAs(user: ClientUser) {
+        pages.loginPage.apply {
+            clickStagingDeepLink()
+            clickProceedButtonOnDeeplinkOverlay()
+            clickContinueButtonOnBackendConfigSuccess()
+            enterUserIdentifier(requireNotNull(user.email))
+            closeKeyboardIfOpened()
+            clickLoginButton()
+            enterUserPassword(requireNotNull(user.password))
+            closeKeyboardIfOpened()
+            clickLoginButton()
+        }
+        pages.registrationPage.apply {
+            waitUntilLoginFlowIsCompleted()
+            clickAllowNotificationButton()
+            clickDeclineShareDataAlert()
+        }
+        pages.conversationListPage.waitUntilWireServiceNotificationDisappears()
     }
 }

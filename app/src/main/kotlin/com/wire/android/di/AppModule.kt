@@ -135,6 +135,10 @@ object AppModule {
     fun provideDrivePermissionsEnabled(): Boolean = BuildConfig.DRIVE_PERMISSIONS_ENABLED
 
     @Provides
+    @Named("driveOffboardingEnabled")
+    fun provideDriveOffboardingEnabled(): Boolean = BuildConfig.DRIVE_OFFBOARDING_ENABLED
+
+    @Provides
     @Named("driveDirectUploadEnabled")
     fun provideDriveDirectUploadEnabled(): Boolean = BuildConfig.DRIVE_DIRECT_UPLOAD_ENABLED
 
@@ -149,10 +153,6 @@ object AppModule {
     @Provides
     @Named("driveBulkRestoreEnabled")
     fun provideDriveBulkRestoreEnabled(): Boolean = BuildConfig.DRIVE_BULK_RESTORE_ENABLED
-
-    @Provides
-    @Named("meetingsGuestsLinksEnabled")
-    fun provideMeetingsGuestsLinksEnabled(): Boolean = BuildConfig.MEETINGS_GUESTS_LINKS_ENABLED
 
     @Provides
     @Named("inAppImageViewerEnabled")

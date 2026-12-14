@@ -48,6 +48,7 @@ import com.wire.android.util.dispatchers.DispatcherProvider
 import com.wire.android.util.getAudioLengthInMs
 import com.wire.android.util.getVideoMetaData
 import com.wire.kalium.common.error.CoreFailure
+import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.functional.onSuccess
@@ -61,6 +62,7 @@ import com.wire.kalium.logic.feature.asset.upload.AssetUploadParams
 import com.wire.kalium.logic.feature.asset.upload.ScheduleNewAssetMessageResult
 import com.wire.kalium.logic.feature.asset.upload.ScheduleNewAssetMessageUseCase
 import com.wire.kalium.logic.feature.client.IsWireCellsEnabledForConversationUseCase
+import com.wire.kalium.logic.feature.client.IsWireCellsEnabledUseCase
 import com.wire.kalium.logic.feature.conversation.ObserveConversationUnderLegalHoldNotifiedUseCase
 import com.wire.kalium.logic.feature.conversation.ObserveDegradedConversationNotifiedUseCase
 import com.wire.kalium.logic.feature.conversation.SendTypingEventUseCase
@@ -79,9 +81,12 @@ import com.wire.kalium.logic.feature.message.linkpreview.GenerateLinkPreviewUseC
 import com.wire.kalium.logic.feature.message.linkpreview.LinkPreviewTarget
 import com.wire.kalium.logic.data.message.linkpreview.MessageLinkPreview
 import com.wire.kalium.logic.data.message.mention.MessageMention
+import com.wire.kalium.network.exceptions.KaliumException
+import com.wire.kalium.network.exceptions.isConversationNotFound
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.Named
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -90,6 +95,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import com.wire.android.di.metro.WireAssistedViewModelBinding
 import com.wire.android.ui.home.conversations.ConversationCoreManualViewModelFactoryGroup
 
@@ -118,6 +124,8 @@ class SendMessageViewModel @AssistedInject constructor(
     private val removeMessageDraft: RemoveMessageDraftUseCase,
     private val analyticsManager: AnonymousAnalyticsManager,
     private val isWireCellsEnabledForConversation: IsWireCellsEnabledForConversationUseCase,
+    private val isWireCellsEnabled: IsWireCellsEnabledUseCase,
+    @Named("driveOffboardingEnabled") private val driveOffboardingEnabled: Boolean,
     private val sharedState: MessageSharedState,
     private val generateLinkPreview: GenerateLinkPreviewUseCase,
     private val detectLinkPreviewTarget: DetectLinkPreviewTargetUseCase,
@@ -162,6 +170,7 @@ class SendMessageViewModel @AssistedInject constructor(
     // for regular conversations we can send them right away
     private fun handlePendingBundles(assetBundles: ArrayList<AssetBundle>) {
         viewModelScope.launch {
+            if (isDriveOffboarded(conversationId)) return@launch
             if (isWireCellsEnabledForConversation(conversationId)) {
                 sharedState.postBundles(assetBundles)
             } else {
@@ -176,6 +185,10 @@ class SendMessageViewModel @AssistedInject constructor(
             }
         }
     }
+
+    /** Once the team's Drive is offboarded, nothing may be uploaded into its drive conversations. */
+    private suspend fun isDriveOffboarded(conversationId: ConversationId): Boolean =
+        driveOffboardingEnabled && !isWireCellsEnabled() && isWireCellsEnabledForConversation(conversationId)
 
     private fun onSnackbarMessage(type: SnackBarMessage) = viewModelScope.launch {
         _infoMessage.emit(type)
@@ -268,7 +281,9 @@ class SendMessageViewModel @AssistedInject constructor(
             }
 
             is ComposableMessageBundle.AttachmentPickedBundle -> {
-                sendAttachment(messageBundle.assetBundle, messageBundle.conversationId)
+                if (!isDriveOffboarded(messageBundle.conversationId)) {
+                    sendAttachment(messageBundle.assetBundle, messageBundle.conversationId)
+                }
             }
 
             is ComposableMessageBundle.UriPickedBundle -> {
@@ -302,6 +317,7 @@ class SendMessageViewModel @AssistedInject constructor(
                         mentions = mentions.map { it.intoMessageMention() },
                         quotedMessageId = quotedMessageId
                     ).toEither()
+                        .onFailure { showConversationUnavailableIfNotFound(it) }
                         .handleLegalHoldFailureAfterSendingMessage(conversationId)
                         .handleNonAssetContributionEvent(messageBundle)
                 }
@@ -345,6 +361,12 @@ class SendMessageViewModel @AssistedInject constructor(
         conversationId: ConversationId,
         attachmentUri: UriAsset
     ) {
+        if (isDriveOffboarded(conversationId)) {
+            if (attachmentUri.isCameraCapture) {
+                fileManager.deleteCameraCapture(attachmentUri.uri)
+            }
+            return
+        }
         val handleResult = try {
             handleUriAsset.invoke(
                 uri = attachmentUri.uri,
@@ -466,6 +488,13 @@ class SendMessageViewModel @AssistedInject constructor(
                 is ComposableMessageBundle.SendMultipartMessageBundle -> AnalyticsEvent.Contributed.Text
             }
             analyticsManager.sendEvent(event)
+        }
+    }
+
+    private fun showConversationUnavailableIfNotFound(failure: CoreFailure) {
+        val error = (failure as? NetworkFailure.ServerMiscommunication)?.kaliumException as? KaliumException.InvalidRequestError
+        if (error?.errorResponse?.code == HTTP_NOT_FOUND && error.isConversationNotFound()) {
+            onSnackbarMessage(ConversationSnackbarMessages.ConversationUnavailableOnSend)
         }
     }
 

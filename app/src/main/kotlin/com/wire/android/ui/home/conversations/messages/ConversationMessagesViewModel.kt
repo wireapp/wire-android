@@ -25,9 +25,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.cachedIn
-import com.wire.android.BuildConfig
 import com.wire.android.R
 import com.wire.android.appLogger
+import com.wire.android.feature.cells.domain.model.AttachmentFileType
 import com.wire.android.media.audiomessage.ConversationAudioMessagePlayer
 import com.wire.android.model.SnackBarMessage
 import com.wire.android.ui.common.visbility.VisibilityState
@@ -47,6 +47,7 @@ import com.wire.android.util.startFileShareIntent
 import com.wire.android.util.ui.UIText
 import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.logic.data.asset.AssetTransferStatus
+import com.wire.android.pdfviewer.PdfDocumentSource
 import com.wire.kalium.logic.data.asset.AttachmentType
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.conversation.ConversationDetails
@@ -73,6 +74,7 @@ import com.wire.kalium.network.NetworkStateObserver
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.Named
 import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -116,6 +118,7 @@ class ConversationMessagesViewModel @AssistedInject constructor(
     private val getSearchedConversationMessagePosition: GetSearchedConversationMessagePositionUseCase,
     private val deleteMessage: DeleteMessageUseCase,
     private val isWireCellFeatureEnabled: IsWireCellsEnabledUseCase,
+    @Named("driveOffboardingEnabled") private val driveOffboardingEnabled: Boolean,
     private val networkStateObserver: NetworkStateObserver,
 ) : ViewModel() {
 
@@ -268,20 +271,14 @@ class ConversationMessagesViewModel @AssistedInject constructor(
         }
 
     private suspend fun showMessagesFrom(position: Int, replyHighlightRequest: ReplyHighlightRequest? = null) {
-        val paginatedMessagesFlow = if (BuildConfig.PENDING_MESSAGES) {
-            networkStateObserver.observeNetworkState().flatMapLatest { networkState ->
-                getMessageForConversation(conversationId, position).map { pagingData ->
-                    pagingData.withOfflineIndicator(
-                        conversationId = conversationId,
-                        isOffline = networkState !is NetworkState.ConnectedWithInternet,
-                    )
-                }.flowOn(dispatchers.io())
-            }.cachedIn(viewModelScope)
-        } else {
-            getMessageForConversation(conversationId, position)
-                .flowOn(dispatchers.io())
-                .cachedIn(viewModelScope)
-        }
+        val paginatedMessagesFlow = networkStateObserver.observeNetworkState().flatMapLatest { networkState ->
+            getMessageForConversation(conversationId, position).map { pagingData ->
+                pagingData.withOfflineIndicator(
+                    conversationId = conversationId,
+                    isOffline = networkState !is NetworkState.ConnectedWithInternet,
+                )
+            }.flowOn(dispatchers.io())
+        }.cachedIn(viewModelScope)
 
         conversationViewState = conversationViewState.copy(
             messages = paginatedMessagesFlow,
@@ -304,7 +301,7 @@ class ConversationMessagesViewModel @AssistedInject constructor(
             .flowOn(dispatchers.io())
             .collect { conversationDetailsResult ->
                 if (conversationDetailsResult is ObserveConversationDetailsUseCase.Result.Success) {
-                    isCellEnabledForConversation = isWireCellFeatureEnabled() &&
+                    isCellEnabledForConversation = (driveOffboardingEnabled || isWireCellFeatureEnabled()) &&
                             conversationDetailsResult.conversationDetails.isWireCellEnabled()
                     val lastUnreadInstant = conversationDetailsResult.conversationDetails.conversation.lastReadDate
                     conversationViewState = conversationViewState.copy(
@@ -320,19 +317,37 @@ class ConversationMessagesViewModel @AssistedInject constructor(
         _infoMessage.emit(type)
     }
 
-    fun openOrFetchAsset(messageId: String) = viewModelScope.launch(dispatchers.io()) {
+    fun openOrFetchAsset(
+        messageId: String,
+        onOpenPdf: ((PdfDocumentSource) -> Unit)? = null,
+    ) = viewModelScope.launch(dispatchers.io()) {
         if (isCellEnabledForConversation) {
             assetDataPath(conversationId, messageId)?.let { (path, assetName) ->
-                onOpenFileWithExternalApp(path, assetName)
+                if (onOpenPdf != null && assetName.isPdfName()) {
+                    withContext(dispatchers.main()) {
+                        onOpenPdf(PdfDocumentSource(localPath = path.toString(), fileName = assetName))
+                    }
+                } else {
+                    onOpenFileWithExternalApp(path, assetName)
+                }
             } ?: run {
                 attemptDownloadOfAsset(messageId)
             }
         } else {
             attemptDownloadOfAsset(messageId)?.let { (messageId, bundle) ->
-                showOnAssetDownloadedDialog(bundle, messageId)
+                if (onOpenPdf != null && AttachmentFileType.fromMimeType(bundle.mimeType) == AttachmentFileType.PDF) {
+                    withContext(dispatchers.main()) {
+                        onOpenPdf(PdfDocumentSource(localPath = bundle.dataPath.toString(), fileName = bundle.fileName))
+                    }
+                } else {
+                    showOnAssetDownloadedDialog(bundle, messageId)
+                }
             }
         }
     }
+
+    private fun String?.isPdfName() =
+        AttachmentFileType.fromExtension(this?.substringAfterLast('.', "").orEmpty()) == AttachmentFileType.PDF
 
     fun downloadAssetExternally(messageId: String) = viewModelScope.launch(dispatchers.io()) {
         attemptDownloadOfAsset(messageId)?.let { (messageId, bundle) ->

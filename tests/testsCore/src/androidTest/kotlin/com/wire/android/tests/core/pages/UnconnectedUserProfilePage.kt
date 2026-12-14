@@ -17,16 +17,20 @@
  */
 package com.wire.android.tests.core.pages
 
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import org.junit.Assert
 import uiautomatorutils.UiSelectorParams
 import uiautomatorutils.UiWaitUtils
+import java.util.regex.Pattern
 
 data class UnconnectedUserProfilePage(private val device: UiDevice) {
 
     private val acceptButton = UiSelectorParams(text = "Accept")
 
     private val ignoreButton = UiSelectorParams(text = "Ignore")
+
+    private val username = By.text(Pattern.compile("^@.+"))
 
     private val connectionRequestButton = UiSelectorParams(text = "Connect")
 
@@ -51,6 +55,16 @@ data class UnconnectedUserProfilePage(private val device: UiDevice) {
 
     fun clickAcceptButton(): UnconnectedUserProfilePage {
         UiWaitUtils.waitElement(acceptButton).click()
+        return this
+    }
+
+    fun assertUsernameNotDisplayed(): UnconnectedUserProfilePage {
+        Assert.assertFalse("A username is visible on the connection request profile", device.hasObject(username))
+        return this
+    }
+
+    fun clickIgnoreButton(): UnconnectedUserProfilePage {
+        UiWaitUtils.waitElement(ignoreButton).click()
         return this
     }
 

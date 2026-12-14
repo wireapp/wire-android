@@ -47,6 +47,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.OPEN,
                     NodeBottomSheetAction.SHARE,
                     NodeBottomSheetAction.PUBLIC_LINK,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -93,6 +94,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.MOVE,
                     NodeBottomSheetAction.RENAME,
                     NodeBottomSheetAction.DELETE,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -113,6 +115,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.OPEN,
                     NodeBottomSheetAction.SHARE,
                     NodeBottomSheetAction.PUBLIC_LINK,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -142,6 +145,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.MOVE,
                     NodeBottomSheetAction.RENAME,
                     NodeBottomSheetAction.DELETE,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -169,6 +173,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.MOVE,
                     NodeBottomSheetAction.RENAME,
                     NodeBottomSheetAction.DELETE,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -469,6 +474,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.SHARE,
                     NodeBottomSheetAction.PUBLIC_LINK,
                     NodeBottomSheetAction.REMOVE_OFFLINE_ACCESS,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -494,6 +500,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.MOVE,
                     NodeBottomSheetAction.RENAME,
                     NodeBottomSheetAction.DELETE,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -585,6 +592,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.OPEN,
                     NodeBottomSheetAction.SHARE,
                     NodeBottomSheetAction.PUBLIC_LINK,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -610,6 +618,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.MOVE,
                     NodeBottomSheetAction.RENAME,
                     NodeBottomSheetAction.DELETE,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -666,6 +675,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.OPEN,
                     NodeBottomSheetAction.SHARE,
                     NodeBottomSheetAction.PUBLIC_LINK,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -691,6 +701,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.MOVE,
                     NodeBottomSheetAction.RENAME,
                     NodeBottomSheetAction.DELETE,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -713,6 +724,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.SHARE,
                     NodeBottomSheetAction.PUBLIC_LINK,
                     NodeBottomSheetAction.MAKE_AVAILABLE_OFFLINE,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items.map { it.action }
             )
@@ -750,7 +762,7 @@ class CellFileActionsMenuTest {
 
             // THEN - all sharing / management actions are removed, only Open remains
             assertEquals(
-                listOf(NodeBottomSheetAction.OPEN),
+                listOf(NodeBottomSheetAction.OPEN, NodeBottomSheetAction.DETAILS),
                 items
             )
         }
@@ -794,6 +806,42 @@ class CellFileActionsMenuTest {
             )
         }
 
+    @Test
+    fun `GIVEN ConversationFiles context AND offline only filter WHEN building menu THEN server actions are removed`() =
+        runTest {
+            // WHEN
+            val items = buildMenu(
+                fileNode = folderNode.copy(isViewerOnly = false),
+                isConversationFiles = true,
+                isOfflineOnly = true,
+            )
+
+            // THEN
+            assertEquals(listOf(NodeBottomSheetAction.OPEN), items)
+        }
+
+    @Test
+    fun `GIVEN AllFiles context AND offline only filter WHEN building menu THEN share via link is removed`() =
+        runTest {
+            // WHEN
+            val items = buildMenu(
+                fileNode = fileNode.copy(isAvailableOffline = true),
+                isAllFiles = true,
+                isOfflineOnly = true,
+            )
+
+            // THEN
+            assertEquals(
+                listOf(
+                    NodeBottomSheetAction.OPEN,
+                    NodeBottomSheetAction.SHARE,
+                    NodeBottomSheetAction.REMOVE_OFFLINE_ACCESS,
+                    NodeBottomSheetAction.DETAILS,
+                ),
+                items
+            )
+        }
+
     private fun actionsMenu(
         withCollaboraIntegration: Boolean = false,
         offlineFilesEnabled: Boolean = true,
@@ -819,6 +867,7 @@ class CellFileActionsMenuTest {
         isSearching: Boolean = false,
         isCollaboraEnabled: Boolean = false,
         isOnline: Boolean = true,
+        isOfflineOnly: Boolean = false,
     ): List<NodeBottomSheetAction> =
         buildMenuItems(
             fileNode = fileNode,
@@ -831,6 +880,7 @@ class CellFileActionsMenuTest {
             isSearching = isSearching,
             isCollaboraEnabled = isCollaboraEnabled,
             isOnline = isOnline,
+            isOfflineOnly = isOfflineOnly,
         ).map { it.action }
 
     @Suppress("LongParameterList")
@@ -845,6 +895,7 @@ class CellFileActionsMenuTest {
         isSearching: Boolean = false,
         isCollaboraEnabled: Boolean = false,
         isOnline: Boolean = true,
+        isOfflineOnly: Boolean = false,
     ): List<NodeMenuItem> =
         CellFileActionsMenu(
             featureFlags = KaliumConfigs(
@@ -853,7 +904,16 @@ class CellFileActionsMenuTest {
             offlineFilesEnabled = offlineFilesEnabled,
             drivePermissionsEnabled = true,
             driveOfflineEnabled = driveOfflineEnabled,
-        ).buildMenu(fileNode, isRecycleBin, isConversationFiles, isAllFiles, isSearching, isCollaboraEnabled, isOnline)
+        ).buildMenu(
+            cellNode = fileNode,
+            isRecycleBin = isRecycleBin,
+            isConversationFiles = isConversationFiles,
+            isAllFiles = isAllFiles,
+            isSearching = isSearching,
+            isCollaboraEnabled = isCollaboraEnabled,
+            isOnline = isOnline,
+            isOfflineOnly = isOfflineOnly,
+        )
 
     private companion object {
         val fileNode = CellNodeUi.File(

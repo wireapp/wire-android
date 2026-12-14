@@ -44,6 +44,7 @@ def run_metadata(**changes):
     run = {"id": 1001, "run_attempt": 1, "path": BETA_PATH + "@refs/tags/" + TAG, "head_sha": SHA,
            "head_branch": TAG, "event": "push", "status": "completed", "conclusion": "success",
            "html_url": "https://github.com/wireapp/wire-android/actions/runs/1001",
+           "updated_at": "2026-11-24T10:33:19Z",
            "repository": {"full_name": REPO}}
     run.update(changes)
     return run
@@ -159,7 +160,7 @@ class CollectBetaTest(unittest.TestCase):
         self.assertEqual(evidence["source"], {
             "repository": REPO, "run_id": 1001, "run_attempt": 1, "workflow_path": BETA_PATH,
             "url": "https://github.com/wireapp/wire-android/actions/runs/1001/attempts/1",
-            "tag": TAG, "sha": SHA})
+            "tag": TAG, "sha": SHA, "finished_at": "2026-11-24T10:33:19Z"})
         fields = contract.build_fields(payload)
         self.assertEqual((fields["kind"], fields["result"]), ("Beta 2", MARK["passed"]))
 
@@ -320,6 +321,37 @@ class CollectFailuresTest(unittest.TestCase):
         self.assertEqual(codes(payload), ["Earlier attempt", "Earlier attempt"])
         self.assertEqual(contract.build_fields(payload)["gaps"], "Earlier attempt")
         self.assertEqual(contract.build_fields(payload)["result"], MARK["passed"])
+
+    def test_jobs_carried_over_from_an_earlier_attempt_did_not_run_in_this_one(self):
+        carried = dict(started_at="2026-11-24T09:05:10Z")
+        ran = dict(started_at="2026-11-24T10:13:12Z")
+        jobs = [dict(job("Export release log context"), **carried), dict(job("Validate beta tag"), **carried),
+                dict(job("build / Build Beta-Release"), **carried), dict(job("Publish beta prerelease"), **ran)]
+        run = run_metadata(run_attempt=2, run_started_at="2026-11-24T10:04:03Z")
+        payload = collect(FakeApi(run=run, jobs=jobs, artifacts=good_artifacts(1), refs=TAG_REFS), attempt=2)
+        self.assertEqual(codes(payload), ["Earlier attempt", "Earlier attempt"])
+
+    def test_the_attempt_decides_which_listed_jobs_ran(self):
+        old, new, none = "2026-11-24T09:05:10Z", "2026-11-24T10:13:12Z", None
+        at = lambda started: [dict(entry, started_at=started) for entry in release_jobs()]
+        for label, attempt, started, artifacts, expected in [
+                ("first attempt", 1, new, good_artifacts(1), []),
+                ("full rerun", 2, new, good_artifacts(2), []),
+                ("second rerun reusing the first attempt", 3, old, good_artifacts(1),
+                 ["Earlier attempt", "Earlier attempt"]),
+                ("job without a start time counts as ran", 2, none, good_artifacts(1)[:0],
+                 ["Evidence missing", "Evidence missing"]),
+                ("context ran in this attempt without its record", 2, new, good_artifacts(1),
+                 ["Evidence missing", "Evidence missing"])]:
+            with self.subTest(label):
+                run = run_metadata(run_attempt=attempt, run_started_at="2026-11-24T10:04:03Z")
+                api = FakeApi(run=run, jobs=at(started), artifacts=artifacts, refs=TAG_REFS)
+                if "Evidence missing" in expected:
+                    with self.assertRaises(report.CollectionError) as caught:
+                        collect(api, attempt=attempt)
+                    self.assertEqual(codes(caught.exception.partial), expected)
+                else:
+                    self.assertEqual(codes(collect(api, attempt=attempt)), expected)
 
     def test_release_jobs_are_reported_by_their_own_results(self):
         api = FakeApi(run=run_metadata(conclusion="failure"), jobs=release_jobs(publish="failure"),
@@ -530,6 +562,26 @@ class CollectEligibilityTest(unittest.TestCase):
                        dict(head_sha="abc")]:
             with self.subTest(change=change), self.assertRaises(report.CollectionError):
                 collect(FakeApi(run=run_metadata(**change), artifacts=good_artifacts()))
+
+    def test_a_missing_or_unreadable_finish_time_is_rejected_not_replaced(self):
+        for value in [None, "", "yesterday", "2026-11-24 10:33:19", "2026-11-24T10:33:19+00:00"]:
+            with self.subTest(value=value), self.assertRaises(report.CollectionError):
+                collect(FakeApi(run=run_metadata(updated_at=value), artifacts=good_artifacts()))
+        run = run_metadata()
+        del run["updated_at"]
+        with self.assertRaises(report.CollectionError):
+            collect(FakeApi(run=run, artifacts=good_artifacts()))
+
+    def test_a_replay_of_attempt_1_after_a_rerun_prints_the_date_of_attempt_1(self):
+        class RerunApi(FakeApi):
+            """The run-level object describes the latest attempt; only the attempt path describes attempt 1."""
+            def get(self, path, params=None):
+                if path == "/repos/%s/actions/runs/1001" % REPO:
+                    return run_metadata(run_attempt=2, updated_at="2026-11-20T09:00:00Z")
+                return super().get(path, params)
+
+        api = RerunApi(run=run_metadata(updated_at="2026-11-19T18:40:05Z"), artifacts=good_artifacts())
+        self.assertEqual(contract.build_fields(collect(api, attempt=1))["date"], "2026-11-19 18:40 UTC")
 
     def test_bad_arguments_are_rejected(self):
         for arguments in [("not a repo", 1, 1), (REPO, 0, 1), (REPO, 1, 0), (REPO, True, 1), (REPO, "1", 1)]:
@@ -1177,7 +1229,7 @@ def deflake_record(run_id=1600, attempt=1, source=(1520, 1), **changes):
 def qa_run(run_id=1520, attempt=1, **changes):
     run = {"id": run_id, "run_attempt": attempt, "path": PROD_TESTS_PATH + "@refs/heads/develop", "head_sha": SHA,
            "head_branch": "develop", "event": "workflow_dispatch", "status": "completed", "conclusion": "success",
-           "created_at": QA_NOW, "repository": {"full_name": REPO}}
+           "created_at": QA_NOW, "updated_at": "2026-11-24T10:33:19Z", "repository": {"full_name": REPO}}
     run.update(changes)
     return run
 
@@ -1321,6 +1373,22 @@ class CollectRegressionTest(unittest.TestCase):
         payload = collect_regression(api)
         self.assertIsNone(payload["evidence"]["origin"])
         self.assertIn(contract.NOT_ATTACHED, codes(payload))
+
+    def test_a_qa_job_reused_from_an_earlier_attempt_does_not_make_the_missing_record_a_gap(self):
+        api = reg_world(qa_record(attempt=1), run_started_at="2026-11-09T09:00:00Z")
+        api.add_run(qa_run(attempt=2, run_started_at="2026-11-09T10:00:00Z"),
+                    [dict(entry, started_at="2026-11-09T09:30:00Z") for entry in qa_jobs()])
+        payload = collect_regression(api, attempt=2)
+        self.assertIn(contract.EARLIER_ATTEMPT, codes(payload))
+        self.assertNotIn(contract.EVIDENCE_MISSING, codes(payload))
+
+    def test_a_regression_carries_its_finish_time_and_rejects_a_missing_one(self):
+        payload = collect_regression(reg_world(updated_at="2026-11-24T12:05:30Z"))
+        self.assertEqual(payload["evidence"]["source"]["finished_at"], "2026-11-24T12:05:30Z")
+        self.assertEqual(contract.build_fields(payload)["date"], "2026-11-24 12:05 UTC")
+        for value in [None, "soon"]:
+            with self.subTest(value=value), self.assertRaises(report.CollectionError):
+                collect_regression(reg_world(updated_at=value))
 
     def test_only_manual_production_regression_runs_are_eligible(self):
         for change in [dict(path=".github/workflows/qa-android-regression-tests.yml@refs/heads/develop"),
@@ -1773,6 +1841,17 @@ class ProductionEnumerationTest(unittest.TestCase):
         self.assertIn("a production build record is missing", details(payload))
         self.assertEqual(contract.build_fields(payload)["gaps"], "none")
 
+    def test_a_build_job_reused_from_an_earlier_attempt_is_not_a_missing_record(self):
+        reused = [dict(entry, started_at="2026-10-20T09:00:00Z") for entry in EXPORTER_JOBS]
+        api = reg_world(production=False)
+        api.production.append(prod_run(attempt=2))
+        api.add_run(prod_run(attempt=1), [])
+        api.add_run(prod_run(attempt=2, run_started_at="2026-10-20T10:00:00Z"), reused)
+        api.add_artifact(1400, "release-log-build-Prod-1400-1", prod_build(1400, 1))
+        payload = collect_regression(api)
+        self.assertEqual(payload["evidence"]["origin"]["run_attempt"], 1)
+        self.assertEqual(payload["evidence"]["gaps"], [])
+
     def test_a_missing_record_of_a_run_with_the_exporter_that_is_the_only_candidate_is_not_attached(self):
         api = reg_world(production=False)
         api.production.append(prod_run())
@@ -2165,7 +2244,7 @@ class DeflakeAncestryTest(unittest.TestCase):
 
 
 class PublishCarriesTheEventIdTest(unittest.TestCase):
-    def test_the_thirteen_fields_are_the_contract(self):
+    def test_the_fourteen_fields_are_the_contract(self):
         self.assertIn("eventId", sample_fields())
         self.assertEqual(set(sample_fields()), set(contract.FIELD_NAMES))
         with self.assertRaises(ValueError):

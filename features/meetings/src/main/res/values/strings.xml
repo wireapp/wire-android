@@ -39,6 +39,7 @@
     <string name="meetings_empty_title_next">No upcoming meetings yet</string>
     <string name="meetings_empty_title_past">No past meetings yet</string>
     <string name="meetings_empty_text_next">Start a meeting with your team members.</string>
+    <string name="meetings_empty_text_disabled">No meeting today. If someone invites you, it will appear here.</string>
     <string name="meetings_empty_text_past">Previous meetings will be listed here.</string>
     <string name="new_meeting_title">New Meeting</string>
     <string name="new_meeting_participants_title">Select participants</string>
@@ -127,19 +128,71 @@
 
     <string name="meeting_link_title">Meeting link</string>
     <string name="meeting_share_link_description">Anyone with the link can access the meeting.</string>
-    <string name="meeting_share_link_password_protected">The link is password protected. To set a new password, generate a new link.</string>
-    <string name="meeting_share_link_not_password_protected">This link is not password protected. Make sure to share it only with the right people. To add a password, generate a new link.</string>
+    <string name="meeting_share_link_password_protected">The link is password protected. To set a new password, create a new link.</string>
+    <string name="meeting_share_link_not_password_protected">This link is not password protected. Make sure to share it only with the right people. To add a password, create a new link.</string>
     <string name="meeting_share_link_unavailable">The meeting link is unavailable.</string>
     <string name="meeting_share_copy_link">Copy Link</string>
     <string name="meeting_share_link_copied">Link copied to clipboard</string>
-    <string name="new_meeting_password_input_label">Optional: set a password on the meeting link</string>
+    <string name="new_meeting_password_input_label">Set password</string>
     <string name="new_meeting_password_input_placeholder">Enter password</string>
-    <string name="new_meeting_password_description">Make sure to share the password with your guests.</string>
+    <string name="new_meeting_password_info">Set a password for the meeting link (optional).</string>
+    <string name="new_meeting_password_copy_info">Copy this password before creating the link. You won\'t be able to view it again.</string>
     <string name="new_meeting_password_error">Use at least 8 characters, with one lowercase letter, one capital letter, a number, and a special character.</string>
     <string name="new_meeting_confirm_password_input_label">Confirm password</string>
     <string name="new_meeting_confirm_password_input_placeholder">Re-enter password</string>
     <string name="new_meeting_password_mismatch_error">Passwords do not match</string>
+    <string name="new_meeting_discard_title">Discard changes?</string>
+    <string name="new_meeting_discard_message">If you leave, your updates will be lost.</string>
+    <string name="new_meeting_discard_action">Discard</string>
     <string name="meeting_creation_confirmation_description">Share this link to invite participants.</string>
     <string name="meeting_invite_guests_title">Invite guests via link</string>
     <string name="meeting_invite_guests_close_content_description">Close guest link card</string>
+    <string name="meeting_reminders_card_title">Meeting reminders</string>
+    <string name="meeting_reminders_card_description">To join meetings on time, allow reminders for Wire in your system settings on your device.</string>
+    <string name="meeting_reminders_card_settings">Open Device Settings</string>
+    <string name="meeting_link_rotate">Create New Link</string>
+    <string name="meeting_link_create_title">Create new link</string>
+    <string name="meeting_link_create_description">Any previous link to this meeting will be revoked and a new link will be created.</string>
+    <string name="meeting_link_create">Create</string>
+    <string name="meeting_link_creating">Creating...</string>
+    <string name="meeting_link_remove_password_description">Your new meeting link doesn\'t have a password, but your previous one did. Add a password to keep it protected.</string>
+    <string name="meeting_link_create_without_password">Create without password</string>
+    <string name="meeting_link_refresh_failed">Could not create a new link. Please try again.</string>
+    <string name="meeting_link_refresh_failed_title">Could not create a new link</string>
+    <string name="meetings_list_refresh_error">Could not refresh meetings. Please try again.</string>
+    <string name="meetings_retry">Retry</string>
+    <string name="delete_meeting_failure_title">Could not delete meeting</string>
+    <string name="delete_meeting_failure_description">Something went wrong while deleting the meeting. Please try again.</string>
+    <string name="leave_meeting_failure_title">Could not leave meeting</string>
+    <string name="leave_meeting_failure_description">Something went wrong while leaving the meeting conversation. Please try again.</string>
+    <string name="new_meeting_setup_failure_title">Could not finish meeting setup</string>
+    <string name="new_meeting_setup_failure_description">The meeting was saved, but something went wrong while setting up the conversation. Please try again.</string>
+    <string name="new_meeting_add_participants_failure">The meeting was saved, but some participants could not be added. Please try again.</string>
+    <string name="new_meeting_remove_participants_failure">The meeting was updated, but some participants could not be removed. Please try again.</string>
+    <string name="new_meeting_edit_id_missing">Something went wrong while updating the meeting. Please close the dialog and try again.</string>
+    <string name="delete_meeting_cleanup_failure_title">Meeting deleted</string>
+    <string name="delete_meeting_cleanup_failure_description">The meeting was deleted, but something went wrong while cleaning up the conversation locally. Please refresh the meetings list if it still appears.</string>
+    <string name="delete_meeting_not_allowed_title">Cannot delete meeting</string>
+    <string name="delete_meeting_not_allowed_description">This meeting can no longer be deleted. It may have already ended, or you may not have permission to delete it.</string>
+    <string name="meeting_participants_failed_summary">**%1$d participants** could not be added to the group.</string>
+    <string name="meeting_participant_failed_federation">**%1$s** could not be added to the group as their backend doesn\'t federate with the backends of all group participants.</string>
+    <string name="meeting_participant_failed_offline">**%1$s** could not be added to the group as the backend of **%2$s** could not be reached.</string>
+    <string name="meeting_participant_failed_unknown">**%1$s** could not be added to the group.</string>
+    <string name="meeting_participant_failed_mls">**%1$s** could not be added to the conversation. They may not have MLS-capable clients.</string>
+    <plurals name="meeting_participants_failed_federation">
+        <item quantity="one">**%2$s** could not be added to the group as their backends do not federate with each other.</item>
+        <item quantity="other">**%1$s** and **%2$s** could not be added to the group as their backends do not federate with each other.</item>
+    </plurals>
+    <plurals name="meeting_participants_failed_offline">
+        <item quantity="one">**%2$s** could not be added to the group as the backend of **%3$s** could not be reached.</item>
+        <item quantity="other">**%1$s** and **%2$s** could not be added to the group as the backend of **%3$s** could not be reached.</item>
+    </plurals>
+    <plurals name="meeting_participants_failed_unknown">
+        <item quantity="one">**%2$s** could not be added to the group.</item>
+        <item quantity="other">**%1$s** and **%2$s** could not be added to the group.</item>
+    </plurals>
+    <plurals name="meeting_participants_failed_mls">
+        <item quantity="one">**%2$s** could not be added to the conversation. They may not have MLS-capable clients.</item>
+        <item quantity="other">**%1$s** and **%2$s** could not be added to the conversation. They may not have MLS-capable clients.</item>
+    </plurals>
 </resources>

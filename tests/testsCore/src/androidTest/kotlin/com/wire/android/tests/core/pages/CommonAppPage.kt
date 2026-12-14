@@ -27,6 +27,7 @@ import com.wire.android.tests.support.UiAutomatorSetup
 import org.junit.Assert.assertTrue
 import uiautomatorutils.UiSelectorParams
 import uiautomatorutils.UiWaitUtils
+import java.util.regex.Pattern
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -188,17 +189,28 @@ data class CommonAppPage(private val device: UiDevice) {
 
     @Suppress("MagicNumber")
     fun swipeWireAppAwayFromBackground(): CommonAppPage {
+        // Enter Recents from Home so Samsung focuses Wire instead of the previously used app.
+        device.pressHome()
+        assertWireAppIsNotInForeground()
         device.pressRecentApps()
         device.waitForIdle()
         val packageManager = InstrumentationRegistry.getInstrumentation().context.packageManager
         val appName = packageManager.getApplicationLabel(
             packageManager.getApplicationInfo(UiAutomatorSetup.appPackage, 0)
         ).toString()
-        val wireApp = By.desc(appName)
-        val wireAppCard = UiWaitUtils.waitElement(
-            UiSelectorParams(description = appName),
-            timeout = UiWaitUtils.SHORT_WAIT
-        )
+        // MIUI adds lock state to the task description, for example "Wire Alpha,Unlocked".
+        val miuiTitle = UiSelectorParams(resourceId = "com.miui.home:id/title", text = appName)
+        val standardCard = UiSelectorParams(description = appName)
+        val label = requireNotNull(
+            UiWaitUtils.waitAnyVisible(listOf(miuiTitle, standardCard), timeout = UiWaitUtils.SHORT_TIMEOUT)
+        ) { "Recent-apps card for $appName is not visible" }
+        val cardDescription = Pattern.compile(Pattern.quote(appName) + "(?:,.*)?")
+        val wireAppCard = requireNotNull(
+            generateSequence(label) { it.parent }.firstOrNull {
+                it.contentDescription?.let { description -> cardDescription.matcher(description).matches() } == true
+            }
+        ) { "Recent-apps card for $appName is not accessible" }
+        val wireApp = By.desc(cardDescription)
         val cardBounds = wireAppCard.visibleBounds
         device.executeShellCommand(
             "input touchscreen swipe ${cardBounds.centerX()} " +

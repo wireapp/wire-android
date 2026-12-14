@@ -22,7 +22,6 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
-import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.media.MediaRecorder
@@ -33,6 +32,7 @@ import com.wire.android.util.fileDateTime
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.feature.asset.GetAssetSizeLimitUseCase.AssetSizeLimits.ASSET_SIZE_DEFAULT_LIMIT_BYTES
 import com.wire.kalium.util.DateTimeUtil
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -101,10 +101,20 @@ class AudioMediaRecorder @Inject constructor(
         }
     }
 
+    // Synchronized so the isActive check and the launch are one step: two callers cannot both see no writer and start two.
+    // stop() holds the lock only for its non-suspending clear of the field, and only if it still holds the job it cancelled.
+    @Synchronized
     fun startRecording(): Boolean = try {
-        audioRecorder?.startRecording()
-        isRecording = true
-        recordingJob = scope.launch { writeAudioDataToFile() }
+        // A repeated start (double tap) keeps the running writer: a second one would split the audio of the shared AudioRecord.
+        if (recordingJob?.isActive != true) {
+            val recorder = audioRecorder
+            val outputPath = originalOutputPath
+            recorder?.startRecording()
+            isRecording = true
+            if (recorder != null && outputPath != null) {
+                recordingJob = scope.launch { writeAudioDataToFile(recorder, outputPath) }
+            }
+        }
         true
     } catch (e: IllegalStateException) {
         e.printStackTrace()
@@ -140,6 +150,7 @@ class AudioMediaRecorder @Inject constructor(
 
     private fun updateWavHeader(filePath: Path) {
         val file = filePath.toFile()
+        if (file.length() < HEADER_SIZE) return
         val fileSize = file.length().toInt()
         val dataSize = fileSize - HEADER_SIZE
 
@@ -170,8 +181,11 @@ class AudioMediaRecorder @Inject constructor(
         } catch (e: IllegalStateException) {
             appLogger.e("[RecordAudio] stop: IllegalStateException - ${e.message}")
         }
-        recordingJob?.cancelAndJoin()
-        recordingJob = null
+        val job = recordingJob
+        job?.cancelAndJoin()
+        // A start that landed during the join owns a newer job: clearing it would leave that writer uncancellable.
+        // Locked with startRecording so a start cannot land between the check and the clear.
+        synchronized(this) { if (recordingJob === job) recordingJob = null }
     }
 
     fun release() {
@@ -180,23 +194,23 @@ class AudioMediaRecorder @Inject constructor(
     }
 
     @Suppress("NestedBlockDepth")
-    private suspend fun writeAudioDataToFile() {
+    private suspend fun writeAudioDataToFile(recorder: AudioRecord, outputPath: Path) {
         withContext(dispatcherProvider.io()) {
             val data = ByteArray(BUFFER_SIZE)
 
             try {
-                kaliumFileSystem.sink(originalOutputPath!!).use { sink ->
+                kaliumFileSystem.sink(outputPath).use { sink ->
                     sink.buffer()
                         .use {
                             writeWavHeader(it, SAMPLING_RATE, AUDIO_CHANNELS, BITS_PER_SAMPLE)
                             while (isRecording && isActive) {
-                                val read = audioRecorder?.read(data, 0, BUFFER_SIZE) ?: 0
+                                val read = recorder.read(data, 0, BUFFER_SIZE)
                                 if (read > 0) {
                                     it.write(data, 0, read)
                                 }
 
                                 // Check if the file size exceeds the limit
-                                val currentSize = originalOutputPath!!.toFile().length()
+                                val currentSize = outputPath.toFile().length()
                                 if (currentSize > (assetLimitInMB * SIZE_OF_1MB)) {
                                     isRecording = false
                                     _maxFileSizeReached.emit(
@@ -207,12 +221,18 @@ class AudioMediaRecorder @Inject constructor(
                                     break
                                 }
                             }
-                            updateWavHeader(originalOutputPath!!)
                         }
                 }
             } catch (e: IOException) {
                 e.printStackTrace()
                 appLogger.e("[RecordAudio] writeAudioDataToFile: IOException - ${e.message}")
+            } finally {
+                // After the sink is closed and flushed, and on every exit including cancellation, so the sizes match the file.
+                try {
+                    updateWavHeader(outputPath)
+                } catch (e: IOException) {
+                    appLogger.e("[RecordAudio] updateWavHeader: IOException - ${e.message}")
+                }
             }
         }
     }
@@ -225,14 +245,19 @@ class AudioMediaRecorder @Inject constructor(
 
         try {
             FileInputStream(File(inputFilePath)).use { fileInputStream ->
+                val pcmChannel = fileInputStream.channel
+                val bytesPerFrame = (BITS_PER_SAMPLE / BITS_PER_BYTE) * AUDIO_CHANNELS
+                if (pcmChannel.size() < HEADER_SIZE + bytesPerFrame) {
+                    appLogger.w("[RecordAudio] convertWavToM4a: WAV has no PCM frames")
+                    return@withContext false
+                }
+                // The recorder and voice filter produce PCM WAVs with this header layout.
+                pcmChannel.position(HEADER_SIZE.toLong())
                 m4aOutputPath?.toFile()?.let { outputFile ->
                     ParcelFileDescriptor.open(
                         outputFile,
                         ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE
                     ).use { parcelFileDescriptor ->
-
-                        val mediaExtractor = MediaExtractor()
-                        mediaExtractor.setDataSource(inputFilePath)
 
                         val format = MediaFormat.createAudioFormat(
                             MediaFormat.MIMETYPE_AUDIO_AAC,
@@ -257,7 +282,6 @@ class AudioMediaRecorder @Inject constructor(
 
                         var retryCount = 0
                         var presentationTimeUs = 0L
-                        val bytesPerSample = (BITS_PER_SAMPLE / BITS_PER_BYTE) * AUDIO_CHANNELS
 
                         while (!sawOutputEOS && retryCount < MAX_RETRY_COUNT) {
                             if (!sawInputEOS) {
@@ -266,12 +290,12 @@ class AudioMediaRecorder @Inject constructor(
                                     val inputBuffer = mediaCodec.getInputBuffer(inputBufferIndex)
                                     inputBuffer?.clear()
 
-                                    val sampleSize = fileInputStream.channel.read(inputBuffer!!)
+                                    val sampleSize = pcmChannel.read(inputBuffer!!)
                                     if (sampleSize < 0) {
                                         mediaCodec.queueInputBuffer(inputBufferIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                                         sawInputEOS = true
                                     } else {
-                                        val numSamples = sampleSize / bytesPerSample
+                                        val numSamples = sampleSize / bytesPerFrame
                                         val bufferDurationUs = (numSamples * MICROSECONDS_PER_SECOND) / SAMPLING_RATE
                                         mediaCodec.queueInputBuffer(inputBufferIndex, 0, sampleSize, presentationTimeUs, 0)
 
@@ -332,8 +356,11 @@ class AudioMediaRecorder @Inject constructor(
                     success = false
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             appLogger.e("Could not convert wav to m4a: ${e.message}", throwable = e)
+            success = false
         } finally {
             try {
                 muxer?.let { safeMuxer ->

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
@@ -49,7 +50,7 @@ def post(path: str, payload: dict, api_key: str) -> dict:
         raise ValueError("Testiny preparation failed: unavailable service or invalid response.") from None
 
 
-def prepare_run(name: str, api_key: str) -> int:
+def prepare_run(name: str, api_key: str, existing_only: bool = False) -> int:
     # Reuse an open run with this title; create one only when none exists.
     response = post("testrun/find", {"filter": {"project_id": PROJECT_ID, "title": name, "is_closed": False}}, api_key)
     runs = response.get("data")
@@ -59,6 +60,8 @@ def prepare_run(name: str, api_key: str) -> int:
         if not isinstance(runs[0], dict):
             raise ValueError("Testiny lookup returned an invalid run.")
         run_id = runs[0].get("id")
+    elif existing_only:
+        raise ValueError("The source Testiny run is not open or could not be found.")
     else:
         run_id = post("testrun", {
             "id": 1, "title": name, "is_deleted": False, "project_id": PROJECT_ID,
@@ -70,6 +73,9 @@ def prepare_run(name: str, api_key: str) -> int:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--existing-only", action="store_true")
+    args = parser.parse_args()
     try:
         name = resolve_name(
             os.environ.get("TESTINY_RUN_NAME_INPUT", ""),
@@ -84,7 +90,7 @@ def main() -> None:
         # Match existing runtime masking; never persist the key in step outputs.
         print(f"::add-mask::{api_key}")
         # Prepare one shared run before parallel devices try to report results.
-        run_id = prepare_run(name, api_key)
+        run_id = prepare_run(name, api_key, existing_only=args.existing_only)
         delimiter = f"EOF_{uuid.uuid4().hex}"
         # Pass the resolved title to instrumentation so every device uses the same run.
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:

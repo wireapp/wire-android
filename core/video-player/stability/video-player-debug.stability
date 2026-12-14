@@ -5,7 +5,7 @@
 //   ./gradlew :video-player:stabilityDump
 
 @Composable
-public fun com.wire.android.videoplayer.VideoPlayer(localPath: kotlin.String?, contentUrl: kotlin.String?, fileName: kotlin.String?, onNavigateBack: kotlin.Function0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier, viewModel: com.wire.android.videoplayer.VideoPlayerViewModel): kotlin.Unit
+public fun com.wire.android.videoplayer.VideoPlayer(localPath: kotlin.String?, contentUrl: kotlin.String?, fileName: kotlin.String?, onNavigateBack: kotlin.Function0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier, onOpenWithExternalApp: kotlin.Function1<@[ParameterName(name = \, viewModel: com.wire.android.videoplayer.VideoPlayerViewModel): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -14,10 +14,11 @@ public fun com.wire.android.videoplayer.VideoPlayer(localPath: kotlin.String?, c
     - fileName: STABLE (class with no mutable properties)
     - onNavigateBack: STABLE (function type)
     - modifier: STABLE (marked @Stable or @Immutable)
+    - onOpenWithExternalApp: STABLE (function type)
     - viewModel: UNSTABLE (has mutable properties or unstable members)
 
 @Composable
-internal fun com.wire.android.videoplayer.VideoPlayerContent(player: androidx.media3.exoplayer.ExoPlayer, state: com.wire.android.videoplayer.VideoPlaybackState, localPath: kotlin.String?, fileName: kotlin.String?, onTogglePlayPause: kotlin.Function0<kotlin.Unit>, onToggleMute: kotlin.Function0<kotlin.Unit>, onSeek: kotlin.Function1<kotlin.Long, kotlin.Unit>, onNavigateBack: kotlin.Function0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier): kotlin.Unit
+internal fun com.wire.android.videoplayer.VideoPlayerContent(player: androidx.media3.exoplayer.ExoPlayer, state: com.wire.android.videoplayer.VideoPlaybackState, localPath: kotlin.String?, fileName: kotlin.String?, onTogglePlayPause: kotlin.Function0<kotlin.Unit>, onToggleMute: kotlin.Function0<kotlin.Unit>, onSeek: kotlin.Function1<kotlin.Long, kotlin.Unit>, onNavigateBack: kotlin.Function0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier, onOpenWithExternalApp: kotlin.Function0<kotlin.Unit>?): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -30,6 +31,7 @@ internal fun com.wire.android.videoplayer.VideoPlayerContent(player: androidx.me
     - onSeek: STABLE (function type)
     - onNavigateBack: STABLE (function type)
     - modifier: STABLE (marked @Stable or @Immutable)
+    - onOpenWithExternalApp: STABLE (function type)
 
 @Composable
 public fun com.wire.android.videoplayer.videoPlayerViewModel(localPath: kotlin.String?, contentUrl: kotlin.String?, fileName: kotlin.String?): com.wire.android.videoplayer.VideoPlayerViewModel

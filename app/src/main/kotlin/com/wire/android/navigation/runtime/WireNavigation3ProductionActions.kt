@@ -20,6 +20,8 @@ import com.wire.android.feature.cells.navigation.CellImageViewerRoute
 import com.wire.android.feature.cells.navigation.CellsFilesArguments
 import com.wire.android.feature.cells.navigation.CellsSearchType
 import com.wire.android.feature.cells.navigation.ConversationFilesRoute
+import com.wire.android.feature.cells.navigation.NodeDetailsRoute
+import com.wire.android.feature.cells.ui.details.toNodeDetails
 import com.wire.android.feature.cells.navigation.PdfViewerRoute
 import com.wire.android.feature.cells.ui.model.pdfRenditionUrl
 import com.wire.android.feature.cells.navigation.PublicLinkRoute
@@ -135,12 +137,13 @@ internal class WireNavigation3ProductionActions(
 ) : WireNavigation3CompositeActions {
 
     override val cells: AllFilesNavigationActions = AllFilesNavigationActions(
-        openSearch = { sortCriteria ->
+        openSearch = { sortCriteria, isOfflineOnly ->
             navigate(
                 SearchRoute(
                     sessionId = requireSession(),
                     sortCriteria = sortCriteria,
                     screenType = CellsSearchType.DRIVE,
+                    isOfflineOnly = isOfflineOnly,
                 )
             )
         },
@@ -157,6 +160,9 @@ internal class WireNavigation3ProductionActions(
         },
         showAddRemoveTags = {
             navigate(AddRemoveTagsRoute(requireSession(), it.uuid, it.tags))
+        },
+        showDetails = {
+            navigate(NodeDetailsRoute(requireSession(), it.toNodeDetails()))
         },
         showImageViewer = {
             navigate(

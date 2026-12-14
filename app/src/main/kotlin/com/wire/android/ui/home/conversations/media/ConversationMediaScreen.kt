@@ -85,6 +85,7 @@ internal fun ConversationMediaRouteScreen(
     onNavigateBack: () -> Unit,
     onShareAssetViaWire: (android.net.Uri) -> Unit,
     onOpenGallery: (ConversationId, String, Boolean, String?) -> Unit,
+    onOpenVideoInPlayer: (localPath: String?, contentUrl: String?, fileName: String?) -> Unit,
 ) {
     val permissionPermanentlyDeniedDialogState = rememberVisibilityState<PermissionPermanentlyDeniedDialogState>()
     val context = LocalContext.current
@@ -126,6 +127,7 @@ internal fun ConversationMediaRouteScreen(
         downloadedAssetDialogState = conversationMessagesViewModel.conversationViewState.downloadedAssetDialogState,
         onSaveFileToExternalStorage = conversationMessagesViewModel::downloadAssetExternally,
         onOpenFileWithExternalApp = conversationMessagesViewModel::downloadAndOpenAsset,
+        onOpenVideoInPlayer = onOpenVideoInPlayer,
         hideOnAssetDownloadedDialog = conversationMessagesViewModel::hideOnAssetDownloadedDialog,
         onPermissionPermanentlyDenied = {
             permissionPermanentlyDeniedDialogState.show(

@@ -64,6 +64,7 @@ import com.wire.android.ui.common.textfield.textAsFlow
 import com.wire.android.ui.common.visbility.rememberVisibilityState
 import com.wire.android.ui.home.conversations.ConversationSnackbarMessages.OnFileDownloaded
 import com.wire.android.ui.home.conversations.attachment.MessageAttachmentsViewModel
+import com.wire.android.ui.common.banner.DriveOffboardedBanner
 import com.wire.android.ui.home.conversations.banner.ConversationBanner
 import com.wire.android.ui.home.conversations.banner.ConversationBannerViewModel
 import com.wire.android.ui.home.conversations.call.ConversationCallViewModel
@@ -444,7 +445,7 @@ internal fun ConversationScreenRouteContent(
             conversationMessagesViewModel.deleteMessageDialogState
                 .show(DeleteMessageDialogState(deleteForEveryone, messageId, conversationMessagesViewModel.conversationId))
         },
-        onAssetItemClicked = conversationMessagesViewModel::openOrFetchAsset,
+        onAssetItemClicked = { conversationMessagesViewModel.openOrFetchAsset(it, navigation::openPdfViewer) },
         onImageFullScreenMode = { message, isSelfMessage, cellAssetId ->
             with(conversationMessagesViewModel) {
                 updateImageOnFullscreenMode(message)
@@ -597,6 +598,7 @@ internal fun ConversationScreenRouteContent(
             deleteMessage = conversationMessagesViewModel::deleteMessage,
             saveFileToExternalStorage = conversationMessagesViewModel::downloadAssetExternally,
             openFileWithExternalApp = conversationMessagesViewModel::downloadAndOpenAsset,
+            openVideoInPlayer = navigation::openVideoPlayer,
             hideDownloadedAsset = conversationMessagesViewModel::hideOnAssetDownloadedDialog,
             onAssetPermissionPermanentlyDenied = {
                 permissionPermanentlyDeniedDialogState.show(
@@ -738,6 +740,10 @@ private fun ConversationScreenContent(
                             stringResource(R.string.conversation_banner_services)
                         )
                     )
+
+                    if (conversationInfoViewState.isDriveOffboarded) {
+                        DriveOffboardedBanner()
+                    }
                 }
             },
             snackbarHost = {
@@ -815,6 +821,7 @@ private fun ConversationScreenContent(
                         showsEncryptionNotice = conversationInfoViewState.showsEncryptionNotice,
                         isBubbleUiEnabled = IS_BUBBLE_UI_ENABLED,
                         isWireCellsEnabled = isWireCellsEnabled,
+                        isDriveOffboarded = conversationInfoViewState.isDriveOffboarded,
                         initialLoading = conversationInfoViewState.initialLoadingState != InitialLoadingState.LOADED,
                     )
                 }

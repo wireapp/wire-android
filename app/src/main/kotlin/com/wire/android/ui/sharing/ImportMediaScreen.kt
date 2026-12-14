@@ -48,7 +48,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -163,16 +166,19 @@ internal fun ImportMediaAuthenticatedContent(
             navigateBack = navigateBack,
         )
     } else {
+        var conversationToSend by remember { mutableStateOf<ConversationId?>(null) }
         LaunchedEffect(checkAssetRestrictionsViewModel.state) {
-            with(checkAssetRestrictionsViewModel.state) {
-                if (this is RestrictionCheckState.Success) {
-                    importMediaViewModel.importMediaState.selectedConversationItem.firstOrNull()?.let { conversationItem ->
-                        onConversationReady(
-                            conversationItem,
-                            this.assetBundleList,
-                            importMediaViewModel.importMediaState.importedText,
-                        )
-                    }
+            val restrictionCheck = checkAssetRestrictionsViewModel.state
+            val conversationId = conversationToSend
+            if (restrictionCheck is RestrictionCheckState.Success && conversationId != null) {
+                if (importMediaViewModel.isSelectedConversationAvailable(conversationId)) {
+                    onConversationReady(
+                        conversationId,
+                        restrictionCheck.assetBundleList,
+                        importMediaViewModel.importMediaState.importedText,
+                    )
+                } else {
+                    checkAssetRestrictionsViewModel.hideDialog()
                 }
             }
         }
@@ -183,7 +189,10 @@ internal fun ImportMediaAuthenticatedContent(
             onConversationClicked = importMediaViewModel::onConversationClicked,
             checkRestrictionsAndSendImportedMedia = {
                 with(importMediaViewModel.importMediaState) {
-                    checkAssetRestrictionsViewModel.checkRestrictions(importedMediaList = importedAssets)
+                    selectedConversationItem.firstOrNull()?.let { conversationId ->
+                        conversationToSend = conversationId
+                        checkAssetRestrictionsViewModel.checkRestrictions(importedMediaList = importedAssets)
+                    }
                 }
             },
             onNewSelfDeletionTimerPicked = importMediaViewModel::onNewSelfDeletionTimerPicked,

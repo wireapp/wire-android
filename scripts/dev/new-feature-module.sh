@@ -19,22 +19,22 @@
 #
 
 echo "Please enter your module name: "
-read newModule
+read -r newModule
 
 cd ../features
-cp -r template $newModule && cd $newModule
+cp -r template "$newModule" && cd "$newModule"
 
 # change  in files
 git grep -rl template . | xargs sed -i '' 's#template#'"$newModule"'#g'
 
 # change  in package names and imports
-find src/ -type f -name '*.kt' | xargs sed -i '' 's#template#'"$newModule"'#g'
+find src/ -type f -name '*.kt' -print0 | xargs -0 sed -i '' 's#template#'"$newModule"'#g'
 
 # change  in xml files
-find src/ -type f -name '*.xml' | xargs sed -i '' 's#template#'"$newModule"'#g'
+find src/ -type f -name '*.xml' -print0 | xargs -0 sed -i '' 's#template#'"$newModule"'#g'
 
 # change in build.gradle.kts
-find . -type f -name '*.kts' | xargs sed -i '' 's#template#'"$newModule"'#g'
+find . -type f -name '*.kts' -print0 | xargs -0 sed -i '' 's#template#'"$newModule"'#g'
 
 # change folder names
 find . -name "*template*" | awk '{a=$1; gsub(/template/,"'"$newModule"'"); printf "mv \"%s\" \"%s\"\n", a, $1}' | sh

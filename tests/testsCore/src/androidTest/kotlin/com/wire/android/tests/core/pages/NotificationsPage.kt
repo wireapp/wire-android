@@ -20,11 +20,13 @@ package com.wire.android.tests.core.pages
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import com.wire.android.tests.support.UiAutomatorSetup
 import org.junit.Assert
 import uiautomatorutils.UiSelectorParams
 import uiautomatorutils.UiWaitUtils
 import uiautomatorutils.UiWaitUtils.MEDIUM_TIMEOUT
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 private const val NOTIFICATION_APPEARANCE_TIMEOUT_MS = 3_000L
 
@@ -34,6 +36,7 @@ class NotificationsPage(private val device: UiDevice) {
     private val acceptCallButton = UiSelectorParams(description = "Accept call")
     private val ongoingCallNotification = UiSelectorParams(textContains = "Ongoing call")
     private val websocketServiceNotification = UiSelectorParams(textContains = "service is running")
+    private val pendingMessagesChannel = "com.wire.android.pending_messages_synchronization"
 
     fun waitUntilNotificationPopUpGone(timeout: Duration = MEDIUM_TIMEOUT) {
         val replyButton = By.text("Reply")
@@ -62,6 +65,45 @@ class NotificationsPage(private val device: UiDevice) {
     fun assertWebsocketServiceNotificationVisible(): NotificationsPage {
         UiWaitUtils.waitElement(websocketServiceNotification)
         return this
+    }
+
+    fun assertWaitingForConnectionNotificationPosted(): NotificationsPage {
+        // Wire posts this after the initial send attempt times out.
+        assertPendingMessagesNotificationPosted("Waiting for connection", 60.seconds)
+        return this
+    }
+
+    fun waitUntilWaitingForConnectionPopUpDisappears(): NotificationsPage {
+        UiWaitUtils.waitUntilGoneOrThrow(
+            selector = By.text("Waiting for connection"),
+            timeout = MEDIUM_TIMEOUT,
+            errorMessage = "The Waiting for connection pop-up is still visible."
+        )
+        return this
+    }
+
+    fun assertSendingMessagesNotificationPosted(): NotificationsPage {
+        assertPendingMessagesNotificationPosted("Sending messages", MEDIUM_TIMEOUT)
+        return this
+    }
+
+    private fun assertPendingMessagesNotificationPosted(text: String, timeout: Duration) {
+        val posted = UiWaitUtils.retryUntilTimeout(timeout) {
+            // Android can post a notification without showing a heads-up banner.
+            device.executeShellCommand("dumpsys notification --noredact")
+                .substringAfter("  Notification List:\n", "")
+                .lineSequence()
+                .takeWhile { it.isBlank() || it.startsWith("    ") }
+                .joinToString("\n")
+                .split("    NotificationRecord(")
+                .any { record ->
+                    val header = record.lineSequence().first()
+                    header.contains("pkg=${UiAutomatorSetup.appPackage} ") &&
+                        header.contains("channel=$pendingMessagesChannel ") &&
+                        record.lineSequence().any { it.trim() == "android.text=String ($text)" }
+                }
+        }
+        Assert.assertTrue("Wire did not post the '$text' notification.", posted)
     }
 
     fun assertGroupMessageNotificationVisible(

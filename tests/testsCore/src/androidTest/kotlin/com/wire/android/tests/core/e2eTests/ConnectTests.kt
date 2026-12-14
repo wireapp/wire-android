@@ -18,12 +18,17 @@
 package com.wire.android.tests.core.e2eTests
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import backendUtils.connection.ConnectionStatus
+import backendUtils.connection.getConnectionStatus
 import backendUtils.team.updateUserProfileImage
+import backendUtils.user.getSelfUserHandle
 import com.wire.android.tests.core.BaseUiTest
 import com.wire.android.tests.support.UiAutomatorSetup
 import com.wire.android.tests.support.tags.Category
 import com.wire.android.tests.support.tags.TestCaseId
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,6 +40,8 @@ class ConnectTests : BaseUiTest() {
 
     private lateinit var personalUser: ClientUser
     private lateinit var contact: ClientUser
+    private lateinit var teamOwner: ClientUser
+    private lateinit var otherTeamOwner: ClientUser
 
     @Before
     fun setUp() {
@@ -370,6 +377,125 @@ class ConnectTests : BaseUiTest() {
 
         step("Then I see conversation view with user2Name in foreground") {
             pages.conversationViewPage.assertConversationIsVisibleWithUser(contact.name ?: "")
+        }
+    }
+
+    @Suppress("CyclomaticComplexMethod", "LongMethod")
+    @TestCaseId("TC-13091")
+    @Category("regression", "RC", "connect")
+    @Test
+    fun givenMlsUserHasNoHandle_whenTeamOwnerIgnoresConnectionRequest_thenProfileClosesAndDisplayNameConfirmsIgnoredRequest() {
+        step("Given there is a team owner TeamOwner with team IgnoreRequest") {
+            backendSetupHelper.createTeamOwnerByAlias(
+                "user1Name",
+                "IgnoreRequest",
+                "en_US",
+                true,
+                backendClient,
+                context
+            )
+        }
+
+        step("And there is a team owner OtherTeamOwner without a username with team NoHandleSender") {
+            backendSetupHelper.createTeamOwnerByAlias(
+                "user2Name",
+                "NoHandleSender",
+                "en_US",
+                false,
+                backendClient,
+                context
+            )
+            otherTeamOwner = clientUserManager.findUserByNameOrNameAlias("user2Name")
+            assertTrue(
+                "OtherTeamOwner must have no backend handle",
+                backendClient.getSelfUserHandle(otherTeamOwner).isNullOrBlank()
+            )
+        }
+
+        step("And MLS is configured for teams IgnoreRequest and NoHandleSender") {
+            backendSetupHelper.userConfiguresMLSForTeam("user1Name", "IgnoreRequest", backendClient)
+            backendSetupHelper.userConfiguresMLSForTeam("user2Name", "NoHandleSender", backendClient)
+        }
+
+        step("And OtherTeamOwner registers an MLS device Device1") {
+            testServiceHelper.addDevice("user2Name", null, "Device1")
+        }
+
+        step("And TeamOwner is the selected user") {
+            teamOwner = clientUserManager.findUserByNameOrNameAlias("user1Name")
+            clientUserManager.setSelfUser(teamOwner)
+        }
+
+        step("And TeamOwner sees the email welcome page and selects the staging backend") {
+            pages.registrationPage.assertEmailWelcomePage()
+            pages.loginPage.apply {
+                clickStagingDeepLink()
+                clickProceedButtonOnDeeplinkOverlay()
+                clickContinueButtonOnBackendConfigSuccess()
+            }
+        }
+
+        step("And TeamOwner logs in with email and password") {
+            pages.loginPage.apply {
+                enterUserIdentifier(requireNotNull(teamOwner.email))
+                clickLoginButton()
+                assertUserLoginScreenVisible()
+                enterUserPassword(requireNotNull(teamOwner.password))
+                clickLoginButton()
+            }
+            pages.registrationPage.apply {
+                waitUntilLoginFlowIsCompleted()
+                clickAllowNotificationButton()
+                clickDeclineShareDataAlert()
+            }
+        }
+
+        step("When OtherTeamOwner sends a connection request to TeamOwner") {
+            backendSetupHelper.connectionRequestIsSentTo("user2Name", "user1Name")
+        }
+
+        step("And TeamOwner opens OtherTeamOwner's incoming connection request profile") {
+            pages.conversationListPage.apply {
+                assertConnectionRequestNameIs(requireNotNull(otherTeamOwner.name))
+                clickConnectionRequestOfUser(requireNotNull(otherTeamOwner.name))
+            }
+        }
+
+        step("Then TeamOwner sees OtherTeamOwner's display name, no username and the Ignore button") {
+            pages.unconnectedUserProfilePage.apply {
+                assertUserNameInUnconnectedUserProfilePage(requireNotNull(otherTeamOwner.name))
+                assertUsernameNotDisplayed()
+                assertConnectionRequestNotificationTextIsDisplayed()
+                assertIgnoreButtonIsDisplayed()
+            }
+        }
+
+        step("When TeamOwner taps Ignore on OtherTeamOwner's profile") {
+            pages.unconnectedUserProfilePage.clickIgnoreButton()
+        }
+
+        step("Then TeamOwner sees the ignored-request confirmation using OtherTeamOwner's display name") {
+            pages.conversationListPage.assertToastMessageIsDisplayedOnConversationList(
+                "You ignored ${requireNotNull(otherTeamOwner.name)}'s request"
+            )
+        }
+
+        step("And OtherTeamOwner's profile closes and the request is absent from Conversations") {
+            pages.conversationListPage.apply {
+                assertConversationListVisible()
+                assertConversationNotVisible(requireNotNull(otherTeamOwner.name))
+            }
+        }
+
+        step("And the backend confirms TeamOwner ignored OtherTeamOwner's request and OtherTeamOwner still has no handle") {
+            assertEquals(
+                ConnectionStatus.Ignored,
+                runBlocking { backendClient.getConnectionStatus(teamOwner, otherTeamOwner) }
+            )
+            assertTrue(
+                "OtherTeamOwner must still have no backend handle",
+                backendClient.getSelfUserHandle(otherTeamOwner).isNullOrBlank()
+            )
         }
     }
 }

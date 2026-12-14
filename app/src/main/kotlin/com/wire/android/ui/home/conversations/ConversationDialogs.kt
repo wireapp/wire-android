@@ -40,6 +40,7 @@ internal class ConversationDialogActions(
     val deleteMessage: (messageId: String, deleteForEveryone: Boolean) -> Unit,
     val saveFileToExternalStorage: (String) -> Unit,
     val openFileWithExternalApp: (String) -> Unit,
+    val openVideoInPlayer: (localPath: String?, contentUrl: String?, fileName: String?) -> Unit,
     val hideDownloadedAsset: () -> Unit,
     val onAssetPermissionPermanentlyDenied: () -> Unit,
     val hideAssetTooLarge: () -> Unit,
@@ -68,6 +69,7 @@ internal fun ConversationDialogs(
         downloadedAssetDialogState = state.downloadedAsset,
         onSaveFileToExternalStorage = actions.saveFileToExternalStorage,
         onOpenFileWithExternalApp = actions.openFileWithExternalApp,
+        onOpenVideoInPlayer = actions.openVideoInPlayer,
         hideOnAssetDownloadedDialog = actions.hideDownloadedAsset,
         onPermissionPermanentlyDenied = actions.onAssetPermissionPermanentlyDenied,
     )

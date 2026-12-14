@@ -1,6 +1,6 @@
 name: "Auto Author Assign"
 on:
-  pull_request_target:
+  pull_request:
     types: [ opened, reopened ]
 
 permissions:
@@ -8,6 +8,9 @@ permissions:
 
 jobs:
   assign-author:
+    # Fork PRs get a read-only token, so the assignment would fail.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
       - uses: toshimaru/auto-author-assign@3e19bfc990cb1cf0589dce95e9f75289bb1e22de # v3.0.3

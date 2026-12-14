@@ -5,4 +5,6 @@
     <string name="media_player_exit_fullscreen">Vollbild beenden</string>
     <string name="media_player_mute">Stummschalten</string>
     <string name="media_player_unmute">Benachrichtigen</string>
+    <string name="media_player_playback_error">Dieses Video kann nicht auf diesem Gerät abgespielt werden.</string>
+    <string name="media_player_open_with_external_app">Mit anderer App öffnen</string>
 </resources>

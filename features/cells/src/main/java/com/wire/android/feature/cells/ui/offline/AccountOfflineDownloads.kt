@@ -233,7 +233,8 @@ internal data class OfflineDownloadBatch(
     }
 
     fun settled(uuid: String, outcome: Outcome): OfflineDownloadBatch =
-        if (uuid in sizes) copy(outcomes = outcomes + (uuid to outcome)) else this
+        // The first outcome wins: a cancelled download must not turn into a failure when its job reports back late.
+        if (uuid in sizes && uuid !in outcomes) copy(outcomes = outcomes + (uuid to outcome)) else this
 
     fun toSummary(states: OfflineDownloadStates): OfflineDownloadSummary {
         val counted = sizes.filterKeys { outcomes[it] != Outcome.CANCELLED }

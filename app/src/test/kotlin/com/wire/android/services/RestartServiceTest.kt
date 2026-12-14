@@ -12,7 +12,6 @@ import android.os.Parcel
 import android.os.Process
 import android.os.RemoteException
 import android.os.ResultReceiver
-import com.wire.android.ui.WireActivity
 import com.wire.android.ui.debug.StartServiceReceiver
 import io.mockk.every
 import io.mockk.mockk
@@ -38,23 +37,10 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter
 @Config(application = Application::class)
 class RestartServiceTest {
     @Test
-    fun waitsForMainProcessDeathBeforeRequestingServiceRecovery() = verifyRecovery(reopenApp = false)
-
-    @Test
-    fun reopensVisibleAppOnlyAfterMainProcessDeath() = verifyRecovery(reopenApp = true)
-
-    @Test
-    fun stillRecoversServicesWhenUiRelaunchFails() = verifyRecovery(reopenApp = true, launchFails = true)
-
-    private fun verifyRecovery(reopenApp: Boolean, launchFails: Boolean = false) {
+    fun waitsForMainProcessDeathBeforeRequestingServiceRecovery() {
         val broadcasts = mutableListOf<Intent>()
         val service = spyk(Robolectric.buildService(RestartService::class.java).create().get())
         every { service.sendBroadcast(capture(broadcasts)) } returns Unit
-        val launches = mutableListOf<Intent>()
-        every { service.startActivity(capture(launches)) } answers {
-            if (launchFails) throw SecurityException("Background launch denied")
-            Unit
-        }
         val token = mockk<IBinder>()
         val deathRecipient = slot<IBinder.DeathRecipient>()
         every { token.linkToDeath(capture(deathRecipient), 0) } returns Unit
@@ -78,13 +64,12 @@ class RestartServiceTest {
         assertFalse(ShadowProcess.wasKilled(Process.myPid() + 1))
         assertTrue(broadcasts.isEmpty())
 
-        sendThroughBinder(proceed, Bundle().apply { putBoolean("reopen_app", reopenApp) })
+        sendThroughBinder(proceed, Bundle())
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(ShadowProcess.wasKilled(Process.myPid() + 1))
         assertFalse(ShadowProcess.wasKilled(Process.myPid()))
         assertTrue(broadcasts.isEmpty())
 
-        assertTrue(launches.isEmpty())
         deathRecipient.captured.binderDied()
         shadowOf(Looper.getMainLooper()).idle()
 
@@ -92,11 +77,7 @@ class RestartServiceTest {
         assertEquals(StartServiceReceiver::class.java.name, recovery.component?.className)
         assertEquals("com.wire.android.action.RESTORE_SERVICES_AFTER_RESTART", recovery.action)
         assertTrue(ShadowProcess.wasKilled(Process.myPid()))
-        assertEquals(if (reopenApp) 1 else 0, launches.size)
-        if (reopenApp) {
-            assertEquals(WireActivity::class.java.name, launches.single().component?.className)
-            assertTrue(launches.single().flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
-        }
+        verify(exactly = 0) { service.startActivity(any()) }
     }
 
     @Test

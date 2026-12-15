@@ -57,6 +57,30 @@ class LoginTypeSelectorTest {
         }
 
     @Test
+    fun `given an authenticated proxy and enterprise context, then keep legacy login`() = runTest {
+        val links = newServerConfig(8).links.copy(
+            apiProxy = ServerConfig.ApiProxy(needsAuthentication = true, host = "proxy.example.com", port = 1080)
+        )
+        val (_, selector) = Arrangement()
+            .withContextFlowForConfig(links, flowOf(LoginContext.EnterpriseLogin))
+            .arrange(true)
+
+        assertEquals(false, selector.canUseNewLogin(links))
+    }
+
+    @Test
+    fun `given a proxy without authentication and enterprise context, then use new login`() = runTest {
+        val links = newServerConfig(8).links.copy(
+            apiProxy = ServerConfig.ApiProxy(needsAuthentication = false, host = "proxy.example.com", port = 1080)
+        )
+        val (_, selector) = Arrangement()
+            .withContextFlowForConfig(links, flowOf(LoginContext.EnterpriseLogin))
+            .arrange(false)
+
+        assertEquals(true, selector.canUseNewLogin(links))
+    }
+
+    @Test
     fun `given default config with fallback context, then cannot use new login`() =
         runTest {
             val (_, loginTypeSelector) = Arrangement()

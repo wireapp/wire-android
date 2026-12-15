@@ -29,8 +29,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.SingleIn
 
 /**
- * Selector for login type, used to determine if the new login flow should be used. If the [LoginContext] for the given
- * [ServerConfig.Links] is [LoginContext.EnterpriseLogin] then the new login flow can be used, otherwise fallback to the old login flow.
+ * Selects the login flow for the default backend or custom server links.
  */
 @SingleIn(AppScope::class)
 class LoginTypeSelector @Inject constructor(
@@ -48,10 +47,10 @@ class LoginTypeSelector @Inject constructor(
      *  Determine if the new login flow can be used for the given [ServerConfig.Links].
      */
     suspend fun canUseNewLogin(serverLinks: ServerConfig.Links?) = when {
-        // if the server links are provided, get the login context for the given server links and check if it's enterprise login
-        serverLinks != null -> loginContextFlow(serverLinks).first() == LoginContext.EnterpriseLogin
-        // otherwise, use the function for the default server config links to determine if the new login flow can be used
-        else -> canUseNewLogin()
+        serverLinks == null -> canUseNewLogin()
+        // The new flow starts backend discovery before it can collect proxy credentials.
+        serverLinks.apiProxy?.needsAuthentication == true -> false
+        else -> loginContextFlow(serverLinks).first() == LoginContext.EnterpriseLogin
     }
 
     /**

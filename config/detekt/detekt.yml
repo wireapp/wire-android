@@ -635,6 +635,6 @@ libraries:
     LibraryEntitiesShouldNotBePublic:
         active: false
 
-WireRuleSet:
+WireAndroidRuleSet:
   EnforceTestCoreUIWaitRule:
     active: true

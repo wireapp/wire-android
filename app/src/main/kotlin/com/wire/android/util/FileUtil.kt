@@ -189,19 +189,27 @@ private fun ContentResolver.copyFileToDownloads(destinationUri: Uri, sourceFile:
         val copiedBytes = copyFileBytes(destinationUri, sourceFile)
             ?: throw IOException("Could not open Downloads for writing (expectedBytes=$expectedBytes, cachedBytes=$cachedBytes)")
         if (expectedBytes > 0L || cachedBytes > 0L) {
-            // Read the saved file after closing the output. MediaStore's size column can reflect the supplied metadata.
-            val firstByte = if (copiedBytes == 0L) -1 else openInputStream(destinationUri)?.use { it.read() }
-                ?: throw IOException("Could not verify the attachment in Downloads (cachedBytes=$cachedBytes, copiedBytes=$copiedBytes)")
-            if (firstByte == -1) {
-                throw IOException(
-                    "Attachment became empty while saving to Downloads " +
-                        "(expectedBytes=$expectedBytes, cachedBytes=$cachedBytes, copiedBytes=$copiedBytes)"
-                )
-            }
+            verifyDownload(destinationUri, expectedBytes, cachedBytes, copiedBytes)
         }
     } catch (e: Exception) {
         runCatching { delete(destinationUri, null, null) }.exceptionOrNull()?.let(e::addSuppressed)
         throw e
+    }
+}
+
+private fun ContentResolver.verifyDownload(destinationUri: Uri, expectedBytes: Long, cachedBytes: Long, copiedBytes: Long) {
+    // Read the saved file after closing the output. MediaStore's size column can reflect the supplied metadata.
+    val firstByte = if (copiedBytes == 0L) {
+        -1
+    } else {
+        openInputStream(destinationUri)?.use { it.read() }
+            ?: throw IOException("Could not verify the attachment in Downloads (cachedBytes=$cachedBytes, copiedBytes=$copiedBytes)")
+    }
+    if (firstByte == -1) {
+        throw IOException(
+            "Attachment became empty while saving to Downloads " +
+                "(expectedBytes=$expectedBytes, cachedBytes=$cachedBytes, copiedBytes=$copiedBytes)"
+        )
     }
 }
 

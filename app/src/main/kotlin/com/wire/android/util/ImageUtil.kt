@@ -29,6 +29,7 @@ import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import okio.Path
 import okio.buffer
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import kotlin.math.ceil
 import kotlin.math.round
 import kotlin.math.sqrt
@@ -45,13 +46,32 @@ object ImageUtil {
     }
 
     /**
-     * Attempts to read the width and height of an image represented by the input parameter
+     * Reads the image dimensions after applying its EXIF orientation, or returns null if the dimensions cannot be decoded.
      */
-    fun extractImageWidthAndHeight(kaliumFileSystem: KaliumFileSystem, imageDataPath: Path): Pair<Int, Int> {
-        kaliumFileSystem.source(imageDataPath).buffer().use { bufferedSource ->
-            BitmapFactory.decodeStream(bufferedSource.inputStream()).let { bitmap ->
-                return bitmap.width to bitmap.height
+    fun extractImageWidthAndHeight(kaliumFileSystem: KaliumFileSystem, imageDataPath: Path): Pair<Int, Int>? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        kaliumFileSystem.source(imageDataPath).buffer().use { source ->
+            BitmapFactory.decodeStream(source.inputStream(), null, bounds)
+        }
+        val width = bounds.outWidth
+        val height = bounds.outHeight
+
+        if (width <= 0 || height <= 0) return null
+
+        val orientation = try {
+            kaliumFileSystem.source(imageDataPath).buffer().use { source ->
+                ExifInterface(source.inputStream())
+                    .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_UNDEFINED)
             }
+        } catch (_: IOException) {
+            ExifInterface.ORIENTATION_UNDEFINED
+        }
+        return when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90,
+            ExifInterface.ORIENTATION_ROTATE_270,
+            ExifInterface.ORIENTATION_TRANSPOSE,
+            ExifInterface.ORIENTATION_TRANSVERSE -> height to width
+            else -> width to height
         }
     }
 

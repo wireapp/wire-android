@@ -119,10 +119,6 @@ class SelfUserProfileViewModel @Inject constructor(
         val isEnabled = isProfileQRCodeEnabled()
         userProfileState = userProfileState.copy(showQrCode = isEnabled)
     }
-    suspend fun checkIfUserAbleToMigrateToTeamAccount() {
-        val canMigrate = canMigrateFromPersonalToTeam()
-        userProfileState = userProfileState.copy(isAbleToMigrateToTeamAccount = canMigrate)
-    }
     private suspend fun fetchIsReadOnlyAccount() {
         val isReadOnlyAccount = isReadOnlyAccount()
         userProfileState = userProfileState.copy(isReadOnlyAccount = isReadOnlyAccount)
@@ -167,8 +163,10 @@ class SelfUserProfileViewModel @Inject constructor(
                 )
             }
                 .distinctUntilChanged()
-                .collect { (selfUser, selfTeam, otherAccounts) ->
+                .collectLatest { (selfUser, selfTeam, otherAccounts) ->
                     with(selfUser) {
+                        // Membership can change before the team's details have been synchronized.
+                        val canMigrate = teamId == null && canMigrateFromPersonalToTeam()
                         // Load user avatar raw image data
                         completePicture?.let { updateUserAvatar(it) }
                         val teamUrl = getTeamUrl().takeIf { userType.isTeamAdmin() }
@@ -179,6 +177,7 @@ class SelfUserProfileViewModel @Inject constructor(
                             userName = handle.orEmpty(),
                             teamName = selfTeam?.name,
                             teamUrl = teamUrl,
+                            isAbleToMigrateToTeamAccount = canMigrate,
                             otherAccounts = otherAccounts,
                             avatarAsset = userProfileState.avatarAsset,
                             isAvatarLoading = false,

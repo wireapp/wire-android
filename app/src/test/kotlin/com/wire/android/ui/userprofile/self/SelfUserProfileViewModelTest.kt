@@ -18,20 +18,114 @@
 package com.wire.android.ui.userprofile.self
 
 import com.wire.android.config.CoroutineTestExtension
+import com.wire.android.framework.TestTeam
+import com.wire.android.framework.TestUser
+import com.wire.android.ui.legalhold.banner.LegalHoldUIState
+import com.wire.kalium.logic.data.team.Team
+import com.wire.kalium.logic.data.user.SelfUser
+import com.wire.kalium.logic.feature.legalhold.LegalHoldStateForSelfUser
 import io.mockk.coEvery
 import io.mockk.coVerify
-import com.wire.android.ui.legalhold.banner.LegalHoldUIState
-import com.wire.kalium.logic.feature.legalhold.LegalHoldStateForSelfUser
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @ExtendWith(CoroutineTestExtension::class)
 class SelfUserProfileViewModelTest {
+
+    @Test
+    fun `given open personal profile, when membership changes, then hide banner before team details arrive`() = runTest {
+        val personal = TestUser.SELF_USER.copy(teamId = null, completePicture = null)
+        val membership = MutableStateFlow<Pair<SelfUser, Team?>>(personal to null)
+        val (_, viewModel) = SelfUserProfileViewModelArrangement()
+            .also { coEvery { it.observeSelfUserWithTeam() } returns membership }
+            .withLegalHoldStatus(LegalHoldStateForSelfUser.Disabled)
+            .arrange()
+        runCurrent()
+        assertTrue(viewModel.userProfileState.isAbleToMigrateToTeamAccount)
+
+        val member = personal.copy(teamId = TestTeam.TEAM_ID)
+        membership.value = member to null
+        runCurrent()
+        assertFalse(viewModel.userProfileState.isAbleToMigrateToTeamAccount)
+        assertEquals(null, viewModel.userProfileState.teamName)
+
+        membership.value = member to TestTeam.TEAM
+        runCurrent()
+        assertFalse(viewModel.userProfileState.isAbleToMigrateToTeamAccount)
+        assertEquals(TestTeam.TEAM.name, viewModel.userProfileState.teamName)
+    }
+
+    @Test
+    fun `given personal account without migration support, then keep banner hidden`() = runTest {
+        val personal = TestUser.SELF_USER.copy(teamId = null, completePicture = null)
+        val (_, viewModel) = SelfUserProfileViewModelArrangement()
+            .also {
+                coEvery { it.observeSelfUserWithTeam() } returns flowOf(personal to null)
+                coEvery { it.canMigrateFromPersonalToTeam() } returns false
+            }
+            .withLegalHoldStatus(LegalHoldStateForSelfUser.Disabled)
+            .arrange()
+        runCurrent()
+        assertFalse(viewModel.userProfileState.isAbleToMigrateToTeamAccount)
+    }
+
+    @Test
+    fun `given existing membership without team details, then never show migration banner`() = runTest {
+        val (arrangement, viewModel) = SelfUserProfileViewModelArrangement()
+            .also {
+                coEvery { it.observeSelfUserWithTeam() } returns flowOf(TestUser.SELF_USER to null)
+            }
+            .withLegalHoldStatus(LegalHoldStateForSelfUser.Disabled)
+            .arrange()
+        runCurrent()
+        assertFalse(viewModel.userProfileState.isAbleToMigrateToTeamAccount)
+        coVerify(exactly = 0) { arrangement.canMigrateFromPersonalToTeam() }
+    }
+
+    @Test
+    fun `given pending personal eligibility check, when membership changes, then cancel stale result`() = runTest {
+        val personal = TestUser.SELF_USER.copy(teamId = null, completePicture = null)
+        val membership = MutableStateFlow<Pair<SelfUser, Team?>>(personal to null)
+        val pendingEligibility = CompletableDeferred<Boolean>()
+        val checkStarted = CompletableDeferred<Unit>()
+        var checkCancelled = false
+        val (_, viewModel) = SelfUserProfileViewModelArrangement()
+            .also {
+                coEvery { it.observeSelfUserWithTeam() } returns membership
+                coEvery { it.canMigrateFromPersonalToTeam() } coAnswers {
+                    checkStarted.complete(Unit)
+                    try {
+                        pendingEligibility.await()
+                    } finally {
+                        checkCancelled = true
+                    }
+                }
+            }
+            .withLegalHoldStatus(LegalHoldStateForSelfUser.Disabled)
+            .arrange()
+        runCurrent()
+        assertTrue(checkStarted.isCompleted)
+
+        membership.value = personal.copy(teamId = TestTeam.TEAM_ID) to TestTeam.TEAM
+        runCurrent()
+        assertTrue(checkCancelled)
+        assertFalse(viewModel.userProfileState.isAbleToMigrateToTeamAccount)
+        assertEquals(TestTeam.TEAM.name, viewModel.userProfileState.teamName)
+
+        pendingEligibility.complete(true)
+        runCurrent()
+        assertFalse(viewModel.userProfileState.isAbleToMigrateToTeamAccount)
+    }
 
     @Test
     fun `given create team notice is active, when opening profile, then remember it and mark it as read`() = runTest {

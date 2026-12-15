@@ -495,12 +495,11 @@ class MessagingTests : BaseUiTest() {
         }
     }
 
-    // Removed regression tag because "Pending messages" feature is enabled in alpha builds
     @Suppress("CyclomaticComplexMethod", "LongMethod")
-    @TestCaseId("TC-12537", "TC-12539")
-    @Category("RC", "messaging")
+    @TestCaseId("TC-12538", "TC-12537")
+    @Category("regression", "RC", "messaging")
     @Test
-    fun givenMessageWasNotSentDueToNetworkIssues_whenIRetryAfterNetworkIsRestored_thenMessageIsSent() {
+    fun givenDeviceIsOffline_whenISendAMessageAndReconnect_thenTheMessageIsSentAutomatically() {
         step("Given There is a team owner TeamOwner with team Messaging") {
             backendSetupHelper.createTeamOwnerByAlias(
                 "user1Name",
@@ -584,48 +583,64 @@ class MessagingTests : BaseUiTest() {
             }
         }
 
-        step("When I disable Wi-Fi on the device") {
+        step("And Member1 sends Ready to go offline. to the GoingOffline Conversation via Device1") {
+            testServiceHelper.userSendMessageToConversation(
+                "user2Name",
+                "Ready to go offline.",
+                "Device1",
+                "GoingOffline"
+            )
+        }
+
+        step("And TeamOwner sees Ready to go offline. in the GoingOffline Conversation") {
+            pages.conversationViewPage.assertReceivedMessageIsVisibleInCurrentConversation("Ready to go offline.")
+        }
+
+        // TC-12538: The Conversation shows the offline notice and keeps the message queued.
+        step("When TeamOwner disables Wi-Fi on the device") {
             wifiDisabledByTest = true
             pages.commonAppPage.disableWifi()
         }
 
-        step("And I send message Going offline is healthy from time to time.") {
+        step("Then TeamOwner sees the offline notice in the GoingOffline Conversation") {
+            pages.conversationViewPage.assertSystemMessageVisible(
+                "You are offline. Your messages will be sent once you are online again."
+            )
+        }
+
+        step("When TeamOwner sends message Going offline is healthy from time to time. while offline") {
             pages.conversationViewPage.apply {
                 typeMessageInInputField("Going offline is healthy from time to time.")
                 clickSendButton()
             }
         }
 
-        step("Then I see the connectivity error with Retry and Cancel buttons") {
+        step("Then Wire posts the Waiting for connection notification") {
+            pages.notificationsPage.assertWaitingForConnectionNotificationPosted()
+        }
+
+        step("And any Waiting for connection pop-up clears from the Conversation") {
+            pages.notificationsPage.waitUntilWaitingForConnectionPopUpDisappears()
+        }
+
+        step("And the outgoing message is visible in the Conversation while the device is offline") {
             pages.conversationViewPage.apply {
-                assertSentMessageIsVisibleInCurrentConversation(
-                    "Message could not be sent due to connectivity issues."
-                )
-                assertRetryButtonVisible()
-                assertCancelButtonVisible()
+                assertOutgoingTextMessageVisible("Going offline is healthy from time to time.")
+                assertSystemMessageVisible("You are offline. Your messages will be sent once you are online again.")
             }
         }
 
-        // TC-4456 - I want to see the retry button again when the message still cannot be sent due to network issues.
-        step("When I retry sending the message while offline") {
-            pages.conversationViewPage.tapRetryButton()
+        // TC-12537: The queued message reaches Member1 automatically when connectivity returns.
+        step("When TeamOwner enables Wi-Fi on the device") {
+            pages.commonAppPage.enableWifi()
         }
 
-        step("Then I still see the connectivity error with Retry and Cancel buttons") {
-            pages.conversationViewPage.apply {
-                assertSentMessageIsVisibleInCurrentConversation(
-                    "Message could not be sent due to connectivity issues."
-                )
-                assertRetryButtonVisible()
-                assertCancelButtonVisible()
-            }
+        step("Then Wire posts the Sending messages notification") {
+            pages.notificationsPage.assertSendingMessagesNotificationPosted()
         }
 
-        step("When I enable Wi-Fi and wait until it is connected again") {
-            pages.commonAppPage.apply {
-                enableWifi()
-                waitUntilWifiIsEnabled()
-            }
+        step("And TeamOwner waits for Wi-Fi and the Conversation to reconnect") {
+            pages.commonAppPage.waitUntilWifiIsEnabled()
             pages.conversationListPage.apply {
                 waitUntilWaitingForNetworkIsInvisible()
                 waitUntilDecryptingMessagesBannerIsInvisible()
@@ -633,177 +648,19 @@ class MessagingTests : BaseUiTest() {
             wifiDisabledByTest = false
         }
 
-        step("And I retry sending the message") {
-            pages.conversationViewPage.tapRetryButton()
-        }
-
-        step("Then I see the message is sent and the connectivity error is no longer visible") {
-            pages.conversationViewPage.apply {
-                assertSentMessageIsVisibleInCurrentConversation("Going offline is healthy from time to time.")
-                assertMessageNotVisible("Message could not be sent due to connectivity issues.")
-            }
-        }
-        step("When User Member1 sends message Welcome back online. to group conversation GoingOffline via Device1") {
-            testServiceHelper.userSendMessageToConversation(
-                "user2Name",
-                "Welcome back online.",
-                "Device1",
-                "GoingOffline"
-            )
-        }
-
-        step("Then I see message Welcome back online. in current conversation") {
-            pages.conversationViewPage.assertReceivedMessageIsVisibleInCurrentConversation("Welcome back online.")
-        }
-    }
-
-    // Removed regression tag because "Pending messages" feature is enabled in alpha builds
-    @Suppress("CyclomaticComplexMethod", "LongMethod")
-    @TestCaseId("TC-12538")
-    @Category("RC", "messaging")
-    @Test
-    fun givenMessageWasNotSentDueToNetworkIssues_whenICancelResending_thenMessageIsRemoved() {
-        step("Given There is a team owner TeamOwner with team Messaging") {
-            backendSetupHelper.createTeamOwnerByAlias(
-                "user1Name",
-                "Messaging",
-                "en_US",
-                true,
-                backendClient,
-                context
-            )
-            backendSetupHelper.userConfiguresMLSForTeam("user1Name", "Messaging", backendClient)
-        }
-
-        step("And User TeamOwner adds Member1 to team Messaging with role Member") {
-            backendSetupHelper.userXAddsUsersToTeam(
-                "user1Name",
-                "user2Name",
-                "Messaging",
-                TeamRoles.Member,
-                backendClient,
-                context,
-                true
-            )
-        }
-
-        step("And MLS devices are registered for all participants") {
-            testServiceHelper.apply {
-                addDevice("user1Name", null, "Device1")
-                addDevice("user2Name", null, "Device1")
-            }
-        }
-
-        step("And User TeamOwner creates MLS group conversation GoingOffline with Member1 in team Messaging") {
-            testServiceHelper.userCreatesMLSGroupConversation(
-                ownerAlias = "user1Name",
-                participantAliases = "user2Name",
+        step("Then Member1 receives the queued message in the GoingOffline Conversation") {
+            testServiceHelper.assertMessageReceivedInGroupConversation(
+                receiverAlias = "user2Name",
+                deviceName = "Device1",
                 conversationName = "GoingOffline",
-                deviceName = "Device1"
+                message = "Going offline is healthy from time to time."
             )
         }
 
-        step("And User TeamOwner is me") {
-            teamOwner = clientUserManager.findUserByNameOrNameAlias("user1Name")
-            member1 = clientUserManager.findUserByNameOrNameAlias("user2Name")
-            clientUserManager.setSelfUser(teamOwner)
-        }
-
-        step("And I see email verification Welcome Page") {
-            pages.registrationPage.assertEmailWelcomePage()
-        }
-
-        step("And I open staging backend deep link") {
-            pages.loginPage.apply {
-                clickStagingDeepLink()
-                clickProceedButtonOnDeeplinkOverlay()
-                clickContinueButtonOnBackendConfigSuccess()
-            }
-        }
-
-        step("And I enter a valid email and password to sign in") {
-            pages.loginPage.apply {
-                enterTeamOwnerLoggingEmail(teamOwner.email ?: "")
-                clickLoginButton()
-                assertUserLoginScreenVisible()
-                enterTeamOwnerLoggingPassword(teamOwner.password ?: "")
-                clickLoginButton()
-            }
-        }
-
-        step("And I wait until I am fully logged in and decline share data alert") {
-            pages.registrationPage.apply {
-                waitUntilLoginFlowIsCompleted()
-                clickAllowNotificationButton()
-                clickDeclineShareDataAlert()
-            }
-        }
-
-        step("And I see and open group conversation GoingOffline") {
-            pages.conversationListPage.apply {
-                assertGroupConversationVisible("GoingOffline")
-                tapConversationNameInConversationList("GoingOffline")
-            }
-        }
-
-        step("When I disable Wi-Fi on the device") {
-            wifiDisabledByTest = true
-            pages.commonAppPage.disableWifi()
-        }
-
-        step("And I send message Going offline is healthy from time to time.") {
-            pages.conversationViewPage.apply {
-                typeMessageInInputField("Going offline is healthy from time to time.")
-                clickSendButton()
-            }
-        }
-
-        step("Then I see the connectivity error with Retry and Cancel buttons") {
-            pages.conversationViewPage.apply {
-                assertSentMessageIsVisibleInCurrentConversation(
-                    "Message could not be sent due to connectivity issues."
-                )
-                assertRetryButtonVisible()
-                assertCancelButtonVisible()
-            }
-        }
-
-        step("When I enable Wi-Fi and wait until it is connected again") {
-            pages.commonAppPage.apply {
-                enableWifi()
-                waitUntilWifiIsEnabled()
-            }
-            pages.conversationListPage.apply {
-                waitUntilWaitingForNetworkIsInvisible()
-                waitUntilDecryptingMessagesBannerIsInvisible()
-            }
-            wifiDisabledByTest = false
-        }
-
-        step("And I cancel resending the message and tap Delete for Me") {
-            pages.conversationViewPage.apply {
-                tapCancelButton()
-                tapDeleteForMeButton()
-            }
-        }
-
-        step("Then I do not see the message or connectivity error") {
-            pages.conversationViewPage.apply {
-                assertTextMessageNotVisibleInCurrentConversation("Going offline is healthy from time to time.")
-                assertMessageNotVisible("Message could not be sent due to connectivity issues.")
-            }
-        }
-        step("When User Member1 sends message Welcome back online! to group conversation GoingOffline via Device1") {
-            testServiceHelper.userSendMessageToConversation(
-                "user2Name",
-                "Welcome back online!",
-                "Device1",
-                "GoingOffline"
+        step("And TeamOwner no longer sees the offline notice in the Conversation") {
+            pages.conversationViewPage.assertSystemMessageNotVisible(
+                "You are offline. Your messages will be sent once you are online again."
             )
-        }
-
-        step("Then I see message Welcome back online! in current conversation") {
-            pages.conversationViewPage.assertReceivedMessageIsVisibleInCurrentConversation("Welcome back online!")
         }
     }
 }

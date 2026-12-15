@@ -1083,6 +1083,15 @@
     <string name="notification_offline_download_waiting_for_network_text">Warten auf Verbindung · %1$d von %2$d offline verfügbar</string>
     <string name="notification_offline_download_action_cancel">Abbrechen</string>
     <string name="notification_offline_download_complete_title">Verfügbar für Offline-Nutzung</string>
+    <plurals name="notification_offline_download_complete_text">
+        <item quantity="one">%1$d Datei für Offline-Nutzung verfügbar</item>
+        <item quantity="other">%1$d Dateien für Offline-Nutzung verfügbar</item>
+    </plurals>
+    <string name="notification_offline_download_partial_title">%1$d von %2$d Dateien offline verfügbar</string>
+    <plurals name="notification_offline_download_failed_text">
+        <item quantity="one">%1$d Datei konnte nicht für Offline-Nutzung gespeichert werden</item>
+        <item quantity="other">%1$d Dateien konnten nicht für Offline-Nutzung gespeichert werden</item>
+    </plurals>
     <string name="notification_offline_download_no_storage_title">Nicht genügend Speicherplatz</string>
     <!-- Calling-->
     <string name="calling_constant_bit_rate_indication">Konstante Bitrate</string>
@@ -1906,6 +1915,13 @@ registriert. Bitte versuchen Sie es mit einer anderen.</string>
     </plurals>
     <string name="startup_account_limit_logout">Von diesem Konto abmelden</string>
     <string name="startup_account_limit_later">Später</string>
+    <string name="join_meeting_title">Meeting beitreten</string>
+    <string name="join_meeting_password_title">Passwort für Meeting eingeben</string>
+    <string name="join_meeting_password_label">Meeting-Passwort</string>
+    <string name="join_meeting_learn_more">Erfahren Sie mehr über Gäste-Links</string>
+    <string name="join_meeting_not_found_title">Meeting nicht gefunden</string>
+    <string name="join_meeting_not_found_description">Dieser Meeting-Link ist abgelaufen oder ist nicht mehr gültig.</string>
+    <string name="join_meeting_unavailable_title">Meeting-Link nicht verfügbar</string>
     <string name="message_written_at_time">Geschrieben %1$s</string>
     <string name="message_written_at_date_and_time">Geschrieben %1$s, %2$s</string>
 </resources>

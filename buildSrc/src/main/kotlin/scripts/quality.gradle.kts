@@ -32,9 +32,10 @@ dependencies {
     detekt("io.gitlab.arturbosch.detekt:detekt-cli:$detektVersion")
     detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:$detektVersion")
     detektPlugins("io.gitlab.arturbosch.detekt:detekt-rules-libraries:$detektVersion")
-    detektPlugins("com.wire:detekt-rules:20260505-151545") {
-        isChanging = true
-    }
+    // Both resolve to included builds. Never add `com.wire:detekt-rules` back: it ships the same
+    // `com.wire.detekt.WireRuleSetProvider` as Kalium's rules, so only one of them would load.
+    detektPlugins("com.wire.kalium:detekt-rules")
+    detektPlugins("com.wire.android:wire-android-detekt-rules")
 }
 
 // Detekt Configuration
@@ -50,7 +51,7 @@ val detektAll by tasks.registering(Detekt::class) {
     config.setFrom("$rootDir/config/detekt/detekt.yml")
 
     include("**/*.kt")
-    exclude("**/*.kts", "**/build/**", "/buildSrc", "/kalium", "/template")
+    exclude("**/*.kts", "**/build/**", "/buildSrc", "/kalium", "/detekt-rules", "/template")
 
     baseline.set(file("$rootDir/config/detekt/baseline.xml"))
 
@@ -76,7 +77,7 @@ tasks.withType(DetektCreateBaselineTask::class) {
     baseline.set(file("$rootDir/config/detekt/baseline.xml"))
 
     include("**/*.kt")
-    exclude("**/*.kts", "**/build/**", "/buildSrc", "/kalium", "/template")
+    exclude("**/*.kts", "**/build/**", "/buildSrc", "/kalium", "/detekt-rules", "/template")
 }
 
 tasks.register("staticCodeAnalysis") {

@@ -38,7 +38,7 @@ Start a new session after you pull, so the skill appears in the list. `<ver>` is
 4. `tag <ver> prod <tip-sha>`. The tag push publishes the GitHub release, which starts `Production`. Play holds the build under Managed publishing.
 5. `tag-kalium <ver> prod`.
 6. Wait for `Production` to succeed.
-7. `regression <ver>` dispatches the QA prod regression.
+7. `regression <ver>` dispatches the QA prod regression when the Production run's `Start production regression` job did not.
 
 ## Run the script directly
 

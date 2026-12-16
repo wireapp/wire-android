@@ -165,7 +165,6 @@ class SelfUserProfileViewModel @Inject constructor(
                 .distinctUntilChanged()
                 .collectLatest { (selfUser, selfTeam, otherAccounts) ->
                     with(selfUser) {
-                        // Membership can change before the team's details have been synchronized.
                         val canMigrate = teamId == null && canMigrateFromPersonalToTeam()
                         // Load user avatar raw image data
                         completePicture?.let { updateUserAvatar(it) }

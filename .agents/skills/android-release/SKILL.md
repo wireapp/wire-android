@@ -1,6 +1,6 @@
 ---
 name: android-release
-description: Release Wire Android from a release/cycle branch. Beta path cuts the cycle branches, tags betas and Kalium, drafts the changelog and bumps develop. Production path lands the copywriters' release notes, tags the production build and Kalium, and starts the QA prod regression.
+description: Release Wire Android from a release/cycle branch. Beta path cuts the cycle branches, tags betas and Kalium, drafts the changelog and bumps develop. Production path lands the copywriters' release notes, tags the production build and Kalium, and checks the QA prod regression that CI starts.
 disable-model-invocation: true
 ---
 
@@ -42,7 +42,7 @@ $rel help
 | `prod-check <ver>` | read-only | P1, P3 |
 | `notes <ver> <en-file> <de-file>` | local | P2 |
 | `tag <ver> prod <tip-sha>` | **outward**, starts Production | P4 |
-| `regression <ver>` | **outward**, dispatches QA | P5 |
+| `regression <ver>` | **outward**, dispatches QA | P5, only when CI did not start it |
 
 An outward command, `worktree`, `bump-kalium` and `cleanup` check every guard, prints `PLAN: ...` and stops. It writes only when `--yes` is the **last** argument. So: run it without `--yes`, show the user the plan, wait for an explicit yes, then repeat it with `--yes`. A refusal (`error: ...`) means a guard failed. Report it. Do not look for a way around it.
 
@@ -188,7 +188,7 @@ gh release view v<ver>
 ```
 Report the result of each job. If `Production` fails, use **Re-run failed jobs**. A full re-run builds a new version code and leaves a second APK on the release. Never move or re-push `v<ver>`.
 
-**P5. Start the regression.** When `Production` succeeds, run `regression <ver>`. It reads the build number from the APK on the `v<ver>` release, for example `52601` in `com.wire.android-v4.38.1-52601-prod-compatrelease.apk`, and shows the dispatch plan for `QA Android Prod Regression RC` with `flavor=production`. Repeat with `--yes` after approval. Report the run link. The release log picks up the run by itself.
+**P5. Check the regression.** The `Production` run starts `QA Android Prod Regression RC` by itself, in its `Start production regression` job, on the APK it deployed. When `Production` succeeds, check that job and report the regression run link. The release log picks up the run by itself. Run `regression <ver>` only when that job failed, for example with "No build evidence names a com.wire APK". It reads the build number from the APK on the `v<ver>` release, for example `52601` in `com.wire.android-v4.38.1-52601-prod-compatrelease.apk`, and shows the dispatch plan for `QA Android Prod Regression RC` with `flavor=production`. Repeat with `--yes` after approval.
 
 After this the release continues outside the skill: QA's verdict, the Play Console publish and rollout, the GitHub "Latest" flag and the Jira release status.
 

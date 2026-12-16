@@ -237,6 +237,20 @@
     <string name="dialog_expiration_time_title">Ablaufzeit</string>
     <string name="invalid_expiration_date">Ablaufdatum liegt in der Vergangenheit</string>
     <string name="link_expired">Link abgelaufen am: %1$s, um %2$s</string>
+    <string name="details_label">Details</string>
+    <string name="details_top_appbar_title">Details</string>
+    <string name="details_name_label">Name</string>
+    <string name="details_type_label">Typ</string>
+    <string name="details_type_folder">Ordner</string>
+    <string name="details_size_label">Größe</string>
+    <string name="details_location_label">Standort</string>
+    <string name="details_owner_label">Besitzer</string>
+    <string name="details_conversation_label">Unterhaltung</string>
+    <string name="details_modified_label">Geändert</string>
+    <string name="details_tags_label">Tags</string>
+    <string name="details_public_link_label">Öffentlicher Link</string>
+    <string name="details_shared_publicly">Öffentlich geteilt</string>
+    <string name="details_not_shared_publicly">Nicht öffentlich geteilt</string>
     <string name="version_history_top_appbar_title">Versionsverlauf</string>
     <string name="version_history_current_label_for_title">Aktuell</string>
     <string name="restore_version_bottom_sheet_item_label">Version wiederherstellen</string>
@@ -379,4 +393,7 @@
     <string name="cells_empty_recycle_bin_failure_title">Papierkorb nicht geleert</string>
     <string name="cells_bulk_offline_confirmation_button">Herunterladen</string>
     <string name="cells_bulk_offline_not_enough_storage_title">Nicht genügend Speicherplatz</string>
+    <string name="cells_bulk_remove_offline_confirmation_button">Entfernen</string>
+    <string name="cells_offline_files_label">Offline-Dateien</string>
+    <string name="cells_show_all_files_content_description">Alle Dateien anzeigen</string>
 </resources>

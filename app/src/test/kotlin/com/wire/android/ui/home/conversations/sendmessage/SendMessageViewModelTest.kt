@@ -357,6 +357,22 @@ class SendMessageViewModelTest {
         }
 
     @Test
+    fun `given unreadable image dimensions, shows an error without scheduling the send`() = runTest {
+        val attachment = AssetBundle("key", "image/jpeg", "invalid.jpg".toPath(), 1L, "invalid.jpg", AttachmentType.IMAGE)
+        val (arrangement, viewModel) = SendMessageViewModelArrangement()
+            .withSuccessfulViewModelInit(imageDimensions = null)
+            .withStoredAsset(attachment.dataPath, byteArrayOf(0))
+            .arrange()
+
+        viewModel.infoMessage.test {
+            viewModel.sendAttachment(attachment, conversationId)
+
+            assertEquals(ConversationSnackbarMessages.ErrorSendingImage, awaitItem())
+            coVerify(exactly = 0) { arrangement.sendAssetMessage(any()) }
+        }
+    }
+
+    @Test
     fun `given the user picks a null attachment, when invoking sendAttachmentMessage, no use case gets called`() =
         runTest {
             // Given

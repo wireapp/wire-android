@@ -16,7 +16,11 @@ The app adds its own log writers and decides where logs go. It needs to say whic
 
 The app follows Kalium's [log data policy](https://github.com/wireapp/kalium/blob/develop/docs/adr/0020-log-data-policy.md). A change to the table goes through the Kalium ADR.
 
-App code logs through `AppLogger`, which feeds the same writers as Kalium's `CoreLogger`. Logging is on by default on `dev`, `alpha` and `beta` builds (`logging_enabled` in `default.json`) and off on `prod` and `fdroid` until the user turns it on. These are the sinks:
+App code logs through `AppLogger`, which feeds the same writers as Kalium's `CoreLogger`. Logging is on by default on `dev`, `alpha` and `beta` builds (`logging_enabled` in `default.json`) and off on `prod` and `fdroid` until the user turns it on.
+
+`alpha` (`com.wire.internal`) and `beta` (`com.wire.android.internal`) are internal builds that Wire staff use. They talk to the production backend with real accounts. They may log and send to DataDog, and the log content still follows the policy. `dev` is the developer build, and its default backend is the staging backend. `prod` and `fdroid` are the public builds.
+
+These are the sinks:
 
 | Sink | What it is | When it runs | Owner |
 | --- | --- | --- | --- |
@@ -34,12 +38,12 @@ Every log writer receives the same message, so the producer must apply the polic
 
 Reviews and lint rules for app code point at one table in Kalium. The sink list shows where a leak ends up and who to ask.
 
-`alpha` and `beta` builds use the production backend, so their DataDog logs hold the same kind of data as prod logs. They follow the policy now because Kalium does not know the build type.
+`alpha` and `beta` are internal builds on the production backend, and they may log and send to DataDog. Their log content follows the same policy as every other build. Kalium does not know the build type, so nothing relaxes the policy for them.
 
 The log tag breaks the policy today. Kalium builds it from the full user ID and client ID, which the policy allows only as a 7-character hint. The domain in the tag is fine. Every log writer receives the tag. The rolling files and the support ZIP write it out, and `DataDogLogger` also sends `userId` and `clientId` as attributes. This needs a follow-up change in Kalium and in `DataDogLogger`.
 
 DataDog is attached once, at startup. Turning logging on later does not add it, and turning logging off leaves it attached until the app restarts. This needs a follow-up change so the toggle takes effect at once.
 
-RUM tracks activities with `trackExtras = true`, so it sends `Intent` extras to DataDog on internal builds even with logging off. An extra that carries an ID or other user data reaches DataDog without passing through the policy.
+RUM tracks activities with `trackExtras = true`, so it sends `Intent` extras to DataDog on `dev`, `alpha` and `beta` builds even with logging off. An extra that carries an ID or other user data reaches DataDog without passing through the policy.
 
 Logs already on devices and in support bundles, written before the policy, are not rewritten. Whether to change how retained logs and exports work is a later decision. ADR 0015 stays in force until then.

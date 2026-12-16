@@ -8,13 +8,13 @@ Proposed
 
 ## Context
 
-What a log may contain was never written down. Kalium writes most of the logs and owns the shared logger, so it records the policy in [ADR 0018](https://github.com/wireapp/kalium/blob/develop/docs/adr/0018-log-data-policy.md). It sets the rules for credentials, IDs, hosts and domains, URL paths and query values, exception messages and content. Hosts, domains and URL paths are logged in clear. Only IDs, credentials and content are hidden.
+What a log may contain was never written down. Kalium writes most of the logs and owns the shared logger, so it records the policy in [ADR 0020](https://github.com/wireapp/kalium/blob/develop/docs/adr/0020-log-data-policy.md). It sets the rules for credentials, IDs, hosts and domains, URL paths and query values, exception messages and content. Hosts, domains and URL paths are logged in clear. Only IDs, credentials and content are hidden.
 
 The app adds its own log writers and decides where logs go. It needs to say which sinks exist, who owns each one, and how they follow the policy.
 
 ## Decision
 
-The app follows Kalium's [log data policy](https://github.com/wireapp/kalium/blob/develop/docs/adr/0018-log-data-policy.md). A change to the table goes through the Kalium ADR.
+The app follows Kalium's [log data policy](https://github.com/wireapp/kalium/blob/develop/docs/adr/0020-log-data-policy.md). A change to the table goes through the Kalium ADR.
 
 App code logs through `AppLogger`, which feeds the same writers as Kalium's `CoreLogger`. Logging is on by default on `dev`, `alpha` and `beta` builds (`logging_enabled` in `default.json`) and off on `prod` and `fdroid` until the user turns it on. These are the sinks:
 

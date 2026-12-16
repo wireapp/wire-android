@@ -1015,12 +1015,8 @@ class ConferenceCallingRestrictionTests : BaseCallUiTest() {
             }
         }
 
-        step("And I wait for 5 seconds") {
-            UiWaitUtils.waitFor(5.seconds)
-        }
-
-        step("Then I see a QR code with Member1Email in video stream") {
-            pages.callingPage.iSeeQrCodeContaining(member1.email ?: "")
+        step("Then I enlarge the video tile and verify the QR code contains Member1's email") {
+            pages.callingPage.iSeeQrCodeInActiveVideoTile(member1.email.orEmpty())
         }
 
         step("And Member1 stops calling ConferenceCall") {

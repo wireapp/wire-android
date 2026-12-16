@@ -31,6 +31,18 @@ data class SSOPage(private val device: UiDevice) {
     private val keycloakUsernameLabel = UiSelectorParams(text = "Username or email")
     private val keycloakPasswordLabel = UiSelectorParams(text = "Password")
     private val keycloakSignInButton = UiSelectorParams(text = "Sign In")
+    private val teamSettingsChangedTitle = UiSelectorParams(text = "Team Settings Changed")
+    private val setAppLockTitle = UiSelectorParams(text = "Set app lock passcode")
+    private val conversationListTitle = UiSelectorParams(text = "Conversations")
+
+    fun assertReturnsToWireWithoutCredentialPrompt(): SSOPage {
+        val screen = UiWaitUtils.waitFirstVisibleSelector(
+            selectors = listOf(keycloakUsernameLabel, teamSettingsChangedTitle, setAppLockTitle, conversationListTitle),
+            timeout = UiWaitUtils.VERY_LONG_TIMEOUT
+        ) ?: throw AssertionError("Neither the Keycloak credential prompt nor a post-login Wire screen appeared")
+        assertTrue("Keycloak requested credentials during app-lock recovery", screen != keycloakUsernameLabel)
+        return this
+    }
 
     fun enterKeycloakEmail(email: String): SSOPage {
         val usernameField = inputFieldBelow(keycloakUsernameLabel, "Keycloak username field")

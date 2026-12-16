@@ -9,6 +9,8 @@ WORK_PROFILE_ID = $(shell echo "$(WORK_PROFILE)" | awk -F'[:{}]' '{print $$2}')
 lint:
 	$(GRADLE) lint --no-daemon --no-configuration-cache -Pskip.aboutlibraries=true
 
+# After a rule changes in detekt-rules/ or kalium/detekt-rules/ (including a Kalium bump),
+# run ./gradlew --stop first. A running Gradle daemon keeps the rule classes it already loaded.
 style:
 	$(GRADLE) detektAll
 

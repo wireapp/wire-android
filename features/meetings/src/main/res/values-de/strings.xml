@@ -144,5 +144,6 @@
     <string name="meeting_link_refresh_failed">Neuer Link konnte nicht erstellt werden. Versuchen Sie es erneut.</string>
     <string name="meeting_link_refresh_failed_title">Es konnte kein neuer Link erstellt werden</string>
     <string name="meetings_retry">Wiederholen</string>
+    <string name="delete_meeting_failure_title">Meeting konnte nicht gelöscht werden</string>
     <string name="delete_meeting_cleanup_failure_title">Meeting gelöscht</string>
 </resources>

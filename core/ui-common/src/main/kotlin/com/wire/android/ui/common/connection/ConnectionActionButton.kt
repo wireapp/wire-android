@@ -86,7 +86,7 @@ fun ConnectionActionButton(
     }
     UnblockUserDialogContent(
         dialogState = unblockUserDialogState,
-        onUnblock = { viewModel.onUnblockUser() },
+        onUnblock = { viewModel.onUnblockUser(fullName.ifBlank { userName }) },
     )
 
     UnableStartConversationDialogContent(dialogState = unableStartConversationDialogState)

@@ -66,7 +66,7 @@ class SelfUserProfileViewModelTest {
     }
 
     @Test
-    fun `given personal account without migration support, then keep banner hidden`() = runTest {
+    fun `given personal account without team migration support, then keep banner hidden`() = runTest {
         val personal = TestUser.SELF_USER.copy(teamId = null, completePicture = null)
         val (_, viewModel) = SelfUserProfileViewModelArrangement()
             .also {
@@ -93,7 +93,7 @@ class SelfUserProfileViewModelTest {
     }
 
     @Test
-    fun `given pending personal eligibility check, when membership changes, then cancel stale result`() = runTest {
+    fun `given pending team migration eligibility check, when membership changes, then cancel stale result`() = runTest {
         val personal = TestUser.SELF_USER.copy(teamId = null, completePicture = null)
         val membership = MutableStateFlow<Pair<SelfUser, Team?>>(personal to null)
         val pendingEligibility = CompletableDeferred<Boolean>()

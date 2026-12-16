@@ -18,12 +18,15 @@
 package com.wire.android.ui.home.conversations.usecase
 
 import android.net.Uri
+import com.wire.android.datastore.GlobalDataStore
 import com.wire.android.ui.home.conversations.model.AssetBundle
 import com.wire.android.util.FileManager
+import com.wire.android.util.ImageQuality
 import com.wire.android.util.dispatchers.DispatcherProvider
 import com.wire.kalium.logic.data.asset.AttachmentType
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.feature.asset.GetAssetSizeLimitUseCase
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import dev.zacsweers.metro.Inject
@@ -32,7 +35,8 @@ class HandleUriAssetUseCase @Inject constructor(
     private val getAssetSizeLimit: GetAssetSizeLimitUseCase,
     private val fileManager: FileManager,
     private val kaliumFileSystem: KaliumFileSystem,
-    private val dispatchers: DispatcherProvider
+    private val dispatchers: DispatcherProvider,
+    private val globalDataStore: GlobalDataStore,
 ) {
 
     suspend fun invoke(
@@ -41,6 +45,7 @@ class HandleUriAssetUseCase @Inject constructor(
         specifiedMimeType: String? = null, // specify a particular mimetype, otherwise it will be taken from the uri / file extension
         audioWavesMask: List<Int>? = null,
         keepOversizedCopy: Boolean = false, // for callers that still use the file of a too large asset, e.g. Cells uploads
+        imageQuality: ImageQuality? = null, // null means the quality chosen by the user in the settings
     ): Result = withContext(dispatchers.io()) {
         if (!isValidUriSchema(uri)) {
             return@withContext Result.Failure.Unknown
@@ -52,6 +57,7 @@ class HandleUriAssetUseCase @Inject constructor(
             assetDestinationPath = tempAssetPath,
             specifiedMimeType = specifiedMimeType,
             audioWavesMask = audioWavesMask,
+            imageQuality = imageQuality ?: globalDataStore.defaultImageQuality(),
         )
         if (assetBundle != null) {
             // The max limit for sending assets changes between user and asset types.
@@ -95,6 +101,9 @@ class HandleUriAssetUseCase @Inject constructor(
             false
         }
     }
+
+    private suspend fun GlobalDataStore.defaultImageQuality(): ImageQuality =
+        if (sendImagesInOriginalQualityFlow().first()) ImageQuality.ORIGINAL else ImageQuality.REDUCED
 
     companion object {
         private const val sizeOf1MB = 1024 * 1024

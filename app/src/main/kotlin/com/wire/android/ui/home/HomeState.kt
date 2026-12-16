@@ -25,6 +25,7 @@ data class HomeState(
     val userAvatarData: UserAvatarData = UserAvatarData(null),
     val shouldDisplayLegalHoldIndicator: Boolean = false,
     val shouldShowCreateTeamUnreadIndicator: Boolean = false,
+    val shouldShowImageQualityHint: Boolean = false,
 )
 
 sealed class HomeRequirement {

@@ -18,6 +18,7 @@
 package com.wire.android.ui.home.conversations.media.preview
 
 import com.wire.android.ui.sharing.ImportedMediaAsset
+import com.wire.android.util.ImageQuality
 import com.wire.kalium.logic.data.id.ConversationId
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
@@ -27,5 +28,8 @@ data class ImagesPreviewState(
     val conversationName: String,
     val assetBundleList: PersistentList<ImportedMediaAsset> = persistentListOf(),
     val selectedIndex: Int = 0,
-    val isLoading: Boolean = false
+    val isLoading: Boolean = false,
+    val isChangingQuality: Boolean = false,
+    val imageQuality: ImageQuality = ImageQuality.REDUCED,
+    val isQualitySelectorEnabled: Boolean = false,
 )

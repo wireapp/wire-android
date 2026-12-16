@@ -28,12 +28,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
@@ -41,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.wire.android.ui.common.R
+import com.wire.android.ui.common.NewFeatureDot
 import com.wire.android.ui.common.dimensions
 
 /**
@@ -53,6 +56,7 @@ fun NavigationIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     animateIconChange: Boolean = false,
+    showIndicator: Boolean = false,
 ) {
     val description = stringResource(iconType.contentDescription)
     IconButton(
@@ -61,29 +65,34 @@ fun NavigationIconButton(
             .size(dimensions().spacing48x)
             .semantics { contentDescription = description }
     ) {
-        if (animateIconChange) {
-            AnimatedContent(
-                targetState = iconType.icon,
-                transitionSpec = {
-                    (fadeIn() + scaleIn(initialScale = ICON_CHANGE_SCALE))
-                        .togetherWith(fadeOut() + scaleOut(targetScale = ICON_CHANGE_SCALE))
-                },
-                label = "NavigationIcon",
-            ) { icon ->
-                val rotation by transition.animateFloat(label = "NavigationIconRotation") { state ->
-                    if (state == EnterExitState.Visible) 0f else ICON_CHANGE_ROTATION_DEGREES
+        Box(contentAlignment = Alignment.Center) {
+            if (animateIconChange) {
+                AnimatedContent(
+                    targetState = iconType.icon,
+                    transitionSpec = {
+                        (fadeIn() + scaleIn(initialScale = ICON_CHANGE_SCALE))
+                            .togetherWith(fadeOut() + scaleOut(targetScale = ICON_CHANGE_SCALE))
+                    },
+                    label = "NavigationIcon",
+                ) { icon ->
+                    val rotation by transition.animateFloat(label = "NavigationIconRotation") { state ->
+                        if (state == EnterExitState.Visible) 0f else ICON_CHANGE_ROTATION_DEGREES
+                    }
+                    Icon(
+                        painter = painterResource(icon),
+                        contentDescription = null,
+                        modifier = Modifier.graphicsLayer { rotationZ = rotation },
+                    )
                 }
+            } else {
                 Icon(
-                    painter = painterResource(icon),
+                    painter = painterResource(iconType.icon),
                     contentDescription = null,
-                    modifier = Modifier.graphicsLayer { rotationZ = rotation },
                 )
             }
-        } else {
-            Icon(
-                painter = painterResource(iconType.icon),
-                contentDescription = null,
-            )
+            if (showIndicator) {
+                NewFeatureDot(modifier = Modifier.align(Alignment.TopEnd))
+            }
         }
     }
 }

@@ -37,6 +37,7 @@ import com.wire.android.util.resampleImageAndCopyToTempPath
 import com.wire.android.util.toByteArray
 import com.wire.android.util.ui.UIText
 import com.wire.kalium.common.error.NetworkFailure
+import com.wire.kalium.logic.data.asset.ImageSizeClass
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
 import com.wire.kalium.logic.data.user.UserId
@@ -113,7 +114,7 @@ class AvatarPickerViewModel @Inject constructor(
         originalAvatarUri.resampleImageAndCopyToTempPath(
             context = appContext,
             tempCachePath = avatarPath,
-            sizeClass = ImageUtil.ImageSizeClass.Small,
+            sizeClass = ImageSizeClass.Small,
             shouldRemoveMetadata = true
         )
     }

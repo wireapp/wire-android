@@ -141,6 +141,7 @@ class FileManager @Inject constructor(@ApplicationContext private val context: C
         assetDestinationPath: Path,
         specifiedMimeType: String? = null, // specify a particular mimetype, otherwise it will be taken from the uri / file extension
         audioWavesMask: List<Int>? = null,
+        imageQuality: ImageQuality = ImageQuality.REDUCED,
         dispatcher: DispatcherProvider = DefaultDispatcherProvider(),
     ): AssetBundle? = withContext(dispatcher.io()) {
         try {
@@ -153,9 +154,10 @@ class FileManager @Inject constructor(@ApplicationContext private val context: C
                 .getMimeType(context)
                 .orDefault(DEFAULT_FILE_MIME_TYPE)
             val attachmentType = AttachmentType.fromMimeTypeString(mimeType)
-            val assetSize = if (attachmentType == AttachmentType.IMAGE) {
+            val assetSize = if (attachmentType == AttachmentType.IMAGE && imageQuality == ImageQuality.REDUCED) {
                 attachmentUri.resampleImageAndCopyToTempPath(context, assetDestinationPath)
             } else {
+                // Original quality images are copied untouched, like any other file.
                 // TODO: We should add also a video resampling logic soon, that way we could drastically reduce as well the number
                 //  of video assets hitting the max limit.
                 copyToPath(attachmentUri, assetDestinationPath)
@@ -169,6 +171,9 @@ class FileManager @Inject constructor(@ApplicationContext private val context: C
             null
         }
     }
+
+    fun isImage(uri: Uri): Boolean =
+        AttachmentType.fromMimeTypeString(uri.getMimeType(context).orDefault(DEFAULT_FILE_MIME_TYPE)) == AttachmentType.IMAGE
 
     fun openUrlWithExternalApp(url: String, mimeType: String, onError: () -> Unit) {
         openAssetUrlWithExternalApp(url, mimeType, context, onError)

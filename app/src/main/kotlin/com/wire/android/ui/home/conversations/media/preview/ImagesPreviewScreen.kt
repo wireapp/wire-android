@@ -40,6 +40,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -52,8 +53,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.wire.android.R
+import com.wire.android.ui.common.button.WireButtonState
 import com.wire.android.ui.common.button.WirePrimaryButton
 import com.wire.android.ui.common.button.WireSecondaryButton
+import com.wire.android.ui.common.button.WireSwitch
 import com.wire.android.ui.common.colorsScheme
 import com.wire.android.ui.common.dimensions
 import com.wire.android.ui.common.divider.WireDivider
@@ -72,6 +75,8 @@ import com.wire.android.ui.home.conversations.model.AssetBundle
 import com.wire.android.ui.sharing.ImportedMediaAsset
 import com.wire.android.ui.theme.WireTheme
 import com.wire.android.ui.theme.wireColorScheme
+import com.wire.android.ui.theme.wireTypography
+import com.wire.android.util.ImageQuality
 import com.wire.android.util.ui.PreviewMultipleThemes
 import com.wire.kalium.logic.data.asset.AttachmentType
 import com.wire.kalium.logic.data.id.ConversationId
@@ -100,7 +105,8 @@ internal fun ImagesPreviewRouteScreen(
             checkAssetRestrictionsViewModel.checkRestrictions(importedMediaList = mediaAssets)
         },
         onSelected = imagesPreviewViewModel::onSelected,
-        onRemoveAsset = imagesPreviewViewModel::onRemove
+        onRemoveAsset = imagesPreviewViewModel::onRemove,
+        onImageQualityChanged = imagesPreviewViewModel::onImageQualityChanged,
     )
 
     AssetTooLargeDialog(
@@ -116,7 +122,8 @@ private fun Content(
     onSendMessages: (List<ImportedMediaAsset>) -> Unit,
     onSelected: (index: Int) -> Unit,
     onNavigationPressed: () -> Unit = {},
-    onRemoveAsset: (index: Int) -> Unit
+    onRemoveAsset: (index: Int) -> Unit,
+    onImageQualityChanged: (ImageQuality) -> Unit = {},
 ) {
     val configuration = LocalConfiguration.current
     val pagerState = rememberPagerState(pageCount = { previewState.assetBundleList.size })
@@ -135,6 +142,8 @@ private fun Content(
         }
     }
 
+    val hasImages = previewState.assetBundleList.any { it.assetBundle.assetType == AttachmentType.IMAGE }
+
     WireScaffold(
         topBar = {
             WireCenterAlignedTopAppBar(
@@ -144,11 +153,15 @@ private fun Content(
             )
         },
         bottomBar = {
+            val showQualitySelector = hasImages && previewState.isQualitySelectorEnabled
             Column(
                 modifier = Modifier
                     .background(MaterialTheme.wireColorScheme.background)
-                    .height(dimensions().spacing80x)
+                    .height(if (showQualitySelector) dimensions().spacing80x + dimensions().spacing48x else dimensions().spacing80x)
             ) {
+                if (showQualitySelector) {
+                    ImageQualityRow(quality = previewState.imageQuality, onChanged = onImageQualityChanged)
+                }
                 WireDivider(color = MaterialTheme.wireColorScheme.outline)
                 Row(
                     modifier = Modifier
@@ -166,6 +179,7 @@ private fun Content(
                     WirePrimaryButton(
                         modifier = Modifier.weight(1F),
                         text = stringResource(id = R.string.import_media_send_button_title),
+                        state = if (previewState.isChangingQuality) WireButtonState.Disabled else WireButtonState.Default,
                         leadingIcon = {
                             Image(
                                 painter = painterResource(id = R.drawable.ic_send),
@@ -236,6 +250,31 @@ private fun Content(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ImageQualityRow(quality: ImageQuality, onChanged: (ImageQuality) -> Unit) {
+    val isOriginal = quality == ImageQuality.ORIGINAL
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(dimensions().spacing48x)
+            .padding(horizontal = dimensions().spacing16x),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = stringResource(
+                if (isOriginal) R.string.image_quality_original_label else R.string.image_quality_reduced_label
+            ),
+            style = MaterialTheme.wireTypography.body01,
+            color = MaterialTheme.wireColorScheme.onBackground
+        )
+        WireSwitch(
+            checked = isOriginal,
+            onCheckedChange = { onChanged(if (it) ImageQuality.ORIGINAL else ImageQuality.REDUCED) }
+        )
     }
 }
 

@@ -8,7 +8,7 @@ Proposed
 
 ## Context
 
-What a log may contain was never written down. Kalium writes most of the logs and owns the shared logger, so it records the policy in [ADR 0018](https://github.com/wireapp/kalium/blob/develop/docs/adr/0018-log-data-policy.md). It sets the rules for credentials, IDs, domains, hosts, query values, exception messages and content.
+What a log may contain was never written down. Kalium writes most of the logs and owns the shared logger, so it records the policy in [ADR 0018](https://github.com/wireapp/kalium/blob/develop/docs/adr/0018-log-data-policy.md). It sets the rules for credentials, IDs, hosts and domains, URL paths and query values, exception messages and content. Hosts, domains and URL paths are logged in clear. Only IDs, credentials and content are hidden.
 
 The app adds its own log writers and decides where logs go. It needs to say which sinks exist, who owns each one, and how they follow the policy.
 
@@ -36,7 +36,7 @@ Reviews and lint rules for app code point at one table in Kalium. The sink list 
 
 `alpha` and `beta` builds use the production backend, so their DataDog logs hold the same kind of data as prod logs. They follow the policy now because Kalium does not know the build type.
 
-The log tag breaks the policy today. Kalium builds it from the full user ID, domain and client ID, and every log writer receives it. The rolling files and the support ZIP write it out, and `DataDogLogger` also sends `userId` and `clientId` as attributes. This needs a follow-up change in Kalium and in `DataDogLogger`.
+The log tag breaks the policy today. Kalium builds it from the full user ID and client ID, which the policy allows only as a 7-character hint. The domain in the tag is fine. Every log writer receives the tag. The rolling files and the support ZIP write it out, and `DataDogLogger` also sends `userId` and `clientId` as attributes. This needs a follow-up change in Kalium and in `DataDogLogger`.
 
 DataDog is attached once, at startup. Turning logging on later does not add it, and turning logging off leaves it attached until the app restarts. This needs a follow-up change so the toggle takes effect at once.
 

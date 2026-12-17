@@ -1,4 +1,4 @@
-# 21. Log data policy
+# 23. Log data policy
 
 Date: 2026-11-25
 

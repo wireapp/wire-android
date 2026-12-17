@@ -86,6 +86,11 @@ data class CallingPage(private val device: UiDevice) {
 
     private val participantCameraOnIcon = UiSelectorParams(description = "Camera on")
 
+    // The remote video renderer sits in a FrameLayout beside the tile's label.
+    private val activeVideoTile = By.clazz("android.view.View")
+        .hasChild(By.hasChild(By.clazz("android.widget.FrameLayout").hasChild(By.clazz("android.view.View"))))
+        .hasChild(By.hasChild(By.clazz("android.widget.TextView")))
+
     private val participantMicrophoneOnIcon = UiSelectorParams(description = "Microphone on")
 
     private val participantMicrophoneOffIcon = UiSelectorParams(description = "Microphone off")
@@ -509,12 +514,15 @@ data class CallingPage(private val device: UiDevice) {
             UiSelectorParams(text = participantName),
             timeout = UiWaitUtils.VERY_LONG_TIMEOUT
         )
-        val bounds = participantTile.visibleBounds
+        doubleTapCallTile(participantTile.visibleBounds)
+        return this
+    }
+
+    private fun doubleTapCallTile(bounds: Rect) {
         repeat(2) {
             device.click(bounds.centerX(), bounds.centerY())
             UiWaitUtils.waitFor(100.milliseconds)
         }
-        return this
     }
 
     fun iDoubleTapToMinimizeCallTile(participantName: String): CallingPage {
@@ -556,6 +564,28 @@ data class CallingPage(private val device: UiDevice) {
         iDoubleTapToMaximizeCallTile(userName)
         iSeeQrCodeContaining(expectedValue)
         return iDoubleTapToMinimizeCallTile(userName)
+    }
+
+    fun iSeeQrCodeInActiveVideoTile(expectedValue: String): CallingPage {
+        val gridTile = waitForActiveVideoTile()
+        doubleTapCallTile(gridTile)
+        val fullScreenTile = waitForActiveVideoTile(largerThan = gridTile.height())
+        iSeeQrCodeContaining(expectedValue)
+        doubleTapCallTile(fullScreenTile)
+        return this
+    }
+
+    private fun waitForActiveVideoTile(largerThan: Int = 0): Rect {
+        var bounds: Rect? = null
+        val found = UiWaitUtils.retryUntilTimeout(
+            timeout = UiWaitUtils.VERY_LONG_TIMEOUT,
+            pollingInterval = UiWaitUtils.POLLING_DEFAULT
+        ) {
+            bounds = device.findObjects(activeVideoTile).singleOrNull()?.visibleBounds
+                ?.takeIf { !it.isEmpty && it.height() > largerThan }
+            bounds != null
+        }
+        return if (found) requireNotNull(bounds) else throw AssertionError("Expected one visible remote video tile")
     }
 
     fun iDoNotSeeQrCodeContaining(userName: String, expectedValue: String): CallingPage {

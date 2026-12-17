@@ -29,6 +29,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.core.content.FileProvider
+import com.wire.kalium.logic.util.buildFileName
+import com.wire.kalium.logic.util.fileExtension
 import java.io.File
 import java.nio.file.Files
 
@@ -101,7 +103,15 @@ fun Context.shareableFileProviderUri(sourceFile: File, displayName: String? = nu
 }
 
 private fun Context.linkOrCopyToFileProviderSharedCache(sourceFile: File, displayName: String): File {
-    val shareFile = fileProviderSharedCacheFile(displayName)
+    val cacheName = displayName.sanitizeFilename().ifBlank { ATTACHMENT_FILENAME }
+    val sourceExtension = sourceFile.name.fileExtension()
+    // FileProvider resolves the MIME type from the backing filename.
+    val shareName = if (cacheName.fileExtension().isNullOrBlank() && !sourceExtension.isNullOrBlank()) {
+        buildFileName(cacheName.trimEnd('.').ifBlank { ATTACHMENT_FILENAME }, sourceExtension)
+    } else {
+        cacheName
+    }
+    val shareFile = fileProviderSharedCacheFile(shareName)
     runCatching {
         Files.createLink(shareFile.toPath(), sourceFile.toPath())
     }.recoverCatching {

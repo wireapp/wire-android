@@ -30,7 +30,7 @@ val PublicLinkExpirationNavigation3ResultType:
     )
 
 object CellsNavigation3Contribution {
-    const val ROUTE_REGISTRATION_COUNT: Int = 17
+    const val ROUTE_REGISTRATION_COUNT: Int = 18
 
     val resultTypes: List<WireNavigation3ResultType<*>> =
         listOf(
@@ -83,6 +83,9 @@ internal fun cellsNavigation3Entries(
         CellsNavigation3RouteScreen(it, runtime, onExitCells)
     }
     wireEntry<VersionHistoryRoute>(presentation = WireEntryPresentation.PopUp) {
+        CellsNavigation3RouteScreen(it, runtime, onExitCells)
+    }
+    wireEntry<NodeDetailsRoute>(presentation = WireEntryPresentation.PopUp) {
         CellsNavigation3RouteScreen(it, runtime, onExitCells)
     }
     wireEntry<CellImageViewerRoute>(presentation = WireEntryPresentation.PopUp) {

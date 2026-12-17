@@ -31,11 +31,13 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlinx.coroutines.test.runTest
 import okio.Path
 import okio.Path.Companion.toOkioPath
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -43,6 +45,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.ByteArrayOutputStream
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
@@ -56,6 +59,12 @@ class FileHelperTest {
 
     @get:Rule
     val tempDir: TemporaryFolder = TemporaryFolder()
+
+    @After
+    fun tearDown() {
+        unmockkStatic(Environment::class, FileProvider::class, Uri::class)
+        unmockkStatic("com.wire.android.util.FileUtilKt")
+    }
 
     @Test
     fun `given file does not exist when finding first unique name in directory then return this name`() {
@@ -100,7 +109,7 @@ class FileHelperTest {
     @Test
     fun `given Android greater than 9, when saving file to downloads folder, then use correct order of executions`() = runTest {
         // given
-        val downloadedFilePath = tempDir.newFile("filename.txt").toOkioPath()
+        val downloadedFilePath = tempDir.newFile("filename.txt").apply { writeBytes(ByteArray(100)) }.toOkioPath()
         val arrangement = Arrangement()
             .withUriMimeType(downloadedFilePath, "text/plain")
             .arrange()
@@ -109,7 +118,7 @@ class FileHelperTest {
         // then
         verifyOrder {
             arrangement.contentResolver.insert(any(), any())
-            arrangement.contentResolver.copyFile(any(), any())
+            arrangement.contentResolver.openOutputStream(any())
         }
         verify(exactly = 0) {
             arrangement.downloadManager.addCompletedDownload(any(), any(), any(), any(), any(), any(), any())
@@ -120,7 +129,7 @@ class FileHelperTest {
     @Test
     fun `given Android 9, when saving file to downloads folder, then use correct order of executions`() = runTest {
         // given
-        val downloadedFilePath = tempDir.newFile("filename.txt").toOkioPath()
+        val downloadedFilePath = tempDir.newFile("filename.txt").apply { writeBytes(ByteArray(100)) }.toOkioPath()
         val arrangement = Arrangement()
             .withUriMimeType(downloadedFilePath, "text/plain")
             .arrange()
@@ -128,7 +137,7 @@ class FileHelperTest {
         saveFileToDownloadsFolder("name", downloadedFilePath, 100L, arrangement.context)
         // then
         verifyOrder {
-            arrangement.contentResolver.copyFile(any(), any())
+            arrangement.contentResolver.openOutputStream(any())
             arrangement.downloadManager.addCompletedDownload(any(), any(), any(), any(), any(), any(), any())
         }
         verify(exactly = 0) {
@@ -140,7 +149,7 @@ class FileHelperTest {
     @Test
     fun `given Android 9 and null mimeType, when saving file to downloads folder, then use mimeType indicating all types`() = runTest {
         // given
-        val downloadedFilePath = tempDir.newFile("filename.txt").toOkioPath()
+        val downloadedFilePath = tempDir.newFile("filename.txt").apply { writeBytes(ByteArray(100)) }.toOkioPath()
         val arrangement = Arrangement()
             .withUriMimeType(downloadedFilePath, null)
             .arrange()
@@ -179,7 +188,9 @@ class FileHelperTest {
             coEvery { FileProvider.getUriForFile(any(), any(), any()) } returns uri
             coEvery { contentResolver.insert(any(), any()) } returns uri
             coEvery { downloadManager.addCompletedDownload(any(), any(), any(), any(), any(), any(), any()) } returns 1L
-            coEvery { contentResolver.copyFile(any(), any()) } returns Unit
+            val savedBytes = ByteArrayOutputStream()
+            every { contentResolver.openOutputStream(uri) } returns savedBytes
+            every { contentResolver.openInputStream(uri) } answers { savedBytes.toByteArray().inputStream() }
         }
 
         fun withUriMimeType(downloadedDataPath: Path, mimeType: String?) = apply {

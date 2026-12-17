@@ -45,7 +45,6 @@ plugins {
 }
 
 repositories {
-    wireDetektRulesRepo()
     google()
 }
 

@@ -1060,7 +1060,6 @@
     <string name="conversation_on_file_downloaded">Файл %s был успешно сохранен в папку Загрузки</string>
     <string name="error_blocking_user">Пользователь не может быть заблокирован</string>
     <string name="blocking_user_success">%s заблокирован</string>
-    <string name="unblocking_user_success">%s разблокирован</string>
     <string name="conversation_removed_success">“%s” удален</string>
     <string name="conversation_removed_locally_success">“%s” у меня удален</string>
     <string name="leave_conversation_error">При выходе из беседы произошла ошибка</string>

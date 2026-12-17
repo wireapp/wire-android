@@ -40,6 +40,12 @@ import kotlin.time.Duration.Companion.seconds
 class ScheduleMeetingPage(private val device: UiDevice) {
     private val meetingLinkHeading = UiSelectorParams(text = "Meeting link")
     private val newMeetingButton = UiSelectorParams(description = "Start or schedule a new Wire Meeting")
+    private val participantSearchResults = listOf(
+        UiSelectorParams(text = "No results could be found. Please try again."),
+        UiSelectorParams(text = "INVITE BY EMAIL"),
+        UiSelectorParams(text = "CONTACTS"),
+        UiSelectorParams(text = "PUBLIC WIRE")
+    )
 
     fun open(locale: Locale = Locale.getDefault()) {
         description(if (locale.language == "de") "Meeting starten oder planen" else "Start or schedule a new Wire Meeting").click()
@@ -188,11 +194,21 @@ class ScheduleMeetingPage(private val device: UiDevice) {
         closeKeyboardIfOpened()
     }
 
-    fun setParticipant(name: String, selected: Boolean) {
+    fun assertContactNotReturnedByParticipantSearch(username: String) {
+        val results = UiWaitUtils.waitFirstVisibleSelector(participantSearchResults)
+        assertTrue("Participant search results did not load", results != null)
+        val contactAppeared = device.wait(
+            Until.hasObject(participantHandle(username)),
+            UiWaitUtils.DEFAULT_TIMEOUT.inWholeMilliseconds
+        )
+        assertFalse("Contact '$username' appeared in participant search results", contactAppeared)
+    }
+
+    fun setParticipant(username: String, selected: Boolean) {
         var clicked = false
         val matches = UiWaitUtils.retryUntilTimeout(10.seconds) {
             try {
-                val row = participantRow(name)
+                val row = participantRow(username)
                 if (participantIsSelected(row) == selected) return@retryUntilTimeout true
                 if (!clicked) {
                     row.click()
@@ -203,7 +219,7 @@ class ScheduleMeetingPage(private val device: UiDevice) {
                 false
             }
         }
-        assertTrue("Selection not saved for $name", matches)
+        assertTrue("Selection not saved for $username", matches)
     }
 
     fun confirmParticipants() = text("Select").click()
@@ -268,12 +284,19 @@ class ScheduleMeetingPage(private val device: UiDevice) {
         text("OK").click()
     }
 
-    private fun participantRow(name: String): UiObject2 {
-        val nameSelector = By.pkg(UiAutomatorSetup.appPackage).text(name).clazz(Pattern.compile("(?!android\\.widget\\.EditText$).*"))
+    private fun participantHandle(username: String) = By.pkg(UiAutomatorSetup.appPackage)
+        .text("@${username.trimStart('@')}")
+        .clazz("android.widget.TextView")
+
+    private fun participantRow(username: String): UiObject2 {
+        // The email invitation can repeat the search query. Contact rows expose the user's handle.
+        val handle = participantHandle(username)
         var participant: UiObject2? = null
         var expandedSelection = false
         val visible = UiWaitUtils.retryUntilTimeout(10.seconds) {
-            participant = device.findObject(nameSelector)
+            participant = device.findObject(handle)?.let { label ->
+                generateSequence(label) { it.parent }.firstOrNull { it.isClickable && it.isEnabled }
+            }
             if (participant == null && !expandedSelection) {
                 // Search results move asynchronously into a collapsed section after selection.
                 UiWaitUtils.findElementOrNull(UiSelectorParams(textMatches = "SELECTED \\([0-9]+\\)"))?.let {
@@ -283,23 +306,19 @@ class ScheduleMeetingPage(private val device: UiDevice) {
             }
             participant != null
         }
-        assertTrue("Participant row not visible: $name", visible)
-        var node = requireNotNull(participant)
-        while (!node.isClickable) {
-            node = requireNotNull(node.parent) { "No selectable row for $name" }
-        }
-        return node
+        assertTrue("Selectable participant row not visible: $username", visible)
+        return requireNotNull(participant)
     }
 
-    fun assertParticipantSelected(name: String) {
+    fun assertParticipantSelected(username: String) {
         val selected = UiWaitUtils.retryUntilTimeout(5.seconds) {
             try {
-                participantIsSelected(participantRow(name))
+                participantIsSelected(participantRow(username))
             } catch (_: StaleObjectException) {
                 false
             }
         }
-        assertTrue("Previously selected participant was lost: $name", selected)
+        assertTrue("Previously selected participant was lost: $username", selected)
     }
 
     fun assertDateUsesAppLocale(date: LocalDate, locale: Locale) {

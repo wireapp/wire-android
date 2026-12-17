@@ -289,6 +289,13 @@ class BlockTests : BaseUiTest() {
             }
         }
 
+        step("Then I see the unblock confirmation snackbar") {
+            pages.connectedUserProfilePage.assertToastMessageIsDisplayed(
+                "${contact1.name.orEmpty()} unblocked",
+                timeout = UiWaitUtils.MEDIUM_TIMEOUT
+            )
+        }
+
         step("Then I do not see Blocked label and Unblock User button") {
             pages.connectedUserProfilePage.apply {
                 assertBlockedLabelNotVisible()

@@ -63,7 +63,7 @@ class FileManager @Inject constructor(@ApplicationContext private val context: C
             onError()
             return@withContext
         }
-        onFileSaved(savedFileUri?.let { context.getFileName(it) })
+        onFileSaved(context.getFileName(savedFileUri))
     }
 
     suspend fun saveToExternalMediaStorage(

@@ -218,10 +218,10 @@ internal class SendMessageViewModelArrangement {
         )
     }
 
-    fun withSuccessfulViewModelInit() = apply {
+    fun withSuccessfulViewModelInit(imageDimensions: Pair<Int, Int>? = 1 to 1) = apply {
         coEvery { observeOngoingCallsUseCase() } returns emptyFlow()
         coEvery { observeEstablishedCallsUseCase() } returns emptyFlow()
-        coEvery { imageUtil.extractImageWidthAndHeight(any(), any()) } returns (1 to 1)
+        coEvery { imageUtil.extractImageWidthAndHeight(any(), any()) } returns imageDimensions
     }
 
     fun withStoredAsset(dataPath: Path, dataContent: ByteArray) = apply {

@@ -17,6 +17,7 @@
  */
 package com.wire.android.ui.settings.devices
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +54,7 @@ import com.wire.android.ui.authentication.devices.remove.RemoveDeviceDialog
 import com.wire.android.ui.authentication.devices.remove.RemoveDeviceDialogState
 import com.wire.android.ui.authentication.devices.remove.RemoveDeviceError
 import com.wire.android.ui.common.CopyButton
+import com.wire.android.ui.common.HandleActions
 import com.wire.android.ui.common.MLSVerificationIcon
 import com.wire.android.ui.common.ProteusVerifiedIcon
 import com.wire.android.ui.common.WireDialog
@@ -102,6 +104,14 @@ internal fun DeviceDetailsRouteScreen(
     onNavigateBack: () -> Unit,
     onOpenCertificateDetails: (MLSClientIdentity) -> Unit,
 ) {
+    val context = LocalContext.current
+    HandleActions(viewModel.actions) { action ->
+        when (action) {
+            DeviceDetailsAction.ShowVerificationError ->
+                Toast.makeText(context, R.string.error_unknown_message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     val shouldNavigateBack = viewModel.state.error is RemoveDeviceError.InitError ||
         viewModel.state.deviceRemoved
     LaunchedEffect(shouldNavigateBack) {
@@ -256,11 +266,10 @@ fun DeviceDetailsContent(
             if (!state.isCurrentDevice && state.fingerPrint != null) {
                 item {
                     DeviceVerificationItem(
-                        state.device.isVerifiedProteus,
-                        true,
-                        state.isSelfClient,
-                        state.userName,
-                        onUpdateClientVerification
+                        checked = state.device.isVerifiedProteus,
+                        isSelfClient = state.isSelfClient,
+                        userName = state.userName,
+                        onStatusChange = onUpdateClientVerification
                     )
                     HorizontalDivider(color = MaterialTheme.wireColorScheme.background)
                 }
@@ -421,9 +430,8 @@ fun DeviceMLSSignatureItem(
 }
 
 @Composable
-fun DeviceVerificationItem(
-    state: Boolean,
-    enabled: Boolean,
+private fun DeviceVerificationItem(
+    checked: Boolean,
     isSelfClient: Boolean,
     userName: String?,
     onStatusChange: (Boolean) -> Unit,
@@ -433,18 +441,12 @@ fun DeviceVerificationItem(
         DeviceDetailSectionContent(
             sectionTitle = stringResource(id = R.string.title_device_key_fingerprint),
             sectionText = AnnotatedString(
-                stringResource(
-                    id = when (state) {
-                        true -> R.string.label_client_verified
-                        false -> R.string.label_client_unverified
-                    }
-                )
+                stringResource(if (checked) R.string.label_client_verified else R.string.label_client_unverified)
             ),
             titleTrailingItem = {
                 WireSwitch(
-                    checked = state,
-                    onCheckedChange = onStatusChange,
-                    enabled = enabled
+                    checked = checked,
+                    onCheckedChange = onStatusChange
                 )
             }
         )

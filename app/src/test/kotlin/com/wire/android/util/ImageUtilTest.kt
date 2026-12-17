@@ -2,7 +2,6 @@ package com.wire.android.util
 
 import android.app.Application
 import androidx.exifinterface.media.ExifInterface
-import com.wire.kalium.logic.data.asset.ImageSizeClass
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,7 +18,7 @@ class ImageUtilTest {
         val originalImage = File(javaClass.getResource("/rich-exif-sample.jpg")!!.path)
 
         // when
-        val resampledImage = ImageUtil.resample(originalImage.readBytes(), ImageSizeClass.Medium, shouldRemoveMetadata = true)
+        val resampledImage = ImageUtil.resample(originalImage.readBytes(), ImageUtil.ImageSizeClass.Medium, shouldRemoveMetadata = true)
         val exif = ExifInterface(resampledImage.inputStream())
 
         // then
@@ -33,7 +32,7 @@ class ImageUtilTest {
         val originalImage = File(javaClass.getResource("/rich-exif-sample.jpg")!!.path)
 
         // when
-        val resampledImage = ImageUtil.resample(originalImage.readBytes(), ImageSizeClass.Medium, shouldRemoveMetadata = false)
+        val resampledImage = ImageUtil.resample(originalImage.readBytes(), ImageUtil.ImageSizeClass.Medium, shouldRemoveMetadata = false)
         val exif = ExifInterface(resampledImage.inputStream())
 
         // then

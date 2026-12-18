@@ -52,10 +52,13 @@ class SettingsViewModel @Inject constructor(
                 isAppLockEditable, isAppLockEnabled ->
                 SettingsState(
                     isAppLockEditable = isAppLockEditable,
-                    isAppLockEnabled = isAppLockEnabled
+                    isAppLockEnabled = isAppLockEnabled,
+                    shouldShowCustomizationHint = state.shouldShowCustomizationHint,
+                    userName = state.userName,
                 )
             }.collect { state = it }
         }
+        observeCustomizationHint()
         viewModelScope.launch {
             fetchSelfUser()
         }
@@ -76,6 +79,14 @@ class SettingsViewModel @Inject constructor(
                 getSelf().flowOn(dispatchers.io()).shareIn(this, SharingStarted.WhileSubscribed(1))
             self.collect { user ->
                 state = state.copy(userName = user.name ?: "")
+            }
+        }
+    }
+
+    private fun observeCustomizationHint() {
+        viewModelScope.launch {
+            globalDataStore.isImageQualityHintSeenFlow().collect { isSeen ->
+                state = state.copy(shouldShowCustomizationHint = !isSeen)
             }
         }
     }

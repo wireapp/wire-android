@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import com.wire.android.datastore.UserDataStoreProvider
+import com.wire.android.datastore.GlobalDataStore
 import com.wire.android.di.CurrentAccount
 import com.wire.android.model.ImageAsset.UserAvatarAsset
 import com.wire.android.model.NameBasedAvatar
@@ -51,6 +52,7 @@ class HomeViewModel @Inject constructor(
     private val needsToRegisterClient: NeedsToRegisterClientUseCase,
     private val canMigrateFromPersonalToTeam: CanMigrateFromPersonalToTeamUseCase,
     private val observeLegalHoldStatusForSelfUser: ObserveLegalHoldStateForSelfUserUseCase,
+    private val globalDataStore: GlobalDataStore,
 ) : ActionsViewModel<HomeRequirement>() {
 
     private val dataStore = userDataStoreProvider.getOrCreate(currentAccount)
@@ -65,6 +67,15 @@ class HomeViewModel @Inject constructor(
         observeSelfUser()
         observeLegalHoldStatus()
         observeCreateTeamIndicator()
+        observeImageQualityHint()
+    }
+
+    private fun observeImageQualityHint() {
+        viewModelScope.launch {
+            globalDataStore.isImageQualityHintSeenFlow().collect { isSeen ->
+                homeState = homeState.copy(shouldShowImageQualityHint = !isSeen)
+            }
+        }
     }
 
     private fun observeSelfUser() {

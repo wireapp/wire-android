@@ -60,6 +60,7 @@ fun WireCenterAlignedTopAppBar(
     title: String,
     modifier: Modifier = Modifier,
     navigationIconModifier: Modifier = Modifier,
+    showNavigationIndicator: Boolean = false,
     titleStyle: TextStyle = MaterialTheme.wireTypography.title01,
     maxLines: Int = 2,
     subtitleContent: @Composable ColumnScope.() -> Unit = {},
@@ -83,6 +84,7 @@ fun WireCenterAlignedTopAppBar(
         onNavigationPressed = onNavigationPressed,
         navigationIconType = navigationIconType,
         navigationIconModifier = navigationIconModifier,
+        showNavigationIndicator = showNavigationIndicator,
         elevation = elevation,
         actions = actions,
         modifier = modifier,
@@ -96,6 +98,7 @@ fun WireCenterAlignedTopAppBar(
     titleContent: @Composable ColumnScope.() -> Unit,
     modifier: Modifier = Modifier,
     navigationIconModifier: Modifier = Modifier,
+    showNavigationIndicator: Boolean = false,
     subtitleContent: @Composable ColumnScope.() -> Unit = {},
     onNavigationPressed: () -> Unit = {},
     navigationIconType: NavigationIconType? = NavigationIconType.Back(),
@@ -124,6 +127,7 @@ fun WireCenterAlignedTopAppBar(
                             onClick = onNavigationPressed,
                             modifier = navigationIconModifier,
                             animateIconChange = animateNavigationIcon,
+                            showIndicator = showNavigationIndicator,
                         )
                     }
                 },

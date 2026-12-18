@@ -55,6 +55,9 @@ class GlobalDataStore @Inject constructor(@ApplicationContext private val contex
         private val APP_LOCK_PASSCODE = stringPreferencesKey("app_lock_passcode")
         private val APP_LOCK_SOURCE = intPreferencesKey("app_lock_source")
         private val ENTER_TO_SENT = booleanPreferencesKey("enter_to_sent")
+        private val IMAGE_QUALITY_HINT_SEEN = booleanPreferencesKey("image_quality_hint_seen")
+        private val ASK_IMAGE_QUALITY = booleanPreferencesKey("ask_image_quality")
+        private val SEND_IMAGES_IN_ORIGINAL_QUALITY = booleanPreferencesKey("send_images_in_original_quality")
         private val ANONYMOUS_REGISTRATION_TRACK_ID = stringPreferencesKey("anonymous_registration_track_id")
         private val IS_ANONYMOUS_REGISTRATION_ENABLED = booleanPreferencesKey("is_anonymous_registration_enabled")
         private val PERSISTENT_WEBSOCKET_ENFORCED_BY_MDM = booleanPreferencesKey("persistent_websocket_enforced_by_mdm")
@@ -209,6 +212,21 @@ class GlobalDataStore @Inject constructor(@ApplicationContext private val contex
     fun enterToSendFlow(): Flow<Boolean> = getBooleanPreference(ENTER_TO_SENT, false)
     suspend fun setEnterToSend(enabled: Boolean) {
         context.dataStore.edit { it[ENTER_TO_SENT] = enabled }
+    }
+
+    fun sendImagesInOriginalQualityFlow(): Flow<Boolean> = getBooleanPreference(SEND_IMAGES_IN_ORIGINAL_QUALITY, false)
+    suspend fun setSendImagesInOriginalQuality(enabled: Boolean) {
+        context.dataStore.edit { it[SEND_IMAGES_IN_ORIGINAL_QUALITY] = enabled }
+    }
+
+    fun isImageQualityHintSeenFlow(): Flow<Boolean> = getBooleanPreference(IMAGE_QUALITY_HINT_SEEN, false)
+    suspend fun setImageQualityHintSeen() {
+        context.dataStore.edit { it[IMAGE_QUALITY_HINT_SEEN] = true }
+    }
+
+    fun askImageQualityFlow(): Flow<Boolean> = getBooleanPreference(ASK_IMAGE_QUALITY, false)
+    suspend fun setAskImageQuality(enabled: Boolean) {
+        context.dataStore.edit { it[ASK_IMAGE_QUALITY] = enabled }
     }
 
     fun isPersistentWebSocketEnforcedByMDM(): Flow<Boolean> =

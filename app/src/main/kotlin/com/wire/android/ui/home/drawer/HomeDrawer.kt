@@ -57,6 +57,7 @@ import com.wire.android.navigation.HomeDestination
 import com.wire.android.ui.common.Logo
 import com.wire.android.ui.common.clickable
 import com.wire.android.ui.common.colorsScheme
+import com.wire.android.ui.common.NewFeatureDot
 import com.wire.android.ui.common.dimensions
 import com.wire.android.ui.common.spacers.HorizontalSpace
 import com.wire.android.ui.home.conversationslist.common.UnreadMessageEventBadge
@@ -165,6 +166,7 @@ fun MapToDrawerItem(
 
             is DrawerUiItem.RegularItem -> DrawerItem(
                 destination = destination,
+                showIndicator = showIndicator,
                 selected = currentDestination == destination,
                 onItemClick = remember(destination, navigateToHomeItem, onCloseDrawer) {
                     {
@@ -212,6 +214,7 @@ fun DrawerItem(
     onItemClick: () -> Unit,
     modifier: Modifier = Modifier,
     unreadCount: Int = 0,
+    showIndicator: Boolean = false,
 ) {
     val backgroundColor = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
     val contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground
@@ -264,6 +267,9 @@ fun DrawerItem(
                 .weight(1F)
         )
         UnreadMessageEventBadge(unreadMessageCount = unreadCount)
+        if (showIndicator) {
+            NewFeatureDot()
+        }
         if (destination == HomeDestination.Support || destination == HomeDestination.TeamManagement) {
             HorizontalSpace.x8()
             Icon(

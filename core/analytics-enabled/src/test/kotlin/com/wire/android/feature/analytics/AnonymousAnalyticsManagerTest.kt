@@ -25,6 +25,7 @@ import com.wire.android.feature.analytics.model.AnalyticsEvent
 import com.wire.android.feature.analytics.model.AnalyticsProfileProperties
 import com.wire.android.feature.analytics.model.AnalyticsResult
 import com.wire.android.feature.analytics.model.AnalyticsSettings
+import com.wire.android.feature.analytics.model.E2eeAnalyticsEvent
 import com.wire.kalium.logic.data.analytics.AnalyticsIdentifierResult
 import io.mockk.MockKAnnotations
 import io.mockk.coEvery
@@ -103,6 +104,32 @@ class AnonymousAnalyticsManagerTest {
         verify(exactly = 1) {
             arrangement.anonymousAnalyticsRecorder.sendEvent(any())
         }
+    }
+
+    @Test
+    fun givenAnalyticsEnabled_whenReceivingE2eeEvents_thenRecordsThem() = runTest {
+        val (arrangement, manager) = Arrangement()
+            .withAnonymousAnalyticsRecorderConfigure()
+            .arrange()
+        val decryptionEvent = E2eeAnalyticsEvent("e2ee.mls.decryption_failed", "wrong_epoch")
+        val recoveryEvent = E2eeAnalyticsEvent("e2ee.mls.rejoined_stale_group")
+        arrangement.withAnalyticsResult(Arrangement.existingIdentifierResult)
+        manager.init(
+            context = arrangement.context,
+            analyticsSettings = Arrangement.analyticsSettings,
+            analyticsResultFlow = arrangement.analyticsResultChannel.consumeAsFlow(),
+            anonymousAnalyticsRecorder = arrangement.anonymousAnalyticsRecorder,
+            migrationHandler = arrangement.migrationHandler,
+            propagationHandler = arrangement.propagationHandler
+        )
+        advanceUntilIdle()
+
+        manager.sendEvent(decryptionEvent)
+        manager.sendEvent(recoveryEvent)
+        advanceUntilIdle()
+
+        verify(exactly = 1) { arrangement.anonymousAnalyticsRecorder.sendEvent(decryptionEvent) }
+        verify(exactly = 1) { arrangement.anonymousAnalyticsRecorder.sendEvent(recoveryEvent) }
     }
 
     @Test

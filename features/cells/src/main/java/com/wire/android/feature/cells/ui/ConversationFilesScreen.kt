@@ -49,6 +49,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
@@ -311,8 +312,13 @@ internal fun ConversationFilesScreenContent(
     }
 
     val lazyListState = rememberLazyListState()
+    // Scroll to top only when the sorting changes, not when coming back to the screen, so the list state is kept.
+    var previousSortingCriteria by remember { mutableStateOf(sortingCriteria) }
     LaunchedEffect(sortingCriteria) {
-        lazyListState.animateScrollToItem(0)
+        if (previousSortingCriteria != sortingCriteria) {
+            previousSortingCriteria = sortingCriteria
+            lazyListState.animateScrollToItem(0)
+        }
     }
 
     CellsNewActionBottomSheet(

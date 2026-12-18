@@ -292,14 +292,14 @@ internal fun AudioPlayerContent(
 @Composable
 private fun EqualizerBars(isPlaying: Boolean) {
     val barCount = 7
-    val infiniteTransition = rememberInfiniteTransition(label = "equalizerBars")
+    val infiniteTransition = if (isPlaying) rememberInfiniteTransition(label = "equalizerBars") else null
 
     val heights = (0 until barCount).map { index ->
         val durationMs = 400 + index * 80
         val initialValue = 0.15f + (index % 3) * 0.1f
-        val targetValue = if (isPlaying) 0.5f + (index % 4) * 0.15f else initialValue
+        val targetValue = 0.5f + (index % 4) * 0.15f
 
-        infiniteTransition.animateFloat(
+        infiniteTransition?.animateFloat(
             initialValue = initialValue,
             targetValue = targetValue,
             animationSpec = infiniteRepeatable(
@@ -307,7 +307,7 @@ private fun EqualizerBars(isPlaying: Boolean) {
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "bar$index",
-        )
+        )?.value ?: initialValue
     }
 
     val maxBarHeightPx = dimensions().spacing24x
@@ -316,8 +316,7 @@ private fun EqualizerBars(isPlaying: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.height(maxBarHeightPx),
     ) {
-        heights.forEach { heightState ->
-            val fraction by heightState
+        heights.forEach { fraction ->
             Box(
                 modifier = Modifier
                     .width(dimensions().spacing6x)

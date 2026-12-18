@@ -20,5 +20,6 @@ package com.wire.android.feature.analytics
 @Suppress("UnusedPrivateProperty")
 class AnonymousAnalyticsRecorderImpl(
     private val appVersion: String,
-    private val appName: String
+    private val appName: String,
+    private val instanceName: String
 ) : AnonymousAnalyticsRecorderStub()

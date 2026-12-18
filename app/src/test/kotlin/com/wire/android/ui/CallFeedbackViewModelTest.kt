@@ -69,6 +69,7 @@ class CallFeedbackViewModelTest {
 
         coVerify(exactly = 1) {
             arrangement.analyticsManager.sendEvent(
+                TestUser.USER_ID,
                 AnalyticsEvent.CallQualityFeedback.TooShort(
                     callDuration = shortDuration.toInt(),
                     isTeamMember = recentlyEndedCallMetadata.isTeamMember,
@@ -92,6 +93,7 @@ class CallFeedbackViewModelTest {
 
         coVerify(exactly = 1) {
             arrangement.analyticsManager.sendEvent(
+                TestUser.USER_ID,
                 AnalyticsEvent.CallQualityFeedback.Muted(
                     callDuration = CALL_DURATION.toInt(),
                     isTeamMember = recentlyEndedCallMetadata.isTeamMember,
@@ -112,6 +114,7 @@ class CallFeedbackViewModelTest {
 
         coVerify(exactly = 1) {
             arrangement.analyticsManager.sendEvent(
+                TestUser.USER_ID,
                 AnalyticsEvent.CallQualityFeedback.Answered(
                     score = 5,
                     callDuration = recentlyEndedCallMetadata.callDetails.callDurationInSeconds.toInt(),
@@ -133,6 +136,7 @@ class CallFeedbackViewModelTest {
 
         coVerify(exactly = 1) {
             arrangement.analyticsManager.sendEvent(
+                TestUser.USER_ID,
                 AnalyticsEvent.CallQualityFeedback.Dismissed(
                     callDuration = recentlyEndedCallMetadata.callDetails.callDurationInSeconds.toInt(),
                     isTeamMember = recentlyEndedCallMetadata.isTeamMember,

@@ -17,207 +17,110 @@
  */
 package com.wire.android.feature.analytics
 
-import android.app.Activity
 import android.content.Context
-import com.wire.android.appLogger
 import com.wire.android.feature.analytics.handler.AnalyticsMigrationHandler
 import com.wire.android.feature.analytics.handler.AnalyticsPropagationHandler
 import com.wire.android.feature.analytics.model.AnalyticsEvent
-import com.wire.android.feature.analytics.model.AnalyticsProfileProperties
-import com.wire.android.feature.analytics.model.AnalyticsResult
 import com.wire.android.feature.analytics.model.AnalyticsSettings
-import com.wire.kalium.logic.data.analytics.AnalyticsIdentifierResult
-import kotlinx.coroutines.CoroutineDispatcher
+import com.wire.kalium.logic.data.user.UserId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
-object AnonymousAnalyticsManagerImpl : AnonymousAnalyticsManager {
-    private const val TAG = "AnonymousAnalyticsManagerImpl"
-    private var isAnonymousUsageDataEnabled = false
-    private var anonymousAnalyticsRecorder: AnonymousAnalyticsRecorder? = null
-    private val startedActivities = mutableSetOf<Activity>()
-    private val mutex = Mutex()
+object AnonymousAnalyticsManagerImpl : AnonymousAnalyticsManager by
+    SessionAnalyticsManager(CoroutineScope(SupervisorJob() + Dispatchers.IO))
 
-    private val coroutineScope by lazy { CoroutineScope(SupervisorJob() + getDispatcher()) }
+internal class SessionAnalyticsManager(
+    private val scope: CoroutineScope,
+    private val trackViews: Boolean = false
+) : AnonymousAnalyticsManager {
 
-    // TODO: Sync with product, when we want to enable view tracking, var for testing purposes
-    internal var VIEW_TRACKING_ENABLED: Boolean = false
+    private data class ActiveAccount(val userId: UserId?)
 
-    internal fun getDispatcher(): CoroutineDispatcher {
-        return Dispatchers.IO
-    }
+    private val selectedAccount = MutableStateFlow<ActiveAccount?>(null)
+    private val sessions = MutableStateFlow<Map<UserId?, SessionAnalytics<*>>?>(null)
 
     override fun <T> init(
         context: Context,
         analyticsSettings: AnalyticsSettings,
-        analyticsResultFlow: Flow<AnalyticsResult<T>>,
-        anonymousAnalyticsRecorder: AnonymousAnalyticsRecorder,
+        validAccounts: Flow<Set<UserId>>,
+        activeAccount: Flow<UserId?>,
+        appVisible: Flow<Boolean>,
+        sessionFactory: (UserId?) -> AnalyticsSession<T>,
         migrationHandler: AnalyticsMigrationHandler<T>,
-        propagationHandler: AnalyticsPropagationHandler<T>
+        propagationHandler: AnalyticsPropagationHandler<T>,
     ) {
-        this.anonymousAnalyticsRecorder = anonymousAnalyticsRecorder
-        globalAnalyticsManager = this
-
-        coroutineScope.launch {
-            analyticsResultFlow
-                .collectLatest { analyticsResult ->
-                    mutex.withLock {
-                        val result = analyticsResult.identifierResult
-
-                        if (result is AnalyticsIdentifierResult.Enabled) {
-                            anonymousAnalyticsRecorder.configure(
-                                context = context,
-                                analyticsSettings = analyticsSettings,
-                            )
-                            // start recording for all Activities started before the feature was enabled
-                            startedActivities.forEach { activity ->
-                                anonymousAnalyticsRecorder.onStart(activity = activity)
-                            }
-
-                            handleTrackingIdentifier(
-                                analyticsIdentifierResult = analyticsResult.identifierResult,
-                                analyticsProfileProperties = analyticsResult.profileProperties(),
-                                propagateIdentifier = {
-                                    analyticsResult.manager?.let { propagationHandler.propagate(it, result.identifier) }
-                                },
-                                migrationComplete = {
-                                    analyticsResult.manager?.let { migrationHandler.migrate(it) }
-                                }
-                            )
-                        } else {
-                            // immediately disable event tracking
-                            anonymousAnalyticsRecorder.halt()
-                        }
-                        isAnonymousUsageDataEnabled = result is AnalyticsIdentifierResult.Enabled
-                    }
+        scope.launch {
+            activeAccount.collect { selectedAccount.value = ActiveAccount(it) }
+        }
+        scope.launch {
+            validAccounts.distinctUntilChanged().collect { accounts ->
+                val targets = accounts + null // The registration recorder has its own identity.
+                val existing = sessions.value.orEmpty()
+                sessions.value = targets.associateWith { userId ->
+                    existing[userId] ?: SessionAnalytics(
+                        context = context,
+                        settings = analyticsSettings,
+                        session = sessionFactory(userId),
+                        foreground = combine(selectedAccount.filterNotNull(), appVisible) { account, visible ->
+                            visible && account.userId == userId
+                        }.distinctUntilChanged(),
+                        parentScope = scope,
+                        migrationHandler = migrationHandler,
+                        propagationHandler = propagationHandler,
+                    )
                 }
-        }
-    }
-
-    override fun onStart(activity: Activity) {
-        coroutineScope.launch {
-            mutex.withLock {
-                startedActivities.add(activity)
-
-                if (!isAnonymousUsageDataEnabled) return@withLock
-
-                anonymousAnalyticsRecorder?.onStart(activity = activity)
-                    ?: appLogger.w("$TAG: Calling onStart with a null recorder.")
-            }
-        }
-    }
-
-    override fun onStop(activity: Activity) {
-        coroutineScope.launch {
-            mutex.withLock {
-                startedActivities.remove(activity)
-
-                if (!isAnonymousUsageDataEnabled) return@withLock
-
-                anonymousAnalyticsRecorder?.onStop()
-                    ?: appLogger.w("$TAG: Calling onStop with a null recorder.")
+                existing.filterKeys { it !in targets }.values.forEach { it.close() }
             }
         }
     }
 
     override fun sendEvent(event: AnalyticsEvent) {
-        coroutineScope.launch {
-            mutex.withLock {
-                if (!isAnonymousUsageDataEnabled) return@withLock
-
-                anonymousAnalyticsRecorder?.sendEvent(event = event)
-                    ?: appLogger.w("$TAG: Calling sendEvent with key : ${event.key} with a null recorder.")
+        val account = selectedAccount.value
+        if (account == null) {
+            scope.launch {
+                selectedAccount.filterNotNull().first().userId?.let { sendEventTo(it, event) }
             }
+        } else {
+            account.userId?.let { sendEventTo(it, event) }
         }
     }
 
-    private suspend fun handleTrackingIdentifier(
-        analyticsIdentifierResult: AnalyticsIdentifierResult,
-        analyticsProfileProperties: AnalyticsProfileProperties,
-        propagateIdentifier: suspend () -> Unit,
-        migrationComplete: suspend () -> Unit
-    ) {
-        when (analyticsIdentifierResult) {
-            is AnalyticsIdentifierResult.NonExistingIdentifier -> {
-                anonymousAnalyticsRecorder?.setTrackingIdentifierWithoutMerge(
-                    identifier = analyticsIdentifierResult.identifier,
-                    shouldPropagateIdentifier = true,
-                    analyticsProfileProperties = analyticsProfileProperties,
-                    propagateIdentifier = propagateIdentifier
-                )
-            }
+    override fun sendEvent(userId: UserId, event: AnalyticsEvent) {
+        sendEventTo(userId, event)
+    }
 
-            is AnalyticsIdentifierResult.ExistingIdentifier -> {
-                anonymousAnalyticsRecorder?.setTrackingIdentifierWithoutMerge(
-                    identifier = analyticsIdentifierResult.identifier,
-                    shouldPropagateIdentifier = false,
-                    analyticsProfileProperties = analyticsProfileProperties,
-                    propagateIdentifier = {}
-                )
-            }
+    override fun sendRegistrationEvent(event: AnalyticsEvent) {
+        sendEventTo(null, event)
+    }
 
-            is AnalyticsIdentifierResult.MigrationIdentifier -> {
-                anonymousAnalyticsRecorder?.setTrackingIdentifierWithMerge(
-                    identifier = analyticsIdentifierResult.identifier,
-                    analyticsProfileProperties = analyticsProfileProperties,
-                    migrationComplete = migrationComplete
-                )
+    private fun sendEventTo(userId: UserId?, event: AnalyticsEvent) {
+        val currentSessions = sessions.value
+        if (currentSessions == null) {
+            scope.launch {
+                sessions.filterNotNull().first()[userId]?.sendEvent(event)
             }
-
-            is AnalyticsIdentifierResult.Disabled -> {}
-            is AnalyticsIdentifierResult.RegistrationIdentifier -> {
-                anonymousAnalyticsRecorder?.setTrackingIdentifierWithoutMerge(
-                    identifier = analyticsIdentifierResult.identifier,
-                    shouldPropagateIdentifier = false,
-                    analyticsProfileProperties = analyticsProfileProperties,
-                    propagateIdentifier = {}
-                )
-            }
+        } else {
+            currentSessions[userId]?.sendEvent(event)
         }
     }
 
-    override fun isAnalyticsInitialized(): Boolean =
-        anonymousAnalyticsRecorder?.isAnalyticsInitialized() ?: run {
-            appLogger.w("$TAG: Calling isAnalyticsInitialized with a null recorder.")
-            false
-        }
+    private fun selectedSession(): SessionAnalytics<*>? = selectedAccount.value?.let { sessions.value?.get(it.userId) }
+
+    override fun isAnalyticsInitialized(): Boolean = selectedSession()?.isEnabled == true
 
     override fun recordView(screen: String) {
-        if (!VIEW_TRACKING_ENABLED) {
-            appLogger.d("$TAG: View tracking is disabled for this build.")
-            return
-        }
-        coroutineScope.launch {
-            mutex.withLock {
-                if (!isAnonymousUsageDataEnabled) return@withLock
-                anonymousAnalyticsRecorder?.recordView(screen.convertToCamelCase())
-            }
-        }
+        if (trackViews) selectedSession()?.recordView(screen.convertToCamelCase())
     }
 
     override fun stopView(screen: String) {
-        if (!VIEW_TRACKING_ENABLED) {
-            appLogger.d("$TAG: View tracking is disabled for this build.")
-            return
-        }
-        coroutineScope.launch {
-            mutex.withLock {
-                if (!isAnonymousUsageDataEnabled) return@withLock
-                anonymousAnalyticsRecorder?.stopView(screen.convertToCamelCase())
-            }
-        }
-    }
-
-    override fun applicationOnCreate() {
-        if (!isAnonymousUsageDataEnabled) return
-
-        anonymousAnalyticsRecorder?.applicationOnCreate()
-            ?: appLogger.w("$TAG: Calling applicationOnCreate with a null recorder.")
+        if (trackViews) selectedSession()?.stopView(screen.convertToCamelCase())
     }
 }

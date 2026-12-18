@@ -99,7 +99,9 @@ private fun Context.saveFileDataToDownloadsFolder(assetName: String, downloadedD
     val sourceFile = downloadedDataPath.toFile()
     val cachedBytes = Files.size(sourceFile.toPath())
     if (fileSize > 0L && cachedBytes == 0L) {
-        throw IOException("Attachment cache is empty before saving to Downloads (expectedBytes=$fileSize, cachedBytes=$cachedBytes)")
+        throw DownloadsSaveException(
+            "Attachment cache is empty before saving to Downloads (expectedBytes=$fileSize, cachedBytes=$cachedBytes)"
+        )
     }
 
     val resolver = contentResolver
@@ -124,7 +126,7 @@ private fun Context.saveFileDataToDownloadsFolder(assetName: String, downloadedD
             contentValues.put(DISPLAY_NAME, availableAssetName.withTimestampSuffix(System.currentTimeMillis()))
             resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
         }
-        val downloadedUri = insertedUri ?: throw IOException("Could not create an entry in Downloads")
+        val downloadedUri = insertedUri ?: throw DownloadsSaveException("Could not create an entry in Downloads")
         downloadedUri.also {
             resolver.copyFileToDownloads(it, sourceFile, fileSize, cachedBytes)
         }
@@ -187,7 +189,7 @@ private fun ContentResolver.copyFileBytes(destinationUri: Uri, sourceFile: File)
 private fun ContentResolver.copyFileToDownloads(destinationUri: Uri, sourceFile: File, expectedBytes: Long, cachedBytes: Long) {
     try {
         val copiedBytes = copyFileBytes(destinationUri, sourceFile)
-            ?: throw IOException("Could not open Downloads for writing (expectedBytes=$expectedBytes, cachedBytes=$cachedBytes)")
+            ?: throw DownloadsSaveException("Could not open Downloads for writing (expectedBytes=$expectedBytes, cachedBytes=$cachedBytes)")
         if (expectedBytes > 0L || cachedBytes > 0L) {
             verifyDownload(destinationUri, expectedBytes, cachedBytes, copiedBytes)
         }
@@ -203,10 +205,12 @@ private fun ContentResolver.verifyDownload(destinationUri: Uri, expectedBytes: L
         -1
     } else {
         openInputStream(destinationUri)?.use { it.read() }
-            ?: throw IOException("Could not verify the attachment in Downloads (cachedBytes=$cachedBytes, copiedBytes=$copiedBytes)")
+            ?: throw DownloadsSaveException(
+                "Could not verify the attachment in Downloads (cachedBytes=$cachedBytes, copiedBytes=$copiedBytes)"
+            )
     }
     if (firstByte == -1) {
-        throw IOException(
+        throw DownloadsSaveException(
             "Attachment became empty while saving to Downloads " +
                 "(expectedBytes=$expectedBytes, cachedBytes=$cachedBytes, copiedBytes=$copiedBytes)"
         )
@@ -522,6 +526,9 @@ suspend fun Context.getDependenciesVersion(): Map<String, String?> = withContext
     }
 }
 
+/** Failure while saving to Downloads. The message holds only counts and fixed text, so it is safe to log. */
+class DownloadsSaveException(message: String) : IOException(message)
+
 @Suppress("TooGenericExceptionCaught") // setDataSource throws a bare RuntimeException
 fun getAudioLengthInMs(dataPath: Path, mimeType: String): Long =
     if (isAudioMimeType(mimeType)) {
@@ -534,7 +541,7 @@ fun getAudioLengthInMs(dataPath: Path, mimeType: String): Long =
             rawDuration.milliseconds.inWholeMilliseconds
         } catch (e: RuntimeException) {
             // Unreadable or empty file, e.g. a recording cut short by a dead audioserver.
-            appLogger.e("Could not read audio length, using 0: ${e.message}")
+            appLogger.e("Could not read audio length, using 0: ${e::class.simpleName}")
             0L
         } finally {
             retriever.release()

@@ -95,7 +95,7 @@ class AvatarPickerViewModel @Inject constructor(
                     pictureState = PictureState.Empty
                 }
             } catch (e: Exception) {
-                appLogger.e("There was an error loading the user avatar", e)
+                appLogger.e("There was an error loading the user avatar: ${e::class.simpleName}")
                 initialPictureLoadingState = InitialPictureLoadingState.None
             }
         }

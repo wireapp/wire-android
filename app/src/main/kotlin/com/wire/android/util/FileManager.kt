@@ -59,7 +59,8 @@ class FileManager @Inject constructor(@ApplicationContext private val context: C
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            appLogger.e("There was an error while saving the file to the Downloads folder: ${e::class.simpleName}")
+            val detail = if (e is DownloadsSaveException) "${e::class.simpleName}: ${e.message}" else e::class.simpleName
+            appLogger.e("There was an error while saving the file to the Downloads folder: $detail")
             onError()
             return@withContext
         }

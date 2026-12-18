@@ -117,12 +117,10 @@ class AudioMediaRecorder @Inject constructor(
         }
         true
     } catch (e: IllegalStateException) {
-        e.printStackTrace()
-        appLogger.e("[RecordAudio] startRecording: IllegalStateException - ${e.message}")
+        appLogger.e("[RecordAudio] startRecording: ${e::class.simpleName}")
         false
     } catch (e: IOException) {
-        e.printStackTrace()
-        appLogger.e("[RecordAudio] startRecording: IOException - ${e.message}")
+        appLogger.e("[RecordAudio] startRecording: ${e::class.simpleName}")
         false
     }
 
@@ -179,7 +177,7 @@ class AudioMediaRecorder @Inject constructor(
         try {
             audioRecorder?.takeIf { it.recordingState == AudioRecord.RECORDSTATE_RECORDING }?.stop()
         } catch (e: IllegalStateException) {
-            appLogger.e("[RecordAudio] stop: IllegalStateException - ${e.message}")
+            appLogger.e("[RecordAudio] stop: ${e::class.simpleName}")
         }
         val job = recordingJob
         job?.cancelAndJoin()
@@ -224,14 +222,13 @@ class AudioMediaRecorder @Inject constructor(
                         }
                 }
             } catch (e: IOException) {
-                e.printStackTrace()
                 appLogger.e("[RecordAudio] writeAudioDataToFile: ${e::class.simpleName}")
             } finally {
                 // After the sink is closed and flushed, and on every exit including cancellation, so the sizes match the file.
                 try {
                     updateWavHeader(outputPath)
                 } catch (e: IOException) {
-                    appLogger.e("[RecordAudio] updateWavHeader: IOException - ${e.message}")
+                    appLogger.e("[RecordAudio] updateWavHeader: ${e::class.simpleName}")
                 }
             }
         }
@@ -359,7 +356,7 @@ class AudioMediaRecorder @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            appLogger.e("Could not convert wav to m4a: ${e.message}", throwable = e)
+            appLogger.e("Could not convert wav to m4a: ${e::class.simpleName}")
             success = false
         } finally {
             try {
@@ -368,7 +365,7 @@ class AudioMediaRecorder @Inject constructor(
                     safeMuxer.release()
                 }
             } catch (e: Exception) {
-                appLogger.e("Could not stop or release MediaMuxer: ${e.message}", throwable = e)
+                appLogger.e("Could not stop or release MediaMuxer: ${e::class.simpleName}")
                 success = false
             }
 
@@ -378,7 +375,7 @@ class AudioMediaRecorder @Inject constructor(
                     safeCodec.release()
                 }
             } catch (e: Exception) {
-                appLogger.e("Could not stop or release MediaCodec: ${e.message}", throwable = e)
+                appLogger.e("Could not stop or release MediaCodec: ${e::class.simpleName}")
                 success = false
             }
         }

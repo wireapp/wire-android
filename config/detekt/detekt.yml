@@ -498,14 +498,14 @@ style:
         allowedPatterns: ''
     ForbiddenImport:
         active: true
-        # Log through appLogger, which owns the log data policy (docs/adr/0021-log-data-policy.md).
+        # Log through appLogger, which owns the log data policy (docs/adr/0023-log-data-policy.md).
         imports:
             - value: 'android.util.Log'
-              reason: 'Log through appLogger (com.wire.android.appLogger) instead of android.util.Log. See docs/adr/0021-log-data-policy.md.'
+              reason: 'Log through appLogger (com.wire.android.appLogger) instead of android.util.Log. See docs/adr/0023-log-data-policy.md.'
             - value: 'android.util.Log.*'
-              reason: 'Log through appLogger (com.wire.android.appLogger) instead of android.util.Log. See docs/adr/0021-log-data-policy.md.'
+              reason: 'Log through appLogger (com.wire.android.appLogger) instead of android.util.Log. See docs/adr/0023-log-data-policy.md.'
             - value: 'co.touchlab.kermit.*'
-              reason: 'Log through appLogger (com.wire.android.appLogger) instead of Kermit directly. See docs/adr/0021-log-data-policy.md.'
+              reason: 'Log through appLogger (com.wire.android.appLogger) instead of Kermit directly. See docs/adr/0023-log-data-policy.md.'
         forbiddenPatterns: ''
         excludes:
             # Test code logs to the test runner on purpose; tests/ is the e2e framework (androidTest + support classes).

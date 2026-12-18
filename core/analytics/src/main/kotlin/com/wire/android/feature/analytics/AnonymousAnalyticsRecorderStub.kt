@@ -17,7 +17,6 @@
  */
 package com.wire.android.feature.analytics
 
-import android.app.Activity
 import android.content.Context
 import com.wire.android.feature.analytics.model.AnalyticsEvent
 import com.wire.android.feature.analytics.model.AnalyticsProfileProperties
@@ -25,30 +24,14 @@ import com.wire.android.feature.analytics.model.AnalyticsSettings
 
 open class AnonymousAnalyticsRecorderStub : AnonymousAnalyticsRecorder {
     override fun configure(context: Context, analyticsSettings: AnalyticsSettings) = Unit
-
-    override fun onStart(activity: Activity) = Unit
-
-    override fun onStop() = Unit
-
+    override fun beginSession() = Unit
+    override fun endSession() = Unit
     override fun sendEvent(event: AnalyticsEvent) = Unit
-
     override fun halt() = Unit
-
-    override suspend fun setTrackingIdentifierWithMerge(
-        identifier: String,
-        analyticsProfileProperties: AnalyticsProfileProperties,
-        migrationComplete: suspend () -> Unit
-    ) = Unit
-
-    override suspend fun setTrackingIdentifierWithoutMerge(
-        identifier: String,
-        shouldPropagateIdentifier: Boolean,
-        analyticsProfileProperties: AnalyticsProfileProperties,
-        propagateIdentifier: suspend () -> Unit
-    ) = Unit
-
+    override fun stop() = Unit
+    override fun setTrackingIdentifier(identifier: String, merge: Boolean) = TrackingIdentifierUpdate.Failed
+    override fun setProfileProperties(profileProperties: AnalyticsProfileProperties) = Unit
     override fun isAnalyticsInitialized(): Boolean = false
-    override fun applicationOnCreate() = Unit
     override fun recordView(screen: String) = Unit
     override fun stopView(screen: String) = Unit
 }

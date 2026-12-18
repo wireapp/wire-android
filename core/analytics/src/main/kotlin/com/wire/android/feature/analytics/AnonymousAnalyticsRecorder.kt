@@ -17,44 +17,32 @@
  */
 package com.wire.android.feature.analytics
 
-import android.app.Activity
 import android.content.Context
 import com.wire.android.feature.analytics.model.AnalyticsEvent
 import com.wire.android.feature.analytics.model.AnalyticsProfileProperties
 import com.wire.android.feature.analytics.model.AnalyticsSettings
 
 interface AnonymousAnalyticsRecorder {
-    fun configure(
-        context: Context,
-        analyticsSettings: AnalyticsSettings
-    )
+    fun configure(context: Context, analyticsSettings: AnalyticsSettings)
 
-    fun onStart(activity: Activity)
-
-    fun onStop()
+    fun beginSession()
+    fun endSession()
 
     fun sendEvent(event: AnalyticsEvent)
-
     fun halt()
+    fun stop()
 
-    suspend fun setTrackingIdentifierWithMerge(
-        identifier: String,
-        analyticsProfileProperties: AnalyticsProfileProperties,
-        migrationComplete: suspend () -> Unit
-    )
-
-    suspend fun setTrackingIdentifierWithoutMerge(
-        identifier: String,
-        shouldPropagateIdentifier: Boolean,
-        analyticsProfileProperties: AnalyticsProfileProperties,
-        propagateIdentifier: suspend () -> Unit
-    )
+    fun setTrackingIdentifier(identifier: String, merge: Boolean): TrackingIdentifierUpdate
+    fun setProfileProperties(profileProperties: AnalyticsProfileProperties)
 
     fun isAnalyticsInitialized(): Boolean
 
-    fun applicationOnCreate()
-
     fun recordView(screen: String)
-
     fun stopView(screen: String)
+}
+
+enum class TrackingIdentifierUpdate {
+    Applied,
+    Merged,
+    Failed
 }

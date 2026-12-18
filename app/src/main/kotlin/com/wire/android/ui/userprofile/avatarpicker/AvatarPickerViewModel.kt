@@ -143,7 +143,7 @@ class AvatarPickerViewModel @Inject constructor(
                     }
                 }
             } catch (e: FileNotFoundException) {
-                appLogger.e("[AvatarPickerViewModel] Could not find a file", e)
+                appLogger.e("[AvatarPickerViewModel] Could not find a file: ${e::class.simpleName}")
                 showInfoMessage(InfoMessageType.ImageProcessError)
             }
         }

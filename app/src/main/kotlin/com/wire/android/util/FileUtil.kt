@@ -120,7 +120,7 @@ private fun Context.saveFileDataToDownloadsFolder(assetName: String, downloadedD
         } catch (e: IllegalStateException) {
             // MediaStore throws e.g. "Failed to build unique file" when it can't find a free name for the file,
             // so retry once with a name that can't be taken
-            appLogger.w("Inserting the file into Downloads failed, retrying with a unique name", e)
+            appLogger.w("Inserting the file into Downloads failed, retrying with a unique name: ${e::class.simpleName}")
             contentValues.put(DISPLAY_NAME, availableAssetName.withTimestampSuffix(System.currentTimeMillis()))
             resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
         }
@@ -309,10 +309,10 @@ private fun ByteArray.writeToFile(file: File): Long =
         file.outputStream().use { it.write(this) }
         this.size.toLong()
     } catch (e: FileNotFoundException) {
-        appLogger.e("[ResampleImage] Cannot find file ${file.path}", e)
+        appLogger.e("[ResampleImage] Cannot find the file to write: ${e::class.simpleName}")
         throw e
     } catch (e: IOException) {
-        appLogger.e("[ResampleImage] I/O error while writing the image", e)
+        appLogger.e("[ResampleImage] I/O error while writing the image: ${e::class.simpleName}")
         throw e
     }
 
@@ -391,7 +391,7 @@ fun openAssetFileWithExternalApp(
         }
         context.startActivity(intent)
     } catch (e: java.lang.IllegalArgumentException) {
-        appLogger.e("The file couldn't be found on the internal storage \n$e")
+        appLogger.e("The file couldn't be found on the internal storage: ${e::class.simpleName}")
         onError()
     } catch (noActivityFoundException: ActivityNotFoundException) {
         appLogger.e("Couldn't find a proper app to process the asset")
@@ -414,7 +414,7 @@ fun openAssetUrlWithExternalApp(
         }
         context.startActivity(intent)
     } catch (e: java.lang.IllegalArgumentException) {
-        appLogger.e("The file couldn't be found on the internal storage \n$e")
+        appLogger.e("The file couldn't be found on the internal storage: ${e::class.simpleName}")
         onError()
     } catch (noActivityFoundException: ActivityNotFoundException) {
         appLogger.e("Couldn't find a proper app to process the asset")
@@ -437,7 +437,7 @@ fun shareAssetFileWithExternalApp(assetDataPath: Path, context: Context, assetNa
         }
         context.startActivity(context.externalShareChooserIntent(intent))
     } catch (e: java.lang.IllegalArgumentException) {
-        appLogger.e("The file couldn't be found on the internal storage \n$e")
+        appLogger.e("The file couldn't be found on the internal storage: ${e::class.simpleName}")
         onError()
     } catch (noActivityFoundException: ActivityNotFoundException) {
         appLogger.e("Couldn't find a proper app to process the asset")

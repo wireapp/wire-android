@@ -225,7 +225,7 @@ class AudioMediaRecorder @Inject constructor(
                 }
             } catch (e: IOException) {
                 e.printStackTrace()
-                appLogger.e("[RecordAudio] writeAudioDataToFile: IOException - ${e.message}")
+                appLogger.e("[RecordAudio] writeAudioDataToFile: ${e::class.simpleName}")
             } finally {
                 // After the sink is closed and flushed, and on every exit including cancellation, so the sizes match the file.
                 try {

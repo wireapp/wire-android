@@ -42,8 +42,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.AnnotatedString
 import com.wire.android.R
 import com.wire.android.ui.authentication.create.common.ServerTitle
+import com.wire.android.ui.authentication.login.LoginDialogErrorData
 import com.wire.android.ui.authentication.login.LoginErrorDialog
 import com.wire.android.ui.authentication.login.WireAuthBackgroundLayout
 import com.wire.android.ui.authentication.login.sso.SsoIdentityChangedDialog
@@ -88,6 +90,16 @@ internal fun NewLoginRouteScreen(
     }
     (viewModel.state.flowState as? NewLoginFlowState.Error.DialogError)?.let { dialogErrorState ->
         LoginErrorDialog(dialogErrorState.toLoginDialogErrorData(), viewModel::onDismissDialog)
+    }
+    if (viewModel.state.flowState == NewLoginFlowState.SsoDisabledWithProxy) {
+        LoginErrorDialog(
+            LoginDialogErrorData(
+                title = stringResource(R.string.not_supported_dialog_title),
+                body = AnnotatedString(stringResource(R.string.sso_not_supported_dialog_description)),
+                actionTextId = android.R.string.ok,
+            ),
+            onDialogDismiss = viewModel::onDismissDialog,
+        )
     }
     if (viewModel.state.flowState == NewLoginFlowState.SsoIdentityChanged) {
         SsoIdentityChangedDialog(

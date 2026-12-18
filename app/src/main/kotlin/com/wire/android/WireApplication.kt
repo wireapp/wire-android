@@ -30,7 +30,7 @@ import androidx.work.Configuration
 import androidx.work.WorkManager
 import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.platformLogWriter
-import com.wire.android.analytics.ObserveCurrentSessionAnalyticsUseCase
+import com.wire.android.analytics.ObserveAnalyticsUseCase
 import com.wire.android.datastore.GlobalDataStore
 import com.wire.android.datastore.UserDataStoreProvider
 import com.wire.android.di.ApplicationScope
@@ -38,10 +38,9 @@ import com.wire.android.di.KaliumCoreLogic
 import com.wire.android.di.metro.WireApplicationGraph
 import com.wire.android.di.metro.WireViewModelDiagnostics
 import com.wire.android.di.metro.createWireApplicationGraph
+import com.wire.android.feature.analytics.AnalyticsSession
 import com.wire.android.feature.analytics.AnonymousAnalyticsManager
-import com.wire.android.feature.analytics.AnonymousAnalyticsManagerImpl
 import com.wire.android.feature.analytics.AnonymousAnalyticsRecorderImpl
-import com.wire.android.feature.analytics.globalAnalyticsManager
 import com.wire.android.feature.analytics.model.AnalyticsEvent
 import com.wire.android.feature.analytics.model.AnalyticsSettings
 import com.wire.android.navigation.runtime.WireNavigationDiagnostics
@@ -53,6 +52,7 @@ import com.wire.android.util.DataDogLogger
 import com.wire.android.util.logging.LogFileWriter
 import com.wire.android.util.getGitBuildId
 import com.wire.android.util.lifecycle.SyncLifecycleManager
+import com.wire.android.util.sha256
 import com.wire.android.workmanager.WireWorkerFactory
 import com.wire.android.workmanager.worker.enqueueAssetUploadObserver
 import com.wire.android.workmanager.worker.observeAnyUploadInProgress
@@ -60,16 +60,19 @@ import com.wire.kalium.common.logger.CoreLogger
 import com.wire.kalium.logger.KaliumLogLevel
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.CoreLogic
+import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.session.CurrentSessionResult
 import com.wire.kalium.logic.feature.session.GetAllSessionsResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -160,6 +163,7 @@ class WireApplication : BaseApp() {
 
         setupGlobalExceptionHandler()
 
+        initializeAnonymousAnalytics()
         startActivityLifecycleCallback()
         traceStartup("application.onCreate.afterSetup", startupAt)
 
@@ -190,11 +194,6 @@ class WireApplication : BaseApp() {
             launch {
                 traceStartup("deferred.offlineDownloadService.observe.start")
                 offlineDownloadServiceLauncher.value.observe()
-            }
-
-            launch {
-                traceStartup("deferred.recentlyEndedCall.observe.start")
-                observeRecentlyEndedCall()
             }
 
             launch {
@@ -232,17 +231,6 @@ class WireApplication : BaseApp() {
                 coreLogic.value.getSessionScope(it.userId).calls.setBackground(!isAppVisible)
             }
         }
-    }
-
-    private suspend fun observeRecentlyEndedCall() {
-        coreLogic.value.getGlobalScope().session.currentSessionFlow().filterIsInstance(CurrentSessionResult.Success::class)
-            .filter { session -> session.accountInfo.isValid() }
-            .flatMapLatest { session ->
-                coreLogic.value.getSessionScope(session.accountInfo.userId).calls.observeRecentlyEndedCallMetadata()
-            }
-            .collect { metadata ->
-                analyticsManager.value.sendEvent(AnalyticsEvent.RecentlyEndedCallEvent(metadata))
-            }
     }
 
     private suspend fun observeAssetUploadState() {
@@ -363,16 +351,13 @@ class WireApplication : BaseApp() {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
             override fun onActivityStarted(activity: Activity) {
                 traceStartup("activity.started:${activity::class.java.simpleName}")
-                globalAnalyticsManager.onStart(activity)
             }
 
             override fun onActivityResumed(activity: Activity) {
                 traceStartup("activity.resumed:${activity::class.java.simpleName}")
             }
             override fun onActivityPaused(activity: Activity) {}
-            override fun onActivityStopped(activity: Activity) {
-                globalAnalyticsManager.onStop(activity)
-            }
+            override fun onActivityStopped(activity: Activity) {}
 
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
             override fun onActivityDestroyed(activity: Activity) {}
@@ -394,69 +379,77 @@ class WireApplication : BaseApp() {
 
         appLogger.i("Logger initialized after splash")
         logDeviceInformation()
-        initializeAnonymousAnalytics()
     }
 
     private fun initializeAnonymousAnalytics() {
         if (!BuildConfig.ANALYTICS_ENABLED) return
 
-        val anonymousAnalyticsRecorder = AnonymousAnalyticsRecorderImpl(BuildConfig.VERSION_NAME, BuildConfig.APP_NAME)
         val analyticsSettings = AnalyticsSettings(
             countlyAppKey = BuildConfig.ANALYTICS_APP_KEY,
             countlyServerUrl = BuildConfig.ANALYTICS_SERVER_URL,
-            enableDebugLogging = BuildConfig.DEBUG
+            enableDebugLogging = BuildConfig.DEBUG,
         )
+        val sessionScope by lazy { coreLogic.value.getGlobalScope().session }
+        val observeAnalytics by lazy {
+            ObserveAnalyticsUseCase(
+                getAnalyticsContactsData = { userId -> coreLogic.value.getSessionScope(userId).getAnalyticsContactsData() },
+                observeTrackingIdentifier = { userId ->
+                    coreLogic.value.getSessionScope(userId).observeAnalyticsTrackingIdentifierStatus()
+                },
+                identifierManager = { userId -> coreLogic.value.getSessionScope(userId).analyticsIdentifierManager },
+                userDataStoreProvider = userDataStoreProvider.value,
+                globalDataStore = globalDataStore.value,
+                currentBackend = { userId -> coreLogic.value.getSessionScope(userId).users.serverLinks() },
+            )
+        }
 
-        val analyticsResultFlow = ObserveCurrentSessionAnalyticsUseCase(
-            currentSessionFlow = coreLogic.value.getGlobalScope().session.currentSessionFlow(),
-            getAnalyticsContactsData = { userId ->
-                coreLogic.value.getSessionScope(userId).getAnalyticsContactsData()
-            },
-            observeAnalyticsTrackingIdentifierStatusFlow = { userId ->
-                coreLogic.value.getSessionScope(userId).observeAnalyticsTrackingIdentifierStatus()
-            },
-            analyticsIdentifierManagerProvider = { userId ->
-                coreLogic.value.getSessionScope(userId).analyticsIdentifierManager
-            },
-            userDataStoreProvider = userDataStoreProvider.value,
-            globalDataStore = globalDataStore.value,
-            currentBackend = { userId ->
-                coreLogic.value.getSessionScope(userId).users.serverLinks()
-            }
-        ).invoke()
-
-        AnonymousAnalyticsManagerImpl.init(
+        analyticsManager.value.init(
             context = this,
             analyticsSettings = analyticsSettings,
-            analyticsResultFlow = analyticsResultFlow,
-            anonymousAnalyticsRecorder = anonymousAnalyticsRecorder,
-            propagationHandler = { manager, identifier ->
-                manager.propagateTrackingIdentifier(identifier)
+            validAccounts = flow {
+                emitAll(sessionScope.allSessionsFlow().map { result ->
+                    (result as? GetAllSessionsResult.Success)?.sessions.orEmpty()
+                        .filter { it.isValid() }
+                        .mapTo(mutableSetOf()) { it.userId }
+                })
             },
-            migrationHandler = { manager ->
-                manager.onMigrationComplete()
-            }
+            activeAccount = flow {
+                emitAll(sessionScope.currentSessionFlow().map { result ->
+                    (result as? CurrentSessionResult.Success)?.accountInfo?.takeIf { it.isValid() }?.userId
+                })
+            },
+            appVisible = currentScreenManager.isAppVisibleFlow(),
+            sessionFactory = { userId ->
+                val instanceName = userId?.let { "wire-account-${it.toString().sha256()}" } ?: "wire-registration"
+                val recorder = AnonymousAnalyticsRecorderImpl(BuildConfig.VERSION_NAME, BuildConfig.APP_NAME, instanceName)
+                if (userId == null) {
+                    AnalyticsSession(recorder, observeAnalytics.forRegistration())
+                } else {
+                    AnalyticsSession(recorder, observeAnalytics.forAccount(userId), observeCallAnalytics(userId))
+                }
+            },
+            propagationHandler = { manager, identifier -> manager.propagateTrackingIdentifier(identifier) },
+            migrationHandler = { manager -> manager.onMigrationComplete() },
         )
 
-        AnonymousAnalyticsManagerImpl.applicationOnCreate()
+        globalAppScope.launch { observeAppOpen() }
+    }
 
-        // observe the app visibility state and send AppOpen event if the app goes from the background to the foreground
-        globalAppScope.launch {
-            currentScreenManager
-                .isAppVisibleFlow()
-                .filter { isVisible -> isVisible }
-                .collect {
-                    val currentSessionResult = coreLogic.value.getGlobalScope().session.currentSessionFlow().first()
-                    val isTeamMember = if (currentSessionResult is CurrentSessionResult.Success) {
-                        coreLogic.value.getSessionScope(currentSessionResult.accountInfo.userId).team.isSelfATeamMember()
-                    } else {
-                        null
-                    }
+    private fun observeCallAnalytics(userId: UserId) = flow {
+        val calls = coreLogic.value.getSessionScope(userId).calls
+        emitAll(calls.observeRecentlyEndedCallMetadata().map { AnalyticsEvent.RecentlyEndedCallEvent(it) })
+    }
 
-                    AnonymousAnalyticsManagerImpl.sendEvent(
-                        AnalyticsEvent.AppOpen(isTeamMember)
-                    )
-                }
+    private suspend fun observeAppOpen() {
+        currentScreenManager.isAppVisibleFlow().filter { it }.collect {
+            val currentSession = coreLogic.value.getGlobalScope().session.currentSessionFlow().first()
+            val account = (currentSession as? CurrentSessionResult.Success)?.accountInfo?.takeIf { it.isValid() }
+            if (account == null) {
+                analyticsManager.value.sendRegistrationEvent(AnalyticsEvent.AppOpen(isTeamMember = null))
+            } else {
+                val isTeamMember = coreLogic.value.getSessionScope(account.userId).team.isSelfATeamMember()
+                analyticsManager.value.sendEvent(account.userId, AnalyticsEvent.AppOpen(isTeamMember))
+            }
         }
     }
 

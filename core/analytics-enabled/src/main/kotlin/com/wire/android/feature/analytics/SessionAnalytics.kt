@@ -53,6 +53,7 @@ internal class SessionAnalytics<T>(
     private val initialSettings = CompletableDeferred<Boolean>(job)
     private var isForeground = false
     private var hasOpenSession = false
+
     @Volatile
     var isEnabled: Boolean = false
         private set

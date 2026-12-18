@@ -407,16 +407,20 @@ class WireApplication : BaseApp() {
             context = this,
             analyticsSettings = analyticsSettings,
             validAccounts = flow {
-                emitAll(sessionScope.allSessionsFlow().map { result ->
-                    (result as? GetAllSessionsResult.Success)?.sessions.orEmpty()
-                        .filter { it.isValid() }
-                        .mapTo(mutableSetOf()) { it.userId }
-                })
+                emitAll(
+                    sessionScope.allSessionsFlow().map { result ->
+                        (result as? GetAllSessionsResult.Success)?.sessions.orEmpty()
+                            .filter { it.isValid() }
+                            .mapTo(mutableSetOf()) { it.userId }
+                    }
+                )
             },
             activeAccount = flow {
-                emitAll(sessionScope.currentSessionFlow().map { result ->
-                    (result as? CurrentSessionResult.Success)?.accountInfo?.takeIf { it.isValid() }?.userId
-                })
+                emitAll(
+                    sessionScope.currentSessionFlow().map { result ->
+                        (result as? CurrentSessionResult.Success)?.accountInfo?.takeIf { it.isValid() }?.userId
+                    }
+                )
             },
             appVisible = currentScreenManager.isAppVisibleFlow(),
             sessionFactory = { userId ->

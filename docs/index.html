@@ -1255,6 +1255,50 @@ not require the build job. See the <a href="../../scripts/dev/README_FIREBASE_DI
                 </div>
             </div>
             
+            <div class="panel panel-default">
+                <div class="panel-heading adr-pending">
+                    <h4 class="panel-title">
+                        <a data-toggle="collapse" href="#collapse22">23. Log data policy</a>
+
+                        
+                        <i class="adr-icon fas fa-fw fa-hourglass-half"></i>
+                        
+
+                    </h4>
+                </div>
+                <div id="collapse22" class="panel-collapse collapse">
+                    <div class="panel-body"><h1>23. Log data policy</h1>
+<p>Date: 2026-11-25</p>
+<h2>Status</h2>
+<p>Proposed</p>
+<h2>Context</h2>
+<p>What a log may contain was never written down. Kalium writes most of the logs and owns the shared logger, so it records the policy in <a href="https://github.com/wireapp/kalium/blob/develop/docs/adr/0020-log-data-policy.md">ADR 0020</a>. It sets the rules for credentials, IDs, hosts and domains, URL paths and query values, exception messages and content. Hosts, domains and URL paths are logged in clear. Only IDs, credentials and content are hidden.</p>
+<p>The app adds its own log writers and decides where logs go. It needs to say which sinks exist, who owns each one, and how they follow the policy.</p>
+<h2>Decision</h2>
+<p>The app follows Kalium's <a href="https://github.com/wireapp/kalium/blob/develop/docs/adr/0020-log-data-policy.md">log data policy</a>. A change to the table goes through the Kalium ADR.</p>
+<p>App code logs through <code>AppLogger</code>, which feeds the same writers as Kalium's <code>CoreLogger</code>. Logging is on by default on <code>dev</code>, <code>alpha</code> and <code>beta</code> builds (<code>logging_enabled</code> in <code>default.json</code>) and off on <code>prod</code> and <code>fdroid</code> until the user turns it on.</p>
+<p><code>alpha</code> (<code>com.wire.internal</code>) and <code>beta</code> (<code>com.wire.android.internal</code>) are internal builds that Wire staff use. They talk to the production backend with real accounts. They may log and send to DataDog, and the log content still follows the policy. <code>dev</code> is the developer build, and its default backend is the staging backend. <code>prod</code> and <code>fdroid</code> are the public builds.</p>
+<p>These are the sinks:</p>
+<p>| Sink | What it is | When it runs | Owner |
+| --- | --- | --- | --- |
+| Logcat | <code>platformLogWriter()</code> | Always. Warn and above, or verbose when logging is on. | App (<code>WireApplication</code>) |
+| Rolling log files | <code>LogFileWriterImpl</code> writes <code>wire_logs.log</code> and its rolls to <code>cacheDir/logs</code> | When logging is on | App (<code>util/logging</code>) |
+| Support ZIP | <code>CompressedLogsArchiveCreator</code> zips the logs directory, and <code>LogShareLauncher</code> shares it | When the user shares logs or reports a bug | App (<code>util/logging/LogSharing.kt</code>) |
+| DataDog logs | <code>DataDogLogger</code> | Only on <code>dev</code>, <code>alpha</code> and <code>beta</code> builds, and only if logging is on when the app starts. The <code>public</code> source set used by <code>prod</code> and <code>fdroid</code> is a no-op. | App (<code>src/private</code>, <code>src/public</code>) |
+| DataDog crash reports and RUM | DataDog SDK, set up in <code>ExternalLoggerManager</code> | On every <code>dev</code>, <code>alpha</code> and <code>beta</code> build at startup (<code>WireApplication.initializeApplicationLoggingFrameworks</code>), whether logging is on or off. It does not go through the log writers. | App (<code>src/private</code>) |</p>
+<p>Every log writer receives the same message, so the producer must apply the policy before it logs. A sink does not sanitize on its own.</p>
+<p><a href="0015-migrate-legacy-diagnostic-logs.md">ADR 0015</a> still applies to retained log files: direct file logging, the legacy snapshot and the single ZIP export.</p>
+<h2>Consequences</h2>
+<p>Reviews and lint rules for app code point at one table in Kalium. The sink list shows where a leak ends up and who to ask.</p>
+<p><code>alpha</code> and <code>beta</code> are internal builds on the production backend, and they may log and send to DataDog. Their log content follows the same policy as every other build. Kalium does not know the build type, so nothing relaxes the policy for them.</p>
+<p>The log tag breaks the policy today. Kalium builds it from the full user ID and client ID, which the policy allows only as a 7-character hint. The domain in the tag is fine. Every log writer receives the tag. The rolling files and the support ZIP write it out, and <code>DataDogLogger</code> also sends <code>userId</code> and <code>clientId</code> as attributes. This needs a follow-up change in Kalium and in <code>DataDogLogger</code>.</p>
+<p>DataDog is attached once, at startup. Turning logging on later does not add it, and turning logging off leaves it attached until the app restarts. This needs a follow-up change so the toggle takes effect at once.</p>
+<p>RUM tracks activities with <code>trackExtras = true</code>, so it sends <code>Intent</code> extras to DataDog on <code>dev</code>, <code>alpha</code> and <code>beta</code> builds even with logging off. An extra that carries an ID or other user data reaches DataDog without passing through the policy.</p>
+<p>Logs already on devices and in support bundles, written before the policy, are not rewritten. Whether to change how retained logs and exports work is a later decision. ADR 0015 stays in force until then.</p>
+</div>
+                </div>
+            </div>
+            
         </div>
         <footer>
             Generated with &lt;3 using ADR Viewer

@@ -207,7 +207,7 @@ private fun MenuPopUp(
                 )
             }
 
-            List(items.size) { index ->
+            repeat(items.size) { index ->
                 HorizontalDivider(
                     color = colorsScheme().divider
                 )

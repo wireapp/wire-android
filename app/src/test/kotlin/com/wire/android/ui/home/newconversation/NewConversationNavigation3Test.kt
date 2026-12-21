@@ -128,7 +128,7 @@ class NewConversationNavigation3Test {
 
         factories.forEach { factory ->
             assertThrows(IllegalArgumentException::class.java) {
-                factory()
+                val _ = factory()
             }
         }
     }

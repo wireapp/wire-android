@@ -58,7 +58,7 @@ fun MarkdownBlockQuote(
             )
     ) {
 
-        blockQuote.children.map { child ->
+        blockQuote.children.forEach { child ->
             when (child) {
                 is MarkdownNode.Block.BlockQuote -> MarkdownBlockQuote(child, nodeData, clickable = clickable)
                 is MarkdownNode.Block.Paragraph -> {

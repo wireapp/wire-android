@@ -112,7 +112,7 @@ private fun Context.linkOrCopyToFileProviderSharedCache(sourceFile: File, displa
         cacheName
     }
     val shareFile = fileProviderSharedCacheFile(shareName)
-    runCatching {
+    val _ = runCatching {
         Files.createLink(shareFile.toPath(), sourceFile.toPath())
     }.recoverCatching {
         sourceFile.copyTo(shareFile, overwrite = true)

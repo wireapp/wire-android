@@ -82,7 +82,7 @@ class ExpiringMap<K, V>(
 
     private fun removeAllExpired() {
         val now = currentTime()
-        timestamps.entries.onEach { (key, expiration) ->
+        timestamps.entries.forEach { (key, expiration) ->
             if (expiration <= now) {
                 val value = delegate.remove(key)
                 onEntryExpired?.invoke(key, value)

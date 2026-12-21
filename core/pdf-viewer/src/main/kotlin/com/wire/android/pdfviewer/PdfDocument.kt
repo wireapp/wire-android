@@ -96,8 +96,8 @@ internal class PdfDocument internal constructor(
         lock.withLock {
             if (closed) return
             closed = true
-            runCatching { renderer.close() }
-            runCatching { descriptor.close() }
+            val _ = runCatching { renderer.close() }
+            val _ = runCatching { descriptor.close() }
         }
     }
 
@@ -130,7 +130,7 @@ internal fun openPdfDocument(file: File): Result<PdfDocument> = runCatching {
     try {
         PdfDocument(descriptor, PdfRenderer(descriptor))
     } catch (error: Throwable) {
-        runCatching { descriptor.close() }
+        val _ = runCatching { descriptor.close() }
         throw error
     }
 }

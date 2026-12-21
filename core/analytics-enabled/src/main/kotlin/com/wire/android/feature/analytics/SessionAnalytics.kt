@@ -81,18 +81,32 @@ internal class SessionAnalytics<T>(
             }
         }
         scope.launch {
-            session.events.collect(::sendEvent)
+            session.events.collect { sendEvent(it) }
         }
     }
 
-    fun sendEvent(event: AnalyticsEvent) {
+    fun sendEvent(event: AnalyticsEvent): Job {
         val settingsWereLoading = !initialSettings.isCompleted
-        scope.launch {
+        return scope.launch {
             val initiallyEnabled = initialSettings.await()
             if (settingsWereLoading && !initiallyEnabled) return@launch
             mutex.withLock {
                 if (isEnabled) recorder.sendEvent(event)
             }
+        }
+    }
+
+    fun recordFinalEventAndStop(event: AnalyticsEvent): Job = scope.launch {
+        initialSettings.await()
+        mutex.withLock {
+            if (!isEnabled) return@withLock
+
+            recorder.sendEvent(event)
+            isEnabled = false
+            updateForegroundSession()
+            recorder.attemptToSendStoredRequests()
+            // Stopping keeps requests that Countly has yet to send.
+            recorder.stop()
         }
     }
 

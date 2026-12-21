@@ -84,7 +84,6 @@ class CreateAccountUsernameViewModel @Inject constructor(
                 SetUserHandleResult.Failure.HandleExists -> HandleUpdateErrorState.TextFieldError.UsernameTakenError
                 SetUserHandleResult.Failure.InvalidHandle -> HandleUpdateErrorState.TextFieldError.UsernameInvalidError
                 SetUserHandleResult.Success -> {
-                    registrationAnalyticsManager.sendEventIfEnabled(AnalyticsEvent.RegistrationPersonalAccount.CreationCompleted)
                     finalizeRegistrationAnalyticsMetadata()
                     HandleUpdateErrorState.None
                 }

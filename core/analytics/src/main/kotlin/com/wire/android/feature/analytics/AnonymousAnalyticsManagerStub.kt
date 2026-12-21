@@ -40,7 +40,8 @@ open class AnonymousAnalyticsManagerStub : AnonymousAnalyticsManager {
 
     override fun sendEvent(event: AnalyticsEvent) = Unit
     override fun sendEvent(userId: UserId, event: AnalyticsEvent) = Unit
-    override fun sendRegistrationEvent(event: AnalyticsEvent) = Unit
+    override suspend fun sendRegistrationEvent(event: AnalyticsEvent) = Unit
+    override suspend fun completeRegistration() = Unit
     override fun isAnalyticsInitialized(): Boolean = false
     override fun recordView(screen: String) = Unit
     override fun stopView(screen: String) = Unit

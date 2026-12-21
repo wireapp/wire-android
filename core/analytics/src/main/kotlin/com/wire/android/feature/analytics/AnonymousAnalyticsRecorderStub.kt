@@ -27,6 +27,7 @@ open class AnonymousAnalyticsRecorderStub : AnonymousAnalyticsRecorder {
     override fun beginSession() = Unit
     override fun endSession() = Unit
     override fun sendEvent(event: AnalyticsEvent) = Unit
+    override fun attemptToSendStoredRequests() = Unit
     override fun halt() = Unit
     override fun stop() = Unit
     override fun setTrackingIdentifier(identifier: String, merge: Boolean) = TrackingIdentifierUpdate.Failed

@@ -51,7 +51,9 @@ interface AnonymousAnalyticsManager {
 
     fun sendEvent(userId: UserId, event: AnalyticsEvent)
 
-    fun sendRegistrationEvent(event: AnalyticsEvent)
+    suspend fun sendRegistrationEvent(event: AnalyticsEvent)
+
+    suspend fun completeRegistration()
 
     fun isAnalyticsInitialized(): Boolean
 

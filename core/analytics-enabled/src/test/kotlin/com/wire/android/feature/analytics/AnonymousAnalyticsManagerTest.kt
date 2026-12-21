@@ -27,6 +27,7 @@ import com.wire.kalium.logic.data.user.UserId
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -168,6 +169,51 @@ class AnonymousAnalyticsManagerTest {
             verify(exactly = 0) {
                 registration.recorder.sendEvent(secondEvent)
                 firstAccount.recorder.sendEvent(firstEvent)
+            }
+        }
+    }
+
+    @Test
+    fun givenRegistrationTrackingIsEnabled_whenRegistrationCompletes_thenSendBeforeStopping() = runTest {
+        val arrangement = Arrangement(backgroundScope)
+        with(arrangement) {
+            registration.results.value = result(AnalyticsIdentifierResult.RegistrationIdentifier("registration"))
+            activeAccount.value = null
+            visible.value = true
+            runCurrent()
+
+            manager.sendRegistrationEvent(firstEvent)
+            manager.completeRegistration()
+            manager.sendRegistrationEvent(secondEvent)
+
+            verifyOrder {
+                registration.recorder.sendEvent(firstEvent)
+                registration.recorder.sendEvent(AnalyticsEvent.RegistrationPersonalAccount.CreationCompleted)
+                registration.recorder.endSession()
+                registration.recorder.attemptToSendStoredRequests()
+                registration.recorder.stop()
+            }
+            verify(exactly = 0) {
+                registration.recorder.halt()
+                registration.recorder.sendEvent(secondEvent)
+                firstAccount.recorder.attemptToSendStoredRequests()
+            }
+        }
+    }
+
+    @Test
+    fun givenRegistrationTrackingIsDisabled_whenRegistrationCompletes_thenNoSendIsAttempted() = runTest {
+        val arrangement = Arrangement(backgroundScope)
+        with(arrangement) {
+            registration.results.value = result(AnalyticsIdentifierResult.Disabled)
+            runCurrent()
+
+            manager.completeRegistration()
+
+            verify(exactly = 0) {
+                registration.recorder.sendEvent(any())
+                registration.recorder.attemptToSendStoredRequests()
+                registration.recorder.stop()
             }
         }
     }

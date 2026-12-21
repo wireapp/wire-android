@@ -20,6 +20,7 @@ package com.wire.android.analytics
 import com.wire.android.datastore.GlobalDataStore
 import com.wire.android.di.CurrentAccount
 import com.wire.android.di.KaliumCoreLogic
+import com.wire.android.feature.analytics.AnonymousAnalyticsManager
 import com.wire.kalium.logic.CoreLogic
 import com.wire.kalium.logic.data.user.UserId
 import kotlinx.coroutines.flow.firstOrNull
@@ -32,11 +33,13 @@ import dev.zacsweers.metro.Inject
 class FinalizeRegistrationAnalyticsMetadataUseCase @Inject constructor(
     private val globalDataStore: GlobalDataStore,
     @CurrentAccount private val currentAccount: UserId,
-    @KaliumCoreLogic private val coreLogic: CoreLogic
+    @KaliumCoreLogic private val coreLogic: CoreLogic,
+    private val anonymousAnalyticsManager: AnonymousAnalyticsManager,
 ) {
     suspend operator fun invoke() {
-        if (globalDataStore.isAnonymousRegistrationEnabled().firstOrNull() == false) return
+        if (globalDataStore.isAnonymousRegistrationEnabled().firstOrNull() != true) return
 
+        anonymousAnalyticsManager.completeRegistration()
         val trackId = globalDataStore.getAnonymousRegistrationTrackId()
         if (!trackId.isNullOrBlank()) {
             coreLogic.getSessionScope(currentAccount).setNewUserTrackingIdentifier(trackId)

@@ -29,6 +29,7 @@ interface AnonymousAnalyticsRecorder {
     fun endSession()
 
     fun sendEvent(event: AnalyticsEvent)
+    fun attemptToSendStoredRequests()
     fun halt()
     fun stop()
 

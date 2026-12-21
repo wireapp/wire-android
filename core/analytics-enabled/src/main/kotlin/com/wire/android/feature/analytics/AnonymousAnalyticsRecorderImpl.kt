@@ -88,10 +88,10 @@ class AnonymousAnalyticsRecorderImpl(
             put(OS_VERSION, Build.VERSION.RELEASE)
         }
         instance.events()?.recordEvent(event.key, segmentation)
-        if (event is AnalyticsEvent.RegistrationPersonalAccount) {
-            // Registration tracking can stop as soon as the account is created.
-            instance.requestQueue()?.flushQueues()
-        }
+    }
+
+    override fun attemptToSendStoredRequests() = wrapCountlyRequest {
+        countly?.requestQueue()?.attemptToSendStoredRequests()
     }
 
     override fun halt() = wrapCountlyRequest {

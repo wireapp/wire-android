@@ -97,11 +97,16 @@ internal class SessionAnalyticsManager(
         sendEventTo(userId, event)
     }
 
-    override fun sendRegistrationEvent(event: AnalyticsEvent) {
-        sendEventTo(null, event)
+    override suspend fun sendRegistrationEvent(event: AnalyticsEvent) {
+        sessions.filterNotNull().first()[null]?.sendEvent(event)?.join()
     }
 
-    private fun sendEventTo(userId: UserId?, event: AnalyticsEvent) {
+    override suspend fun completeRegistration() {
+        val registration = sessions.filterNotNull().first()[null]
+        registration?.recordFinalEventAndStop(AnalyticsEvent.RegistrationPersonalAccount.CreationCompleted)?.join()
+    }
+
+    private fun sendEventTo(userId: UserId, event: AnalyticsEvent) {
         val currentSessions = sessions.value
         if (currentSessions == null) {
             scope.launch {

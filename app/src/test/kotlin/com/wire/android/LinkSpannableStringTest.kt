@@ -17,15 +17,18 @@
  */
 package com.wire.android
 
+import android.app.Application
 import android.text.style.URLSpan
 import android.text.util.Linkify
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.wire.android.ui.common.LinkSpannableString
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
-@RunWith(AndroidJUnit4::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class LinkSpannableStringTest {
 
     lateinit var linkSpannableString: LinkSpannableString

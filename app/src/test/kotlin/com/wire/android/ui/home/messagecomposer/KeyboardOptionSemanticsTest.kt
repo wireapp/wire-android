@@ -9,6 +9,7 @@
  */
 package com.wire.android.ui.home.messagecomposer
 
+import android.app.Application
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.FocusRequester
@@ -29,7 +30,12 @@ import com.wire.kalium.logic.data.user.ConnectionState
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class KeyboardOptionSemanticsTest {
 
     @get:Rule

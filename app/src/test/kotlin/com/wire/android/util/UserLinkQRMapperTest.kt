@@ -17,13 +17,19 @@
  */
 package com.wire.android.util
 
+import android.app.Application
 import android.net.Uri
 import androidx.core.net.toUri
 import com.wire.android.util.deeplink.UserLinkQRMapper
 import com.wire.kalium.logic.data.id.QualifiedID
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class UserLinkQRMapperTest {
 
     @Test

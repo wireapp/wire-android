@@ -17,19 +17,17 @@
  */
 package com.wire.android.ui.userprofile.other
 
-import android.graphics.Bitmap
+import android.app.Application
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -40,7 +38,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
-import androidx.test.platform.app.InstrumentationRegistry
 import com.wire.android.model.Clickable
 import com.wire.android.model.ItemActionType
 import com.wire.android.model.UserAvatarData
@@ -56,10 +53,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
-import java.io.File
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.annotation.Config
 
-@RunWith(Parameterized::class)
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(application = Application::class)
 class PendingConnectionsUiTest(private val dark: Boolean, private val fontScale: Float) {
     @get:Rule
     val compose = createComposeRule()
@@ -112,10 +110,6 @@ class PendingConnectionsUiTest(private val dark: Boolean, private val fontScale:
         compose.onNodeWithTag(CONNECTION_ACTION_BUTTONS_TEST_TAG).assertIsNotEnabled().performTouchInput { click() }
         assertFalse(openedConversation)
         compose.onNodeWithText("You can start a conversation with this team member once they are fully onboarded.").assertExists()
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        File(context.cacheDir, "pending-connections-$dark-$fontScale.png").outputStream().use {
-            compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
-        }
     }
 
     @Test
@@ -156,7 +150,7 @@ class PendingConnectionsUiTest(private val dark: Boolean, private val fontScale:
 
     companion object {
         @JvmStatic
-        @Parameterized.Parameters(name = "dark={0}, fontScale={1}")
+        @ParameterizedRobolectricTestRunner.Parameters(name = "dark={0}, fontScale={1}")
         fun themesAndFontScales() = listOf(arrayOf<Any>(false, 1f), arrayOf<Any>(true, 1f), arrayOf<Any>(false, 2f), arrayOf<Any>(true, 2f))
     }
 }

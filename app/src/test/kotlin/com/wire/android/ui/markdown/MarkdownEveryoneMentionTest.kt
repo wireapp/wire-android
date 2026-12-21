@@ -9,6 +9,7 @@
  */
 package com.wire.android.ui.markdown
 
+import android.app.Application
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -28,7 +29,12 @@ import com.wire.kalium.logic.data.user.UserId
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class MarkdownEveryoneMentionTest {
     @get:Rule
     val composeTestRule = createComposeRule()

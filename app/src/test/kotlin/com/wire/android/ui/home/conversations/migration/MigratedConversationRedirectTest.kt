@@ -17,6 +17,7 @@
  */
 package com.wire.android.ui.home.conversations.migration
 
+import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -27,7 +28,12 @@ import com.wire.kalium.logic.data.id.ConversationId
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class MigratedConversationRedirectTest {
 
     @get:Rule

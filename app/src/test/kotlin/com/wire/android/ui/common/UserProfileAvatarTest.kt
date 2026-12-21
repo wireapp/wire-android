@@ -17,6 +17,7 @@
  */
 package com.wire.android.ui.common
 
+import android.app.Application
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -36,11 +37,16 @@ import com.wire.android.ui.common.avatar.UserProfileAvatar
 import com.wire.android.ui.common.avatar.UserProfileAvatarType
 import com.wire.kalium.logic.data.user.UserAvailabilityStatus
 import kotlinx.coroutines.test.runTest
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import kotlin.time.Clock
 import org.junit.Rule
 import org.junit.Test
 import kotlin.time.Duration.Companion.hours
 
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class UserProfileAvatarTest {
     @get:Rule
     val composeTestRule by lazy { createComposeRule() }

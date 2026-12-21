@@ -17,6 +17,7 @@
  */
 package com.wire.android.ui.debug
 
+import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.wire.android.extensions.waitUntilExists
 import com.wire.android.ui.WireTestTheme
@@ -24,7 +25,12 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class DebugScreenComposeTest {
 
     @get:Rule

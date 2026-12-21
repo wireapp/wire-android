@@ -17,6 +17,7 @@
  */
 package com.wire.android.ui.userprofile.other
 
+import android.app.Application
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -31,8 +32,13 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import kotlin.time.Instant
 
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class OtherUserProfileScreenTest {
     @get:Rule
     val composeTestRule by lazy { createComposeRule() }

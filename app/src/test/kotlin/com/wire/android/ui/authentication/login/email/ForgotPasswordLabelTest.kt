@@ -17,6 +17,7 @@
  */
 package com.wire.android.ui.authentication.login.email
 
+import android.app.Application
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -26,7 +27,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import com.wire.android.ui.WireTestTheme
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class ForgotPasswordLabelTest {
 
     @get:Rule

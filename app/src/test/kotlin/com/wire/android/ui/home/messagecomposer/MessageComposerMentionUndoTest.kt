@@ -5,6 +5,9 @@
  */
 package com.wire.android.ui.home.messagecomposer
 
+import android.app.Application
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldState
@@ -28,8 +31,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadow.api.Shadow
 
 @OptIn(ExperimentalFoundationApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, shadows = [ShadowCtrlAwareKeyCharacterMap::class])
 class MessageComposerMentionUndoTest {
     @get:Rule
     val composeTestRule = createComposeRule()
@@ -108,4 +119,26 @@ class MessageComposerMentionUndoTest {
     }
 
     private fun outgoing() = holder.toMessageBundle(conversation, emptyList()) as ComposableMessageBundle.SendTextMessageBundle
+}
+
+/**
+ * Robolectric's key map returns the plain letter for Ctrl+<letter>, so Compose types "z" instead of running undo.
+ * A real keyboard reports no character when Ctrl is held, which is what this shadow reproduces.
+ * Only A..Z map to a letter; every other key reports no character.
+ */
+@Implements(KeyCharacterMap::class)
+class ShadowCtrlAwareKeyCharacterMap {
+    @Implementation
+    fun get(keyCode: Int, metaState: Int): Int = when {
+        metaState and KeyEvent.META_CTRL_ON != 0 -> 0
+        keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z -> 'a'.code + (keyCode - KeyEvent.KEYCODE_A)
+        else -> 0
+    }
+
+    companion object {
+        @JvmStatic
+        @Implementation
+        @Suppress("UnusedParameter")
+        fun load(deviceId: Int): KeyCharacterMap = Shadow.newInstanceOf(KeyCharacterMap::class.java)
+    }
 }

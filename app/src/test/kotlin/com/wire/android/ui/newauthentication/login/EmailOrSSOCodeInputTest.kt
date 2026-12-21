@@ -9,6 +9,7 @@
  */
 package com.wire.android.ui.newauthentication.login
 
+import android.app.Application
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -22,9 +23,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Suppress("DEPRECATION")
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class EmailOrSSOCodeInputTest {
 
     @get:Rule

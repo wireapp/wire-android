@@ -9,6 +9,7 @@
  */
 package com.wire.android.ui.home.messagecomposer
 
+import android.app.Application
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.LaunchedEffect
@@ -30,7 +31,12 @@ import com.wire.android.ui.common.textfield.wireTextFieldColors
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class MessageComposerEnterToSendTest {
 
     @get:Rule

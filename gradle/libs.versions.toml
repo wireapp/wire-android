@@ -4,7 +4,7 @@ androidJunit5 = "2.0.1"
 
 # Kotlin
 grgitCore = "5.3.3"
-kotlin = "2.4.20"
+kotlin = "2.5.0"
 
 # KotlinX
 coroutines = "1.11.0"
@@ -24,7 +24,7 @@ desugaring = "2.1.5"
 firebaseBOM = "34.19.0"
 fragment = "1.5.6"
 resaca = "5.1.6"
-metro = "1.4.5"
+metro = "1.6.1"
 bundlizer = "0.8.0"
 squareup-javapoet = "1.13.0"
 visibilityModifiers = "1.1.0"

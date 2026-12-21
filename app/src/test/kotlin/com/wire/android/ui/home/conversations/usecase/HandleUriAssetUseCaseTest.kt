@@ -300,7 +300,6 @@ class HandleUriAssetUseCaseTest {
 
         fun withGetAssetSizeLimitUseCase(isImage: Boolean, assetSizeLimit: Long) = apply {
             coEvery { getAssetSizeLimitUseCase(eq(isImage)) } returns assetSizeLimit
-            return this
         }
 
         fun withSaveToExternalMediaStorage(resultFileName: String?) = apply {

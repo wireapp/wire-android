@@ -17,6 +17,7 @@
  */
 package com.wire.android.ui.home.conversations.messagelist
 
+import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,6 +30,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -42,7 +44,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class ReplyHighlightComposeTest {
 
     @get:Rule
@@ -211,7 +218,19 @@ class ReplyHighlightComposeTest {
     }
 
     private fun advanceBy(millis: Long) {
-        composeTestRule.mainClock.advanceTimeBy(millis)
+        // one frame at a time, applying state writes before each, so the effect's chain of frames and snapshot reads can progress
+        var remaining = millis
+        while (remaining > 0) {
+            applyStateWrites()
+            composeTestRule.mainClock.advanceTimeByFrame()
+            remaining -= FRAME_MS
+        }
+        applyStateWrites()
+    }
+
+    // Robolectric's paused looper may not deliver the snapshot-apply notification of runOnUiThread writes, so send it
+    private fun applyStateWrites() {
+        composeTestRule.runOnUiThread { Snapshot.sendApplyNotifications() }
     }
 
     private fun intensity(messageId: String): Float {
@@ -224,6 +243,7 @@ class ReplyHighlightComposeTest {
         const val LIST_TAG = "list"
         const val ITEM_COUNT = 100
         const val OFF_SCREEN_INDEX = 80
+        const val FRAME_MS = 16L
         const val FRAMES_TO_ARRIVE = 100L
         val VISIBLE_ID = messageId(2)
         val OTHER_VISIBLE_ID = messageId(3)

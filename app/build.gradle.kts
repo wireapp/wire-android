@@ -372,6 +372,7 @@ dependencies {
 
     androidTestImplementation(libs.coroutines.test)
     androidTestImplementation(libs.mockk.android)
+    testImplementation(libs.compose.ui.test.junit)
     androidTestImplementation(libs.compose.ui.test.junit)
     debugImplementation(libs.compose.ui.test.manifest)
     androidTestUtil(libs.androidx.test.orchestrator)

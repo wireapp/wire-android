@@ -1,0 +1,104 @@
+name: "UI Tests (apksim)"
+
+# Runs the :app devDebug androidTest suite on apksim (https://github.com/aglose/apksim) instead of an
+# emulator: no KVM, so the shards run on GitHub-hosted runners. apksim runs the app on Android 17 (API 37)
+# with simulated system services, so it does not replace the API 31 emulator job until results match.
+
+on:
+  workflow_call:
+    inputs:
+      artifact-suffix:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      artifact-suffix:
+        required: false
+        type: string
+        default: manual
+
+permissions:
+  contents: read
+
+env:
+  # apksim is pre-1.0 and releases often; bump the tag and the digest together.
+  APKSIM_IMAGE: ghcr.io/aglose/apksim:0.101.0@sha256:cab7e95b8b68bb8617203e546cadd7c71fab453a7cb21d937a704342bba5bfec
+  # Keep in sync with matrix.shard below.
+  SHARDS: 4
+
+jobs:
+  build-apks:
+    runs-on: warp-ubuntu-2404-x64-8x
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          submodules: recursive # Needed in order to fetch Kalium sources for building
+          fetch-depth: 1 # Keep the large Kalium submodule checkout shallow
+          persist-credentials: false
+
+      - name: Set up Java and Gradle
+        uses: ./.github/actions/setup-java-gradle
+
+      - name: Build app and test APKs
+        run: |
+          ./gradlew generateVersionFile
+          ./gradlew :app:assembleDevDebug :app:assembleDevDebugAndroidTest
+          mkdir apks
+          cp app/build/outputs/apk/dev/debug/*.apk apks/app.apk
+          cp app/build/outputs/apk/androidTest/dev/debug/*.apk apks/test.apk
+        env:
+          GITHUB_USER: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: apksim-apks-${{ inputs.artifact-suffix }}
+          path: apks/
+          retention-days: 1
+          if-no-files-found: error
+
+  ui-tests:
+    needs: build-apks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [ 0, 1, 2, 3 ]
+    steps:
+      - name: Download APKs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: apksim-apks-${{ inputs.artifact-suffix }}
+          path: apks
+
+      - name: Pull apksim
+        run: docker pull --quiet "${APKSIM_IMAGE}"
+
+      # --isolate starts every test in a fresh process, like the Test Orchestrator with clearPackageData
+      # that the emulator job uses. --grant-permissions matches Gradle's install -g.
+      - name: Run shard ${{ matrix.shard }} of ${{ env.SHARDS }}
+        working-directory: apks
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mkdir -p results
+          docker run --rm --init -v "$PWD:/work" --entrypoint instrument.py "${APKSIM_IMAGE}" \
+            app.apk test.apk \
+            --isolate -j auto \
+            --shards "${SHARDS}" --shard "${SHARD}" \
+            --grant-permissions \
+            --xml "results/junit-shard-${SHARD}.xml" \
+            --bundles "results/bundles"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: apksim-results-${{ matrix.shard }}-${{ inputs.artifact-suffix }}
+          path: apks/results/
+          retention-days: 7
+          if-no-files-found: warn

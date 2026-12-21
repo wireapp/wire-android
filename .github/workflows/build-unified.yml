@@ -227,6 +227,15 @@ jobs:
     with:
       artifact-suffix: ${{ inputs.concurrency-group-suffix }}
 
+  # Trial: the same suite on apksim, sharded over GitHub-hosted runners. Nothing depends on it yet;
+  # compare its results and wall time with ui-tests before switching.
+  ui-tests-apksim:
+    name: "UI Tests (apksim)"
+    needs: [workflow-security]
+    uses: ./.github/workflows/gradle-run-ui-tests-apksim.yml
+    with:
+      artifact-suffix: ${{ inputs.concurrency-group-suffix }}
+
   unit-tests:
     name: "Unit Tests"
     needs: [workflow-security]

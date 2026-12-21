@@ -136,13 +136,13 @@ internal class SessionGraphStoreViewModel(
 
         val unavailableLifecycle = synchronized(this) {
             when (val entry = entries[userId]) {
-                is Entry.Creating -> if (entry.result === result) {
+                is Entry.Creating if entry.result === result -> {
                     entries[userId] = Entry.Active(graph)
                     result.complete(graph)
                     null
-                } else {
-                    Lifecycle.REMOVED
                 }
+
+                is Entry.Creating -> Lifecycle.REMOVED
 
                 is Entry.Releasing -> {
                     if (entry.result === result) entries.remove(userId)

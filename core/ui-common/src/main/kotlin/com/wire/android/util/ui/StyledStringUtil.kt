@@ -94,8 +94,8 @@ fun toSpanStyle(textStyle: TextStyle, color: Color) = SpanStyle(
 )
 
 fun String.markdownBold() = this.replace(
-    regex = "(?<prefix>^\\s*)(?<text>(\\S(.*\\S)?))(?<suffix>\\s*\$)".toRegex(), // match the text with leading and trailing whitespaces
-    replacement = "\${prefix}$BOLD_SEPARATOR\${text}$BOLD_SEPARATOR\${suffix}" // put separators around the text
+    regex = $$"(?<prefix>^\\s*)(?<text>(\\S(.*\\S)?))(?<suffix>\\s*$)".toRegex(), // match the text with leading and trailing whitespaces
+    replacement = $$"${prefix}$$BOLD_SEPARATOR${text}$$BOLD_SEPARATOR${suffix}" // put separators around the text
 )
 
 private const val BOLD_SEPARATOR: String = "**"

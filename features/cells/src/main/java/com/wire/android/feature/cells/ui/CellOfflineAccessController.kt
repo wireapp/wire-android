@@ -148,11 +148,11 @@ class CellOfflineAccessController @Inject constructor(
                 host.sendAction(if (isBulk) ShowOfflineFilesSaved(result.savedCount) else ShowOfflineFileSaved)
 
             is BulkOfflineProgress.Result.Failed -> host.sendAction(ShowError(result.error))
-            is BulkOfflineProgress.Result.RanOutOfStorage -> if (isBulk) {
+            is BulkOfflineProgress.Result.RanOutOfStorage if isBulk -> {
                 _bulkDialog.value = BulkOfflineDialog.RanOutOfStorage(savedCount = result.savedCount, totalCount = result.totalCount)
-            } else {
-                host.sendAction(ShowError(CellError.NO_SPACE_LEFT))
             }
+
+            is BulkOfflineProgress.Result.RanOutOfStorage -> host.sendAction(ShowError(CellError.NO_SPACE_LEFT))
         }
     }
 

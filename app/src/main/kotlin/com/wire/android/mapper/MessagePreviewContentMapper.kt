@@ -340,16 +340,14 @@ fun MessagePreview.uiLastMessageContent(uiTextResolver: UiTextResolver): UILastM
                     )
                 }
 
-                is WithUser.MissedCall -> if (isSelfMessage) {
-                    SenderWithMessage(
-                        userUIText,
-                        StringResource(R.string.last_message_call)
-                    )
-                } else {
-                    TextMessage(
-                        MessageBody(PluralResource(R.plurals.unread_event_call, 1, 1))
-                    )
-                }
+                is WithUser.MissedCall if isSelfMessage -> SenderWithMessage(
+                    userUIText,
+                    StringResource(R.string.last_message_call)
+                )
+
+                is WithUser.MissedCall -> TextMessage(
+                    MessageBody(PluralResource(R.plurals.unread_event_call, 1, 1))
+                )
 
                 is WithUser.MembersCreationAdded -> UILastMessageContent.None
                 is WithUser.MembersFailedToAdd -> UILastMessageContent.None

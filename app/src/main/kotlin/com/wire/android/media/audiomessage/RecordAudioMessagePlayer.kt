@@ -21,19 +21,23 @@ import android.content.Context
 import android.media.MediaPlayer
 import androidx.core.net.toUri
 import com.wire.android.di.ApplicationScope
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import java.io.File
-import dev.zacsweers.metro.Inject
+
 class RecordAudioMessagePlayer @Inject constructor(
     private val context: Context,
     private val audioMediaPlayer: MediaPlayer,
@@ -42,9 +46,11 @@ class RecordAudioMessagePlayer @Inject constructor(
 ) {
     private var currentAudioFile: File? = null
     private var audioState: AudioState = AudioState.DEFAULT
+    private val isPlaying = MutableStateFlow(false)
 
     init {
         audioMediaPlayer.setOnCompletionListener {
+            isPlaying.value = false
             if (currentAudioFile != null) {
                 audioMessageStateUpdate.tryEmit(
                     RecordAudioMediaPlayerStateUpdate.RecordAudioMediaPlayingStateUpdate(
@@ -66,17 +72,18 @@ class RecordAudioMessagePlayer @Inject constructor(
             extraBufferCapacity = 1
         )
 
-    // MediaPlayer API does not have any mechanism that would inform us about the currentPosition,
-    // in a callback manner, therefore we need to create a timer manually that ticks every 1 second
-    // and emits the current position
-    private val mediaPlayerPosition = flow {
-        while (true) {
-            delay(UPDATE_POSITION_INTERVAL_IN_MS)
-            if (currentAudioFile != null && audioMediaPlayer.isPlaying) {
-                emit(audioMediaPlayer.currentPosition)
+    // The recorder ViewModel outlives its panel. Only poll while a preview is playing.
+    private val mediaPlayerPosition = isPlaying.flatMapLatest { playing ->
+        if (!playing) return@flatMapLatest emptyFlow()
+        flow {
+            while (true) {
+                delay(UPDATE_POSITION_INTERVAL_IN_MS)
+                if (currentAudioFile != null && audioMediaPlayer.isPlaying) {
+                    emit(audioMediaPlayer.currentPosition)
+                }
             }
-        }
-    }.distinctUntilChanged()
+        }.distinctUntilChanged()
+    }
 
     private val seekToAudioPosition =
         MutableSharedFlow<Int>(
@@ -172,13 +179,7 @@ class RecordAudioMessagePlayer @Inject constructor(
         audioFocusHelper.request()
         audioMediaPlayer.prepare()
         audioMediaPlayer.seekTo(position)
-        audioMediaPlayer.start()
-
-        audioMessageStateUpdate.emit(
-            RecordAudioMediaPlayerStateUpdate.RecordAudioMediaPlayingStateUpdate(
-                audioMediaPlayingState = AudioMediaPlayingState.Playing
-            )
-        )
+        resumeAudio()
 
         audioMessageStateUpdate.emit(
             RecordAudioMediaPlayerStateUpdate.TotalTimeUpdate(
@@ -197,6 +198,7 @@ class RecordAudioMessagePlayer @Inject constructor(
     private suspend fun resumeAudio() {
         if (currentAudioFile != null) {
             audioMediaPlayer.start()
+            isPlaying.value = true
             audioMessageStateUpdate.emit(
                 RecordAudioMediaPlayerStateUpdate.RecordAudioMediaPlayingStateUpdate(
                     audioMediaPlayingState = AudioMediaPlayingState.Playing
@@ -208,6 +210,7 @@ class RecordAudioMessagePlayer @Inject constructor(
     private suspend fun pause() {
         if (currentAudioFile != null) {
             audioMediaPlayer.pause()
+            isPlaying.value = false
             audioMessageStateUpdate.emit(
                 RecordAudioMediaPlayerStateUpdate.RecordAudioMediaPlayingStateUpdate(
                     AudioMediaPlayingState.Paused
@@ -217,6 +220,7 @@ class RecordAudioMessagePlayer @Inject constructor(
     }
 
     suspend fun stop() {
+        isPlaying.value = false
         currentAudioFile = null
         audioMediaPlayer.reset()
         audioMessageStateUpdate.emit(
@@ -227,6 +231,8 @@ class RecordAudioMessagePlayer @Inject constructor(
     }
 
     fun close() {
+        isPlaying.value = false
+        currentAudioFile = null
         audioFocusHelper.abandon()
         audioMediaPlayer.release()
     }

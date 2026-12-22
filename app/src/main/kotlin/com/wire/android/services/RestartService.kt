@@ -19,6 +19,7 @@
 package com.wire.android.services
 
 import android.app.Service
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.os.Binder
@@ -31,14 +32,18 @@ import android.os.Process
 import android.os.RemoteException
 import android.os.ResultReceiver
 import com.wire.android.appLogger
+import com.wire.android.ui.RestartActivity
 import com.wire.android.ui.debug.StartServiceReceiver
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Short-lived helper in :restart. It must not initialize Kalium or open user databases. */
 class RestartService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var restartRequested = false
+    private var keepRestartActivity = false
     private var previousProcessToken: IBinder? = null
     private var previousProcessDeath: IBinder.DeathRecipient? = null
 
@@ -61,6 +66,7 @@ class RestartService : Service() {
             return
         }
         // Keep the Binder proxy alive until its death notification is delivered.
+        mainProcessExited.value = false
         previousProcessToken = previousProcess
         // Binder death confirms the old process is gone before asking Android to recreate it.
         val onDeath = IBinder.DeathRecipient {
@@ -72,9 +78,10 @@ class RestartService : Service() {
             previousProcess.linkToDeath(onDeath, 0)
             previousProcessDeath = onDeath
             // The main process signals only after sync shutdown.
-            val proceed = resultReceiver {
+            val proceed = resultReceiver { data ->
                 if (!restartRequested) {
                     restartRequested = true
+                    keepRestartActivity = data?.getBoolean(EXTRA_KEEP_RESTART_ACTIVITY) == true
                     Process.killProcess(previousPid)
                 }
             }
@@ -96,28 +103,52 @@ class RestartService : Service() {
             // The receiver runs in the main process and checks account/MDM settings before starting the socket service.
             sendBroadcast(Intent(this, StartServiceReceiver::class.java).setAction(ACTION_RESTORE_SERVICES))
         } finally {
+            if (keepRestartActivity) mainProcessExited.value = true
             stopSelf()
-            Process.killProcess(Process.myPid())
+            if (!keepRestartActivity) Process.killProcess(Process.myPid())
         }
     }
 
     /** A ready helper that can be told to terminate the main process after its cleanup completes. */
     class PreparedRestart internal constructor(private val proceed: ResultReceiver) {
-        fun restart() {
+        internal suspend fun showRestartActivity(context: Context): Boolean {
+            val ready = CompletableDeferred<Unit>()
+            val intent = Intent(context, RestartActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(RestartActivity.EXTRA_READY, resultReceiver { ready.complete(Unit) })
+            return try {
+                context.startActivity(intent)
+                withTimeoutOrNull(ACTIVITY_READY_TIMEOUT_MS) { ready.await() } != null
+            } catch (exception: ActivityNotFoundException) {
+                appLogger.w("$TAG: Restart activity unavailable", exception)
+                false
+            } catch (exception: SecurityException) {
+                appLogger.w("$TAG: Android rejected the restart activity", exception)
+                false
+            } finally {
+                ready.cancel()
+            }
+        }
+
+        fun restart(keepRestartActivity: Boolean) {
             appLogger.i("$TAG: Signalling restart service to proceed after main-process cleanup")
-            proceed.send(0, null)
+            proceed.send(0, Bundle().apply { putBoolean(EXTRA_KEEP_RESTART_ACTIVITY, keepRestartActivity) })
         }
     }
 
     companion object {
         private const val TAG = "RestartService"
         private const val EXTRA_PROCEED = "restart_helper_proceed"
+        private const val EXTRA_KEEP_RESTART_ACTIVITY = "keep_restart_activity"
         private const val EXTRA_READY = "restart_helper_ready"
         private const val READY_TIMEOUT_MS = 2_000L
+        private const val ACTIVITY_READY_TIMEOUT_MS = 1_500L
         private const val EXTRA_PID = "previous_process_id"
         private const val EXTRA_PROCESS = "previous_process_binder"
         private const val ACTION_RESTORE_SERVICES = "com.wire.android.action.RESTORE_SERVICES_AFTER_RESTART"
         private val processToken = Binder()
+        internal val mainProcessExited: StateFlow<Boolean>
+            field = MutableStateFlow(false)
 
         private fun resultReceiver(onResult: (Bundle?) -> Unit): ResultReceiver {
             val receiver = object : ResultReceiver(Handler(Looper.getMainLooper())) {

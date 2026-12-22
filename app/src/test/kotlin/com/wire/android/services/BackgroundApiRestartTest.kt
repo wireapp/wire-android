@@ -18,6 +18,7 @@ import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -48,6 +49,7 @@ class BackgroundApiRestartTest {
         every { owner.lifecycle } returns lifecycle
         lifecycle.currentState = Lifecycle.State.CREATED
         mockkObject(RestartService.Companion)
+        coEvery { restart.showRestartActivity(context) } returns false
         coEvery { RestartService.prepareRestart(context) } returns restart
         every { RestartService.cancelPreparation(context) } returns Unit
     }
@@ -74,8 +76,9 @@ class BackgroundApiRestartTest {
         coVerifyOrder {
             RestartService.prepareRestart(context)
             core.stopSyncForRestart()
-            restart.restart()
+            restart.restart(keepRestartActivity = false)
         }
+        coVerify(exactly = 0) { restart.showRestartActivity(context) }
     }
 
     @Test
@@ -91,13 +94,13 @@ class BackgroundApiRestartTest {
 
         verify(exactly = 1) { RestartService.cancelPreparation(context) }
         coVerify(exactly = 0) { core.stopSyncForRestart() }
-        verify(exactly = 0) { restart.restart() }
+        verify(exactly = 0) { restart.restart(any()) }
 
         lifecycle.currentState = Lifecycle.State.CREATED
         advanceUntilIdle()
         coVerify(exactly = 2) { RestartService.prepareRestart(context) }
         coVerify(exactly = 1) { core.stopSyncForRestart() }
-        verify(exactly = 1) { restart.restart() }
+        verify(exactly = 1) { restart.restart(keepRestartActivity = false) }
     }
 
     @Test
@@ -107,13 +110,32 @@ class BackgroundApiRestartTest {
         runCurrent()
 
         coVerify(exactly = 0) { core.stopSyncForRestart() }
-        verify(exactly = 0) { restart.restart() }
+        verify(exactly = 0) { restart.restart(any()) }
 
         lifecycle.currentState = Lifecycle.State.STARTED
         runCurrent()
         lifecycle.currentState = Lifecycle.State.CREATED
         advanceUntilIdle()
-        verify(exactly = 1) { restart.restart() }
+        verify(exactly = 1) { restart.restart(keepRestartActivity = false) }
+    }
+
+    @Test
+    fun waitsForTheRestartScreenIfWireBecomesVisibleDuringSyncShutdown() = runTest {
+        coEvery { restart.showRestartActivity(context) } returns true
+        coEvery { core.stopSyncForRestart() } coAnswers { delay(1_800) }
+        startWaiting()
+        runCurrent()
+        coVerify(exactly = 1) { core.stopSyncForRestart() }
+        verify(exactly = 0) { restart.restart(any()) }
+
+        lifecycle.currentState = Lifecycle.State.STARTED
+        advanceUntilIdle()
+
+        coVerifyOrder {
+            core.stopSyncForRestart()
+            restart.showRestartActivity(context)
+            restart.restart(keepRestartActivity = true)
+        }
     }
 
     @Test
@@ -121,13 +143,13 @@ class BackgroundApiRestartTest {
         coEvery { core.stopSyncForRestart() } coAnswers { awaitCancellation() }
         startWaiting()
         runCurrent()
-        verify(exactly = 0) { restart.restart() }
+        verify(exactly = 0) { restart.restart(any()) }
 
         advanceUntilIdle()
 
         coVerifyOrder {
             core.stopSyncForRestart()
-            restart.restart()
+            restart.restart(keepRestartActivity = false)
         }
     }
 

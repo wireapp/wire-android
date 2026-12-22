@@ -37,7 +37,16 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter
 @Config(application = Application::class)
 class RestartServiceTest {
     @Test
-    fun waitsForMainProcessDeathBeforeRequestingServiceRecovery() {
+    fun waitsForMainProcessDeathBeforeRecoveringServicesWithoutReopening() {
+        verifyRecoveryAfterDeath(keepRestartActivity = false)
+    }
+
+    @Test
+    fun keepsTheRestartScreenProcessRunningAndSignalsMainProcessDeath() {
+        verifyRecoveryAfterDeath(keepRestartActivity = true)
+    }
+
+    private fun verifyRecoveryAfterDeath(keepRestartActivity: Boolean) {
         val broadcasts = mutableListOf<Intent>()
         val service = spyk(Robolectric.buildService(RestartService::class.java).create().get())
         every { service.sendBroadcast(capture(broadcasts)) } returns Unit
@@ -64,11 +73,12 @@ class RestartServiceTest {
         assertFalse(ShadowProcess.wasKilled(Process.myPid() + 1))
         assertTrue(broadcasts.isEmpty())
 
-        sendThroughBinder(proceed, Bundle())
+        sendThroughBinder(proceed, Bundle().apply { putBoolean("keep_restart_activity", keepRestartActivity) })
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(ShadowProcess.wasKilled(Process.myPid() + 1))
         assertFalse(ShadowProcess.wasKilled(Process.myPid()))
         assertTrue(broadcasts.isEmpty())
+        assertFalse(RestartService.mainProcessExited.value)
 
         deathRecipient.captured.binderDied()
         shadowOf(Looper.getMainLooper()).idle()
@@ -76,7 +86,8 @@ class RestartServiceTest {
         val recovery = broadcasts.single()
         assertEquals(StartServiceReceiver::class.java.name, recovery.component?.className)
         assertEquals("com.wire.android.action.RESTORE_SERVICES_AFTER_RESTART", recovery.action)
-        assertTrue(ShadowProcess.wasKilled(Process.myPid()))
+        assertEquals(!keepRestartActivity, ShadowProcess.wasKilled(Process.myPid()))
+        assertEquals(keepRestartActivity, RestartService.mainProcessExited.value)
         verify(exactly = 0) { service.startActivity(any()) }
     }
 

@@ -84,7 +84,7 @@ class BackgroundApiRestart @Inject constructor(
 
         // The helper may have taken time to start. Check again before stopping sync, which cannot be undone.
         return if (canRestart(lifecycle.currentState, callState.value)) {
-            stopSyncAndRestart(restart)
+            stopSyncAndRestart(restart, lifecycle)
             true
         } else {
             RestartService.cancelPreparation(context)
@@ -92,7 +92,7 @@ class BackgroundApiRestart @Inject constructor(
         }
     }
 
-    private suspend fun stopSyncAndRestart(restart: RestartService.PreparedRestart) {
+    private suspend fun stopSyncAndRestart(restart: RestartService.PreparedRestart, lifecycle: Lifecycle) {
         try {
             val stopped = withTimeoutOrNull(SYNC_STOP_TIMEOUT_MS) {
                 withContext(dispatcherProvider.io()) { coreLogic.value.stopSyncForRestart() }
@@ -104,7 +104,14 @@ class BackgroundApiRestart @Inject constructor(
         } catch (@Suppress("TooGenericExceptionCaught") exception: Exception) {
             appLogger.e("$TAG: Sync shutdown failed", exception)
         } finally {
-            restart.restart()
+            var restartScreenReady = false
+            try {
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    restartScreenReady = restart.showRestartActivity(context)
+                }
+            } finally {
+                restart.restart(keepRestartActivity = restartScreenReady)
+            }
         }
     }
 

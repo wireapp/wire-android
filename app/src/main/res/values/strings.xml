@@ -2056,4 +2056,5 @@ In group conversations, the group admin can overwrite this setting.</string>
     <string name="join_meeting_unavailable_description">Joining meeting through a link is not supported.</string>
     <string name="message_written_at_time">Written at %1$s</string>
     <string name="message_written_at_date_and_time">Written at %1$s, %2$s</string>
+    <string name="restart_activity_progress">Restarting Wire</string>
 </resources>

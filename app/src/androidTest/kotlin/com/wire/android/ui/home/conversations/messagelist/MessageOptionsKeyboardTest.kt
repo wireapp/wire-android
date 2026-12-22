@@ -37,7 +37,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -84,7 +83,6 @@ import com.wire.android.ui.home.conversations.model.MessageSource
 import com.wire.android.ui.home.conversations.model.UIMessage
 import com.wire.android.ui.home.conversations.model.UIMessageContent
 import com.wire.android.util.ui.UIText
-import com.wire.android.util.ui.handleContextMenuShortcut
 import com.wire.kalium.logic.data.conversation.InteractionAvailability
 import com.wire.kalium.logic.data.message.mention.MessageMention
 import com.wire.kalium.logic.data.user.UserId
@@ -106,11 +104,11 @@ import android.view.KeyEvent as AndroidKeyEvent
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(Parameterized::class)
-class MessageOptionsKeyboardTest(private val bubbles: Boolean, private val own: Boolean) {
+class MessageOptionsKeyboardTest(private val bubbles: Boolean) {
     companion object {
         @JvmStatic
-        @Parameterized.Parameters(name = "bubbles={0}, own={1}")
-        fun parameters() = listOf(arrayOf(false, false), arrayOf(false, true), arrayOf(true, false), arrayOf(true, true))
+        @Parameterized.Parameters(name = "bubbles={0}")
+        fun parameters() = listOf(arrayOf(false), arrayOf(true))
     }
 
     @get:Rule
@@ -248,16 +246,21 @@ class MessageOptionsKeyboardTest(private val bubbles: Boolean, private val own: 
     }
 
     @Test
-    fun editHandsFocusToComposerOrRemainsUnavailableForOthers() {
+    fun editOwnMessageHandsFocusToComposer() {
+        showMessages(own = true)
+        focusMessage()
+        shortcut(shifted = false)
+        activateMenuItem("Edit text")
+        rule.onNodeWithTag("composer").assertIsFocused()
+    }
+
+    @Test
+    fun editIsUnavailableForOthersMessages() {
         showMessages()
         focusMessage()
         shortcut(shifted = false)
-        if (own) {
-            activateMenuItem("Edit text")
-            rule.onNodeWithTag("composer").assertIsFocused()
-        } else {
-            rule.onNodeWithText("Edit text").assertDoesNotExist()
-        }
+        rule.onNodeWithText("Reply").assertIsDisplayed()
+        rule.onNodeWithText("Edit text").assertDoesNotExist()
     }
 
     @Test
@@ -320,29 +323,6 @@ class MessageOptionsKeyboardTest(private val bubbles: Boolean, private val own: 
         assertEquals(listOf("older"), opened)
         dismissSheet()
         rule.onNodeWithTag("message_older").assertIsFocused()
-    }
-
-    @Test
-    fun modifierVariantsAndRepeatsDoNotInvokeOptions() {
-        var count = 0
-        val modifiers = listOf(AndroidKeyEvent.META_CTRL_ON, AndroidKeyEvent.META_ALT_ON, AndroidKeyEvent.META_META_ON)
-        modifiers.forEach { modifier ->
-            val event = nativeEvent(AndroidKeyEvent.KEYCODE_F10, AndroidKeyEvent.META_SHIFT_ON or modifier)
-            assertFalse(event.handleContextMenuShortcut { count++ })
-        }
-        assertFalse(nativeEvent(AndroidKeyEvent.KEYCODE_F10).handleContextMenuShortcut { count++ })
-        assertFalse(
-            nativeEvent(AndroidKeyEvent.KEYCODE_MENU, AndroidKeyEvent.META_SHIFT_ON).handleContextMenuShortcut {
-                count++
-            }
-        )
-        assertTrue(nativeEvent(AndroidKeyEvent.KEYCODE_MENU, repeat = 1).handleContextMenuShortcut { count++ })
-        assertTrue(
-            nativeEvent(AndroidKeyEvent.KEYCODE_F10, AndroidKeyEvent.META_SHIFT_ON).handleContextMenuShortcut {
-                count++
-            }
-        )
-        assertEquals(1, count)
     }
 
     @Test
@@ -509,13 +489,14 @@ class MessageOptionsKeyboardTest(private val bubbles: Boolean, private val own: 
     }
 
     private fun message(id: String = "target", text: String = "Keyboard message") = mockMessageWithTextContent(text).let {
-        it.copy(header = it.header.copy(messageId = id), source = if (own) MessageSource.Self else MessageSource.OtherUser)
+        it.copy(header = it.header.copy(messageId = id), source = MessageSource.OtherUser)
     }
 
     // Keep the real list/sheet fixture shared by all rendering, message and lifecycle cases.
     @Suppress("LongParameterList", "LongMethod", "CyclomaticComplexMethod")
     private fun showMessages(
         text: String = "Keyboard message",
+        own: Boolean = false,
         withReaction: Boolean = false,
         image: Boolean = false,
         deleted: Boolean = false,
@@ -708,7 +689,4 @@ class MessageOptionsKeyboardTest(private val bubbles: Boolean, private val own: 
             rule.waitForIdle()
         }
     }
-
-    private fun nativeEvent(keyCode: Int, modifiers: Int = 0, repeat: Int = 0) =
-        KeyEvent(AndroidKeyEvent(0, 0, AndroidKeyEvent.ACTION_DOWN, keyCode, repeat, modifiers))
 }

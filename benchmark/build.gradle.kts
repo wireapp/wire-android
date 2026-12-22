@@ -86,6 +86,7 @@ dependencies {
     implementation(libs.junit4)
     implementation(libs.zxing.android.embedded)
     implementation(libs.zxing.core)
+    implementation(project(":core:ui-common"))
     implementation(project(":tests:testsSupport"))
     coreLibraryDesugaring(libs.android.desugarJdkLibs)
 }

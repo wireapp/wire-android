@@ -15,12 +15,16 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
-package com.wire.android.util
+package com.wire.benchmark
 
 import android.os.Debug
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.wire.android.util.deviceDateTimeFormat
+import com.wire.android.util.formatFullDateShortTime
+import com.wire.android.util.formatMediumDateTime
+import com.wire.android.util.uiMessageDateTime
 import kotlin.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
@@ -91,7 +95,7 @@ private data class FormatterMeasurement(
  * `runDateTimeBenchmark=true`.
  */
 @RunWith(AndroidJUnit4::class)
-class DateTimeUtilTest {
+class DateTimeFormatBenchmark {
 
     private val productionDateTimeFormatter = DateTimeFormatter.ISO_DATE_TIME.withZone(ZoneId.of("UTC"))
     private val productionLongDateShortTimeFormat =
@@ -225,7 +229,7 @@ class DateTimeUtilTest {
     }
 
     private companion object {
-        const val TAG = "DateTimeParsersTest"
+        const val TAG = "DateTimeFormatBenchmark"
         const val ITERATIONS = 800_000
         const val WARM_UP_ITERATIONS = ITERATIONS / 2
         const val RUN_BENCHMARK_ARGUMENT = "runDateTimeBenchmark"

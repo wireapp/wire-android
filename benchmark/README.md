@@ -58,6 +58,14 @@ Run the manual-credentials baseline profile generator:
   -Pandroid.testInstrumentationRunnerArguments.CONVERSATION_NAME="Some Conversation"
 ```
 
+Compare the String and Instant date formatters (results go to logcat under `DateTimeFormatBenchmark`):
+
+```shell
+./gradlew :benchmark:connectedDevBenchmarkReleaseAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.wire.benchmark.DateTimeFormatBenchmark \
+  -Pandroid.testInstrumentationRunnerArguments.runDateTimeBenchmark=true
+```
+
 ## Notes
 
 - Fixture-backed classes use `TARGET_PACKAGE`, `BACKEND_NAME`, and optional `CONVERSATION_NAME`.

@@ -57,7 +57,6 @@ data class Device(
         lastActiveInWholeWeeks = client.lastActiveInWholeWeeks(),
         isValid = client.isValid,
         isVerifiedProteus = client.isVerified,
-        mlsClientIdentity = null,
     )
 
     fun updateE2EICertificate(mlsClientIdentity: MLSClientIdentity): Device = copy(

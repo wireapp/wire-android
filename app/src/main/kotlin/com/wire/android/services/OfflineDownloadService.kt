@@ -118,10 +118,8 @@ class OfflineDownloadService : Service() {
     private fun finish(summary: OfflineDownloadSummary) {
         // Everything cancelled: nothing worth telling.
         val hasOutcome = summary.savedCount + summary.failedCount > 0
-        ServiceCompat.stopForeground(
-            this,
-            if (hasOutcome) ServiceCompat.STOP_FOREGROUND_DETACH else ServiceCompat.STOP_FOREGROUND_REMOVE
-        )
+        // Removed rather than detached, so the ongoing progress notification can't outlive the downloads.
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         if (hasOutcome) notify(buildFinishedNotification(summary))
         stopSelf(lastStartId)
     }

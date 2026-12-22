@@ -185,6 +185,8 @@ jobs:
           fetch-depth: 1 # Keep the large Kalium submodule checkout shallow
       - name: Set up Java and Gradle
         uses: ./.github/actions/setup-java-gradle
+      - name: Test detekt rules
+        run: ./gradlew :detekt-rules:test
       - name: Run Detekt
         run: make style
       - name: Cleanup Gradle Cache

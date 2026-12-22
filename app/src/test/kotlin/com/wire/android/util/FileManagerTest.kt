@@ -21,33 +21,75 @@ import android.app.Application
 import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.ContextWrapper
+import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import com.wire.android.config.TestDispatcherProvider
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.test.runTest
+import okio.Path
 import okio.Path.Companion.toOkioPath
-import okio.Path.Companion.toPath
 import java.io.ByteArrayOutputStream
 import java.io.File
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
 class FileManagerTest {
 
-    private val fileManager = FileManager(ApplicationProvider.getApplicationContext())
+    @get:Rule
+    val tempDir = TemporaryFolder()
+
+    private val context = ApplicationProvider.getApplicationContext<Application>()
+    private val fileManager = FileManager(context)
+
+    @Config(sdk = [Build.VERSION_CODES.VANILLA_ICE_CREAM])
+    @Test
+    fun givenExtensionlessVideoName_whenOpeningExternally_thenProviderAndIntentIdentifyMp4() {
+        val originalBytes = byteArrayOf(1, 2, 3, 4)
+        val sourceFile = File.createTempFile("decoded-video", ".mp4", context.cacheDir).apply {
+            writeBytes(originalBytes)
+        }
+        val displayName = "VideoFile"
+        val resolver = context.contentResolver
+        // Attach the provider to this test's cache directory before it creates a URI.
+        requireNotNull(resolver.acquireContentProviderClient(context.getProviderAuthority())).close()
+
+        fileManager.openWithExternalApp(sourceFile.toOkioPath(), displayName) {
+            error("Opening the video failed")
+        }
+
+        val intent = requireNotNull(shadowOf(context).nextStartedActivity)
+        val uri = requireNotNull(intent.data)
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals("video/mp4", intent.type)
+        assertEquals("video/mp4", resolver.getType(uri))
+        assertTrue(intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        requireNotNull(resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(displayName, cursor.getString(0))
+        }
+        val sharedBytes = requireNotNull(resolver.openInputStream(uri)).use { it.readBytes() }
+        assertArrayEquals(originalBytes, sharedBytes)
+    }
 
     @Test
     fun givenContentUri_whenCheckingScheme_thenItIsAccepted() {
@@ -74,6 +116,7 @@ class FileManagerTest {
 
     @Test
     fun givenMediaStoreRejectsInsert_whenSavingToExternalStorage_thenOnErrorIsCalledInsteadOfCrashing() = runTest {
+        val sourceFile = tempDir.newFile("image.jpg").apply { writeText("data") }
         val contentResolver = mockk<ContentResolver> {
             every { insert(any(), any()) } throws IllegalStateException("Failed to build unique file")
         }
@@ -85,8 +128,8 @@ class FileManagerTest {
 
         FileManager(context).saveToExternalStorage(
             assetName = "image.jpg",
-            assetDataPath = "/tmp/image.jpg".toPath(),
-            assetDataSize = 1L,
+            assetDataPath = sourceFile.toOkioPath(),
+            assetDataSize = sourceFile.length(),
             dispatcher = TestDispatcherProvider(),
             onError = { isErrorReported = true },
         ) { isFileSavedReported = true }
@@ -97,15 +140,17 @@ class FileManagerTest {
 
     @Test
     fun givenMediaStoreRejectsFirstInsert_whenSavingToExternalStorage_thenItRetriesWithAnotherNameAndSucceeds() = runTest {
-        val sourceFile = File.createTempFile("asset", ".jpg").apply { writeText("data") }
+        val sourceFile = tempDir.newFile("image.jpg").apply { writeText("data") }
         val insertedUri = Uri.parse("content://media/external/downloads/1")
         val insertedNames = mutableListOf<String?>()
+        val savedBytes = ByteArrayOutputStream()
         val contentResolver = mockk<ContentResolver>(relaxed = true) {
             every { insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, any()) } answers {
                 insertedNames += secondArg<ContentValues>().getAsString(MediaStore.MediaColumns.DISPLAY_NAME)
                 if (insertedNames.size == 1) throw IllegalStateException("Failed to build unique file") else insertedUri
             }
-            every { openOutputStream(insertedUri) } returns ByteArrayOutputStream()
+            every { openOutputStream(insertedUri) } returns savedBytes
+            every { openInputStream(insertedUri) } answers { savedBytes.toByteArray().inputStream() }
         }
         val context = object : ContextWrapper(ApplicationProvider.getApplicationContext()) {
             override fun getContentResolver(): ContentResolver = contentResolver
@@ -125,5 +170,49 @@ class FileManagerTest {
         assertTrue(isFileSavedReported)
         assertEquals(2, insertedNames.size)
         assertNotEquals(insertedNames[0], insertedNames[1])
+    }
+
+    @Test
+    fun givenNonemptyAttachmentHasEmptyCacheFile_whenSaving_thenReportFailureBeforeCreatingDownload() = runTest {
+        val sourcePath = tempDir.newFile("asset.zip").toOkioPath()
+        val resolver = mockk<ContentResolver>()
+
+        assertSaveFails(sourcePath, resolver)
+
+        verify(exactly = 0) { resolver.insert(any(), any()) }
+    }
+
+    @Test
+    fun givenNonemptyCacheFileProducesEmptyDownload_whenSaving_thenReportFailureAndRemoveDownload() = runTest {
+        val sourcePath = tempDir.newFile("asset.zip").apply { writeText("data") }.toOkioPath()
+        val destination = Uri.parse("content://media/external/downloads/1")
+        val output = ByteArrayOutputStream()
+        val resolver = mockk<ContentResolver> {
+            every { insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, any()) } returns destination
+            every { openOutputStream(destination) } returns output
+            every { openInputStream(destination) } returns byteArrayOf().inputStream()
+            every { delete(destination, null, null) } returns 1
+        }
+
+        assertSaveFails(sourcePath, resolver)
+
+        assertArrayEquals("data".toByteArray(), output.toByteArray())
+        verify(exactly = 1) { resolver.delete(destination, null, null) }
+    }
+
+    private suspend fun assertSaveFails(sourcePath: Path, resolver: ContentResolver) {
+        val context = object : ContextWrapper(context) {
+            override fun getContentResolver(): ContentResolver = resolver
+        }
+        var errorCount = 0
+        FileManager(context).saveToExternalStorage(
+            assetName = "asset.zip",
+            assetDataPath = sourcePath,
+            assetDataSize = 4L,
+            dispatcher = TestDispatcherProvider(),
+            onError = { errorCount++ },
+            onFileSaved = { error("Expected the save to fail") }
+        )
+        assertEquals(1, errorCount)
     }
 }

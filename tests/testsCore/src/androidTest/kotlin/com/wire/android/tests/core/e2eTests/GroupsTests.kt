@@ -2098,7 +2098,7 @@ class GroupsTests : BaseUiTest() {
 
     @Suppress("LongMethod")
     @TestCaseId("TC-12509")
-    @Category("groups", "RC", "membershipIdentifiers", "services")
+    @Category("regression", "RC", "groups", "membershipIdentifiers", "services")
     @Test
     fun givenServiceIsPresentInGroupConversation_whenIOpenConversation_thenISeeServicesBanner() {
         step("Given There is a team owner TeamOwner with team Bots and member Member1") {
@@ -2195,7 +2195,7 @@ class GroupsTests : BaseUiTest() {
 
     @Suppress("LongMethod")
     @TestCaseId("TC-12512")
-    @Category("groups", "RC", "membershipIdentifiers", "services")
+    @Category("regression", "RC", "groups", "membershipIdentifiers", "services")
     @Test
     fun givenExternalsGuestsAndServicesArePresentInGroupConversation_whenIOpenConversation_thenISeeCombinedBanner() {
         step("Given There is a team owner TeamOwner with team AllAtOnce and member Member1") {
@@ -2318,7 +2318,7 @@ class GroupsTests : BaseUiTest() {
 
     @Suppress("CyclomaticComplexMethod", "LongMethod")
     @TestCaseId("TC-12491")
-    @Category("groups", "RC", "addGroup", "removeGroup", "services")
+    @Category("regression", "RC", "groups", "addGroup", "removeGroup", "services")
     @Test
     fun givenIHaveAnExistingGroupConversation_whenIAddAndRemoveService_thenServiceIsAddedAndRemoved() {
         step("Given There is a team owner TeamOwner with team AddGroup and members Member1,Member2,Member3") {

@@ -28,7 +28,7 @@ pluginManagement {
 
 // Include all the existent modules in the project
 val basePathModules = setOf("features", "core", "tests")
-val ignorableModules = setOf("buildSrc", "kalium")
+val ignorableModules = setOf("buildSrc", "kalium", "detekt-rules")
 rootDir
     .walk()
     .maxDepth(1)

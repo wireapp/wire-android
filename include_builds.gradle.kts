@@ -29,3 +29,6 @@ includeBuild("kalium") {
         substitute(module("com.wire.kalium:kalium-network")).using(project(":data:network"))
     }
 }
+
+// Wire Android's own detekt rules, resolved as `com.wire.android:wire-android-detekt-rules`.
+includeBuild("detekt-rules")

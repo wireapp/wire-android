@@ -64,7 +64,7 @@ interface ConnectionActionButtonViewModel : ActionsManager<ConnectionButtonActio
     fun onCancelConnectionRequest() {}
     fun onAcceptConnectionRequest() {}
     fun onIgnoreConnectionRequest() {}
-    fun onUnblockUser() {}
+    fun onUnblockUser(displayName: String) {}
     fun onMissingLegalHoldConsentDismissed() {}
     fun onOpenConversation() {}
 }
@@ -181,7 +181,7 @@ internal class ConnectionActionButtonViewModelImpl @AssistedInject constructor(
         }
     }
 
-    override fun onUnblockUser() {
+    override fun onUnblockUser(displayName: String) {
         if (state.isPerformingAction) return
         state = state.performAction()
         viewModelScope.launch {
@@ -195,6 +195,7 @@ internal class ConnectionActionButtonViewModelImpl @AssistedInject constructor(
                 UnblockUserResult.Success -> {
                     appLogger.i("User ${userId.toLogString()} was unblocked")
                     state = state.finishAction()
+                    _infoMessage.emit(UIText.StringResource(R.string.unblocking_user_success, displayName))
                 }
             }
         }

@@ -106,6 +106,7 @@ internal fun CellScreenContent(
     lazyListState: LazyListState = rememberLazyListState(),
     retryEditNodeError: (String, Boolean) -> Unit = { _, _ -> },
     showVersionHistoryScreen: (String, String) -> Unit = { _, _ -> },
+    showDetailsScreen: (CellNodeUi) -> Unit = {},
     showImageViewer: (CellNodeUi.File) -> Unit = {},
     showVideoViewer: (CellNodeUi.File) -> Unit = {},
     showAudioPlayer: (CellNodeUi.File) -> Unit = {},
@@ -269,6 +270,7 @@ internal fun CellScreenContent(
             is ShowBulkMoveToFolderScreen -> showBulkMoveToFolderScreen(action.currentPath, action.nodes)
             is ShowAddRemoveTagsScreen -> showAddRemoveTagsScreen(action.cellNode)
             is ShowVersionHistoryScreen -> showVersionHistoryScreen(action.uuid, action.fileName)
+            is ShowDetailsScreen -> showDetailsScreen(action.cellNode)
             is RefreshData -> pagingListItems.refresh()
             is ShowUnableToRestoreDialog -> showRestoreError = action
             is ShowRestoreParentFolderDialog -> restoreParentFolderConfirmation = action.cellNode

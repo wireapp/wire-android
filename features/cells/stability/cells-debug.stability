@@ -129,7 +129,7 @@ internal fun com.wire.android.feature.cells.ui.CellListItem(cell: com.wire.andro
     - showItemMenu: STABLE (primitive type)
 
 @Composable
-internal fun com.wire.android.feature.cells.ui.CellScreenContent(actionsFlow: kotlinx.coroutines.flow.Flow<com.wire.android.feature.cells.ui.CellViewAction>, pagingListItems: androidx.paging.compose.LazyPagingItems<com.wire.android.feature.cells.ui.model.CellNodeUi>, sendIntent: kotlin.Function1<com.wire.android.feature.cells.ui.CellViewIntent, kotlin.Unit>, openFolder: kotlin.Function3<kotlin.String, kotlin.String, kotlin.String?, kotlin.Unit>, menuState: kotlinx.coroutines.flow.Flow<com.wire.android.feature.cells.ui.MenuOptions?>, showPublicLinkScreen: kotlin.Function1<com.wire.android.feature.cells.ui.publiclink.PublicLinkScreenData, kotlin.Unit>, showRenameScreen: kotlin.Function1<com.wire.android.feature.cells.ui.model.CellNodeUi, kotlin.Unit>, showMoveToFolderScreen: kotlin.Function3<kotlin.String, kotlin.String, kotlin.String, kotlin.Unit>, showBulkMoveToFolderScreen: kotlin.Function2<kotlin.String, kotlin.collections.List<com.wire.android.feature.cells.ui.movetofolder.NodeToMove>, kotlin.Unit>, showAddRemoveTagsScreen: kotlin.Function1<com.wire.android.feature.cells.ui.model.CellNodeUi, kotlin.Unit>, isRefreshing: androidx.compose.runtime.State<kotlin.Boolean>, onRefresh: kotlin.Function0<kotlin.Unit>, isRestoreInProgress: kotlin.Boolean, isDeleteInProgress: kotlin.Boolean, modifier: androidx.compose.ui.Modifier, showViewerOnlyIcon: kotlin.Boolean, showItemMenu: kotlin.Boolean, isRecycleBin: kotlin.Boolean, isAllFiles: kotlin.Boolean, isSearchResult: kotlin.Boolean, isOffline: kotlin.Boolean, isPullToRefreshEnabled: kotlin.Boolean, lazyListState: androidx.compose.foundation.lazy.LazyListState, retryEditNodeError: kotlin.Function2<kotlin.String, kotlin.Boolean, kotlin.Unit>, showVersionHistoryScreen: kotlin.Function2<kotlin.String, kotlin.String, kotlin.Unit>, showImageViewer: kotlin.Function1<com.wire.android.feature.cells.ui.model.CellNodeUi.File, kotlin.Unit>, showVideoViewer: kotlin.Function1<com.wire.android.feature.cells.ui.model.CellNodeUi.File, kotlin.Unit>, showAudioPlayer: kotlin.Function1<com.wire.android.feature.cells.ui.model.CellNodeUi.File, kotlin.Unit>, showPdfViewer: kotlin.Function1<com.wire.android.feature.cells.ui.model.CellNodeUi.File, kotlin.Unit>, showUploadStatusBottomSheet: kotlin.Function0<kotlin.Unit>, fileReadyFlow: kotlinx.coroutines.flow.Flow<com.wire.android.feature.cells.ui.model.CellNodeUi.File>?, sortBy: com.wire.android.feature.cells.ui.search.sort.SortBy, selectedNodeIds: kotlin.collections.Set<kotlin.String>, isSelectionEnabled: kotlin.Boolean, isOfflineOnly: kotlin.Boolean): kotlin.Unit
+internal fun com.wire.android.feature.cells.ui.CellScreenContent(actionsFlow: kotlinx.coroutines.flow.Flow<com.wire.android.feature.cells.ui.CellViewAction>, pagingListItems: androidx.paging.compose.LazyPagingItems<com.wire.android.feature.cells.ui.model.CellNodeUi>, sendIntent: kotlin.Function1<com.wire.android.feature.cells.ui.CellViewIntent, kotlin.Unit>, openFolder: kotlin.Function3<kotlin.String, kotlin.String, kotlin.String?, kotlin.Unit>, menuState: kotlinx.coroutines.flow.Flow<com.wire.android.feature.cells.ui.MenuOptions?>, showPublicLinkScreen: kotlin.Function1<com.wire.android.feature.cells.ui.publiclink.PublicLinkScreenData, kotlin.Unit>, showRenameScreen: kotlin.Function1<com.wire.android.feature.cells.ui.model.CellNodeUi, kotlin.Unit>, showMoveToFolderScreen: kotlin.Function3<kotlin.String, kotlin.String, kotlin.String, kotlin.Unit>, showBulkMoveToFolderScreen: kotlin.Function2<kotlin.String, kotlin.collections.List<com.wire.android.feature.cells.ui.movetofolder.NodeToMove>, kotlin.Unit>, showAddRemoveTagsScreen: kotlin.Function1<com.wire.android.feature.cells.ui.model.CellNodeUi, kotlin.Unit>, isRefreshing: androidx.compose.runtime.State<kotlin.Boolean>, onRefresh: kotlin.Function0<kotlin.Unit>, isRestoreInProgress: kotlin.Boolean, isDeleteInProgress: kotlin.Boolean, modifier: androidx.compose.ui.Modifier, showViewerOnlyIcon: kotlin.Boolean, showItemMenu: kotlin.Boolean, isRecycleBin: kotlin.Boolean, isAllFiles: kotlin.Boolean, isSearchResult: kotlin.Boolean, isOffline: kotlin.Boolean, isPullToRefreshEnabled: kotlin.Boolean, lazyListState: androidx.compose.foundation.lazy.LazyListState, retryEditNodeError: kotlin.Function2<kotlin.String, kotlin.Boolean, kotlin.Unit>, showVersionHistoryScreen: kotlin.Function2<kotlin.String, kotlin.String, kotlin.Unit>, showDetailsScreen: kotlin.Function1<com.wire.android.feature.cells.ui.model.CellNodeUi, kotlin.Unit>, showImageViewer: kotlin.Function1<com.wire.android.feature.cells.ui.model.CellNodeUi.File, kotlin.Unit>, showVideoViewer: kotlin.Function1<com.wire.android.feature.cells.ui.model.CellNodeUi.File, kotlin.Unit>, showAudioPlayer: kotlin.Function1<com.wire.android.feature.cells.ui.model.CellNodeUi.File, kotlin.Unit>, showPdfViewer: kotlin.Function1<com.wire.android.feature.cells.ui.model.CellNodeUi.File, kotlin.Unit>, showUploadStatusBottomSheet: kotlin.Function0<kotlin.Unit>, fileReadyFlow: kotlinx.coroutines.flow.Flow<com.wire.android.feature.cells.ui.model.CellNodeUi.File>?, sortBy: com.wire.android.feature.cells.ui.search.sort.SortBy, selectedNodeIds: kotlin.collections.Set<kotlin.String>, isSelectionEnabled: kotlin.Boolean, isOfflineOnly: kotlin.Boolean): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -158,6 +158,7 @@ internal fun com.wire.android.feature.cells.ui.CellScreenContent(actionsFlow: ko
     - lazyListState: STABLE (marked @Stable or @Immutable)
     - retryEditNodeError: STABLE (function type)
     - showVersionHistoryScreen: STABLE (function type)
+    - showDetailsScreen: STABLE (function type)
     - showImageViewer: STABLE (function type)
     - showVideoViewer: STABLE (function type)
     - showAudioPlayer: STABLE (function type)
@@ -574,6 +575,96 @@ internal fun com.wire.android.feature.cells.ui.createFolderViewModel(navArgs: co
     - navArgs: STABLE (class with no mutable properties)
 
 @Composable
+private fun com.wire.android.feature.cells.ui.details.ConversationAvatar(conversation: com.wire.android.feature.cells.ui.details.NodeConversation?, name: kotlin.String): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - conversation: UNKNOWN (interface or non-final class; concrete implementation unknown)
+    - name: STABLE (String is immutable)
+
+@Composable
+private fun com.wire.android.feature.cells.ui.details.DetailRow(label: kotlin.String, value: kotlin.String, leading: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier, supportingValue: kotlin.String?, marquee: kotlin.Boolean): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - label: STABLE (String is immutable)
+    - value: STABLE (String is immutable)
+    - leading: STABLE (composable function type)
+    - modifier: STABLE (marked @Stable or @Immutable)
+    - supportingValue: STABLE (class with no mutable properties)
+    - marquee: STABLE (primitive type)
+
+@Composable
+private fun com.wire.android.feature.cells.ui.details.DetailsHeader(details: com.wire.android.feature.cells.ui.details.NodeDetails, subtitle: kotlin.String, modifier: androidx.compose.ui.Modifier): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - details: RUNTIME (requires runtime check)
+    - subtitle: STABLE (String is immutable)
+    - modifier: STABLE (marked @Stable or @Immutable)
+
+@Composable
+private fun com.wire.android.feature.cells.ui.details.DetailsPreview(details: com.wire.android.feature.cells.ui.details.NodeDetails): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - details: RUNTIME (requires runtime check)
+
+@Composable
+private fun com.wire.android.feature.cells.ui.details.InitialsAvatar(name: kotlin.String, avatar: com.wire.android.model.UserAvatarData?): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - name: STABLE (String is immutable)
+    - avatar: STABLE (marked @Stable or @Immutable)
+
+@Composable
+private fun com.wire.android.feature.cells.ui.details.NodeDetailsContent(details: com.wire.android.feature.cells.ui.details.NodeDetails, conversation: com.wire.android.feature.cells.ui.details.NodeConversation?, ownerAvatar: com.wire.android.model.UserAvatarData?, modifier: androidx.compose.ui.Modifier): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - details: RUNTIME (requires runtime check)
+    - conversation: UNKNOWN (interface or non-final class; concrete implementation unknown)
+    - ownerAvatar: STABLE (marked @Stable or @Immutable)
+    - modifier: STABLE (marked @Stable or @Immutable)
+
+@Composable
+internal fun com.wire.android.feature.cells.ui.details.NodeDetailsRouteScreen(details: com.wire.android.feature.cells.ui.details.NodeDetails, viewModel: com.wire.android.feature.cells.ui.details.NodeDetailsViewModel, onNavigateBack: kotlin.Function0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - details: RUNTIME (requires runtime check)
+    - viewModel: UNSTABLE (has mutable properties or unstable members)
+    - onNavigateBack: STABLE (function type)
+    - modifier: STABLE (marked @Stable or @Immutable)
+
+@Composable
+private fun com.wire.android.feature.cells.ui.details.NodeDetailsScreenContent(details: com.wire.android.feature.cells.ui.details.NodeDetails, conversation: com.wire.android.feature.cells.ui.details.NodeConversation?, ownerAvatar: com.wire.android.model.UserAvatarData?, onNavigateBack: kotlin.Function0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - details: RUNTIME (requires runtime check)
+    - conversation: UNKNOWN (interface or non-final class; concrete implementation unknown)
+    - ownerAvatar: STABLE (marked @Stable or @Immutable)
+    - onNavigateBack: STABLE (function type)
+    - modifier: STABLE (marked @Stable or @Immutable)
+
+@Composable
+private fun com.wire.android.feature.cells.ui.details.OwnerAvatar(avatar: com.wire.android.model.UserAvatarData?, name: kotlin.String): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - avatar: STABLE (marked @Stable or @Immutable)
+    - name: STABLE (String is immutable)
+
+@Composable
+private fun com.wire.android.feature.cells.ui.details.RowIcon(painter: androidx.compose.ui.graphics.painter.Painter): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - painter: UNKNOWN (interface or non-final class; concrete implementation unknown)
+
+@Composable
 public fun com.wire.android.feature.cells.ui.dialog.BottomSheetMenuItem(action: com.wire.android.feature.cells.ui.model.NodeBottomSheetAction, modifier: androidx.compose.ui.Modifier, enabled: kotlin.Boolean): kotlin.Unit
   skippable: true
   restartable: true
@@ -916,6 +1007,13 @@ private fun com.wire.android.feature.cells.ui.movetofolder.TopScreenBar(breadcru
     - isNavigateBackVisible: STABLE (primitive type)
     - onBreadcrumbClick: STABLE (function type)
     - onNavigateBack: STABLE (function type)
+
+@Composable
+internal fun com.wire.android.feature.cells.ui.nodeDetailsViewModel(navArgs: com.wire.android.feature.cells.ui.details.NodeDetailsNavArgs): com.wire.android.feature.cells.ui.details.NodeDetailsViewModel
+  skippable: false
+  restartable: false
+  params:
+    - navArgs: STABLE (class with no mutable properties)
 
 @Composable
 private fun com.wire.android.feature.cells.ui.ownerSubtitle(sortBy: com.wire.android.feature.cells.ui.search.sort.SortBy): kotlin.String?

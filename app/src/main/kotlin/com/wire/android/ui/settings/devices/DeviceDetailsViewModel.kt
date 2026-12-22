@@ -21,13 +21,13 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wire.android.appLogger
 import com.wire.android.di.CurrentAccount
 import com.wire.android.ui.authentication.devices.model.Device
 import com.wire.android.ui.authentication.devices.remove.RemoveDeviceDialogState
 import com.wire.android.ui.authentication.devices.remove.RemoveDeviceError
+import com.wire.android.ui.common.ActionsViewModel
 import com.wire.android.ui.common.textfield.textAsFlow
 import com.wire.android.ui.settings.devices.model.DeviceDetailsState
 import com.wire.kalium.logic.data.client.ClientType
@@ -50,9 +50,11 @@ import com.wire.kalium.logic.feature.user.GetUserInfoResult
 import com.wire.kalium.logic.feature.user.IsE2EIEnabledUseCase
 import com.wire.kalium.logic.feature.user.IsPasswordRequiredUseCase
 import com.wire.kalium.logic.feature.user.ObserveUserInfoUseCase
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -73,13 +75,14 @@ class DeviceDetailsViewModel @AssistedInject constructor(
     private val mlsClientIdentity: GetMLSClientIdentityUseCase,
     private val breakSession: BreakSessionUseCase,
     private val isE2EIEnabledUseCase: IsE2EIEnabledUseCase
-) : ViewModel() {
+) : ActionsViewModel<DeviceDetailsAction>() {
     @AssistedFactory
     interface Factory {
         fun create(navigationArgs: DeviceDetailsViewModelArgs): DeviceDetailsViewModel
     }
     private val deviceId: ClientId = navigationArgs.clientId
     private val userId: UserId = navigationArgs.userId
+    private val verificationSaveMutex = Mutex()
     val passwordTextState: TextFieldState = TextFieldState()
     var state: DeviceDetailsState by mutableStateOf(
         DeviceDetailsState(
@@ -194,8 +197,13 @@ class DeviceDetailsViewModel @AssistedInject constructor(
                         state.copy(error = RemoveDeviceError.InitError)
                     }
                     is GetClientDetailsResult.Success -> {
+                        val device = state.device.updateFromClient(result.client)
                         state.copy(
-                            device = state.device.updateFromClient(result.client),
+                            device = if (verificationSaveMutex.isLocked) {
+                                device.copy(isVerifiedProteus = state.device.isVerifiedProteus)
+                            } else {
+                                device
+                            },
                             isCurrentDevice = result.isCurrentClient,
                             removeDeviceDialogState = RemoveDeviceDialogState.Hidden,
                             canBeRemoved = !result.isCurrentClient && isSelfClient && result.client.type != ClientType.LegalHold,
@@ -273,8 +281,19 @@ class DeviceDetailsViewModel @AssistedInject constructor(
         }
     }
     fun onUpdateVerificationStatus(status: Boolean) {
-        viewModelScope.launch {
-            updateClientVerificationStatus(userId, deviceId, status)
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val previousStatus = state.device.isVerifiedProteus
+            if (previousStatus == status || !verificationSaveMutex.tryLock()) return@launch
+
+            try {
+                state = state.copy(device = state.device.copy(isVerifiedProteus = status))
+                if (updateClientVerificationStatus(userId, deviceId, status) is UpdateClientVerificationStatusUseCase.Result.Failure) {
+                    state = state.copy(device = state.device.copy(isVerifiedProteus = previousStatus))
+                    sendAction(DeviceDetailsAction.ShowVerificationError)
+                }
+            } finally {
+                verificationSaveMutex.unlock()
+            }
         }
     }
     fun onDialogDismissed() {
@@ -293,4 +312,8 @@ class DeviceDetailsViewModel @AssistedInject constructor(
     fun breakSession() {
         viewModelScope.launch { breakSession(userId, deviceId) }
     }
+}
+
+sealed interface DeviceDetailsAction {
+    data object ShowVerificationError : DeviceDetailsAction
 }

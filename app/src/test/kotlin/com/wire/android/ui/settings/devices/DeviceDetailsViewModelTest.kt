@@ -17,6 +17,7 @@
  */
 package com.wire.android.ui.settings.devices
 
+import app.cash.turbine.test
 import com.wire.android.assertIs
 import com.wire.android.config.CoroutineTestExtension
 import com.wire.android.framework.TestClient
@@ -25,8 +26,10 @@ import com.wire.android.ui.authentication.devices.remove.RemoveDeviceDialogState
 import com.wire.android.ui.authentication.devices.remove.RemoveDeviceError
 import com.wire.android.ui.settings.devices.DeviceDetailsViewModelTest.Arrangement.Companion.CLIENT_ID
 import com.wire.android.ui.settings.devices.DeviceDetailsViewModelTest.Arrangement.Companion.MLS_CLIENT_IDENTITY_WITH_VALID_E2EI
+import com.wire.android.util.ui.UIText
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
+import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.logic.data.client.ClientType
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.id.QualifiedClientID
@@ -55,7 +58,10 @@ import io.mockk.MockKAnnotations
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.impl.annotations.MockK
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -322,6 +328,116 @@ class DeviceDetailsViewModelTest {
         }
     }
 
+    @Test
+    fun `given a device with an MLS identity, when Proteus verification changes, then the MLS identity is retained`() = runTest {
+        val client = TestClient.CLIENT.copy(isVerified = false)
+        val identity = Arrangement.MLS_CLIENT_IDENTITY_WITHOUT_E2EI
+        val clientDetails = MutableStateFlow(GetClientDetailsResult.Success(client, isCurrentClient = false))
+        val (_, viewModel) = Arrangement()
+            .withClientDetailsFlow(clientDetails)
+            .withE2eiCertificate(GetMLSClientIdentityResult.Success(identity))
+            .arrange()
+        advanceUntilIdle()
+
+        assertEquals(false, viewModel.state.device.isVerifiedProteus)
+        assertEquals(identity, viewModel.state.device.mlsClientIdentity)
+
+        clientDetails.value = GetClientDetailsResult.Success(client.copy(isVerified = true), isCurrentClient = false)
+        advanceUntilIdle()
+
+        assertEquals(true, viewModel.state.device.isVerifiedProteus)
+        assertEquals(identity, viewModel.state.device.mlsClientIdentity)
+
+        clientDetails.value = GetClientDetailsResult.Success(client, isCurrentClient = false)
+        advanceUntilIdle()
+
+        assertEquals(false, viewModel.state.device.isVerifiedProteus)
+        assertEquals(identity, viewModel.state.device.mlsClientIdentity)
+    }
+
+    @Test
+    fun `verification switch updates immediately in both directions and keeps the MLS identity`() = runTest {
+        val client = TestClient.CLIENT.copy(isVerified = false)
+        val identity = Arrangement.MLS_CLIENT_IDENTITY_WITHOUT_E2EI
+        val clientDetails = MutableStateFlow(GetClientDetailsResult.Success(client, isCurrentClient = false))
+        val verifySave = CompletableDeferred<UpdateClientVerificationStatusUseCase.Result>()
+        val unverifySave = CompletableDeferred<UpdateClientVerificationStatusUseCase.Result>()
+        val (arrangement, viewModel) = Arrangement()
+            .withClientDetailsFlow(clientDetails)
+            .withE2eiCertificate(GetMLSClientIdentityResult.Success(identity))
+            .arrange()
+        coEvery { arrangement.updateClientVerificationStatus(any(), CLIENT_ID, true) } coAnswers { verifySave.await() }
+        coEvery { arrangement.updateClientVerificationStatus(any(), CLIENT_ID, false) } coAnswers { unverifySave.await() }
+
+        viewModel.onUpdateVerificationStatus(true)
+
+        assertEquals(true, viewModel.state.device.isVerifiedProteus)
+        assertEquals(identity, viewModel.state.device.mlsClientIdentity)
+
+        val refreshedClient = client.copy(model = "Refreshed device")
+        clientDetails.value = GetClientDetailsResult.Success(refreshedClient, isCurrentClient = false)
+        advanceUntilIdle()
+        assertEquals(UIText.DynamicString("Refreshed device"), viewModel.state.device.name)
+        assertEquals(true, viewModel.state.device.isVerifiedProteus)
+        assertEquals(identity, viewModel.state.device.mlsClientIdentity)
+
+        viewModel.onUpdateVerificationStatus(false)
+        coVerify(exactly = 0) { arrangement.updateClientVerificationStatus(any(), CLIENT_ID, false) }
+        verifySave.complete(UpdateClientVerificationStatusUseCase.Result.Success)
+        advanceUntilIdle()
+        assertEquals(true, viewModel.state.device.isVerifiedProteus)
+
+        clientDetails.value = GetClientDetailsResult.Success(refreshedClient.copy(isVerified = true), isCurrentClient = false)
+        advanceUntilIdle()
+        assertEquals(true, viewModel.state.device.isVerifiedProteus)
+
+        viewModel.onUpdateVerificationStatus(false)
+
+        assertEquals(false, viewModel.state.device.isVerifiedProteus)
+        assertEquals(identity, viewModel.state.device.mlsClientIdentity)
+
+        clientDetails.value = GetClientDetailsResult.Success(client, isCurrentClient = false)
+        advanceUntilIdle()
+        unverifySave.complete(UpdateClientVerificationStatusUseCase.Result.Success)
+        advanceUntilIdle()
+
+        assertEquals(false, viewModel.state.device.isVerifiedProteus)
+        assertEquals(identity, viewModel.state.device.mlsClientIdentity)
+    }
+
+    @Test
+    fun `failed verification save restores the last observed status and can be retried`() = runTest {
+        val client = TestClient.CLIENT.copy(isVerified = true)
+        val clientDetails = MutableStateFlow(GetClientDetailsResult.Success(client, isCurrentClient = false))
+        val identity = Arrangement.MLS_CLIENT_IDENTITY_WITHOUT_E2EI
+        val save = CompletableDeferred<UpdateClientVerificationStatusUseCase.Result>()
+        val (arrangement, viewModel) = Arrangement()
+            .withClientDetailsFlow(clientDetails)
+            .withE2eiCertificate(GetMLSClientIdentityResult.Success(identity))
+            .arrange()
+        coEvery { arrangement.updateClientVerificationStatus(any(), CLIENT_ID, false) } coAnswers { save.await() }
+
+        viewModel.actions.test {
+            viewModel.onUpdateVerificationStatus(false)
+            assertEquals(false, viewModel.state.device.isVerifiedProteus)
+            clientDetails.value = GetClientDetailsResult.Success(client.copy(model = "Refreshed device"), isCurrentClient = false)
+            advanceUntilIdle()
+
+            save.complete(UpdateClientVerificationStatusUseCase.Result.Failure(StorageFailure.DataNotFound))
+            assertEquals(DeviceDetailsAction.ShowVerificationError, awaitItem())
+            assertEquals(true, viewModel.state.device.isVerifiedProteus)
+            assertEquals(identity, viewModel.state.device.mlsClientIdentity)
+            assertEquals(UIText.DynamicString("Refreshed device"), viewModel.state.device.name)
+            expectNoEvents()
+
+            viewModel.onUpdateVerificationStatus(false)
+            assertEquals(DeviceDetailsAction.ShowVerificationError, awaitItem())
+            assertEquals(true, viewModel.state.device.isVerifiedProteus)
+            expectNoEvents()
+        }
+        coVerify(exactly = 2) { arrangement.updateClientVerificationStatus(any(), CLIENT_ID, false) }
+    }
+
     private class Arrangement {
 
         @MockK
@@ -396,8 +512,10 @@ class DeviceDetailsViewModelTest {
             )
         }
 
-        fun withClientDetailsResult(result: GetClientDetailsResult) = apply {
-            coEvery { observeClientDetails(any(), any()) } returns flowOf(result)
+        fun withClientDetailsResult(result: GetClientDetailsResult) = withClientDetailsFlow(flowOf(result))
+
+        fun withClientDetailsFlow(results: Flow<GetClientDetailsResult>) = apply {
+            coEvery { observeClientDetails(any(), any()) } returns results
         }
 
         fun withDeleteDeviceResult(result: DeleteClientResult) = apply {

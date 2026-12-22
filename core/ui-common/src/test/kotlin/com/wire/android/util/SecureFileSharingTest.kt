@@ -32,6 +32,8 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import java.io.File
 import java.nio.file.Path
 
@@ -45,10 +47,21 @@ class SecureFileSharingTest {
         unmockkStatic(FileProvider::class)
     }
 
-    @Test
-    fun givenFileOutsideSharedCache_whenCreatingShareableUri_thenProviderReceivesDedicatedCacheFile() {
+    @ParameterizedTest
+    @CsvSource(
+        "cell.txt, Cell document.md, Cell document.md",
+        "cell.txt, Cell document, Cell document.txt",
+        "cell.txt, Cell document., Cell document.txt",
+        "cell.txt, '', attachment.txt",
+        "cell, Cell document, Cell document",
+    )
+    fun givenFileOutsideSharedCache_whenCreatingShareableUri_thenProviderReceivesDedicatedCacheFile(
+        sourceName: String,
+        displayName: String,
+        expectedCacheName: String,
+    ) {
         val cacheDirectory = temporaryDirectory.resolve("cache").toFile().apply(File::mkdirs)
-        val sourceFile = temporaryDirectory.resolve("external/cell.txt").toFile().apply {
+        val sourceFile = temporaryDirectory.resolve("external/$sourceName").toFile().apply {
             parentFile?.mkdirs()
             writeText(FILE_CONTENT)
         }
@@ -60,14 +73,15 @@ class SecureFileSharingTest {
         val providerFile = slot<File>()
         mockkStatic(FileProvider::class)
         every {
-            FileProvider.getUriForFile(context, PROVIDER_AUTHORITY, capture(providerFile), DISPLAY_NAME)
+            FileProvider.getUriForFile(context, PROVIDER_AUTHORITY, capture(providerFile), displayName)
         } returns expectedUri
 
-        val result = context.shareableFileProviderUri(sourceFile, DISPLAY_NAME)
+        val result = context.shareableFileProviderUri(sourceFile, displayName)
 
         val sharedDirectory = File(cacheDirectory, FILE_PROVIDER_SHARED_CACHE_DIRECTORY)
         assertEquals(expectedUri, result)
         assertTrue(providerFile.captured.canonicalFile.toPath().startsWith(sharedDirectory.canonicalFile.toPath()))
+        assertEquals(expectedCacheName, providerFile.captured.name)
         assertEquals(FILE_CONTENT, providerFile.captured.readText())
     }
 
@@ -157,7 +171,6 @@ class SecureFileSharingTest {
         const val PACKAGE_NAME = "com.wire"
         const val PROVIDER_AUTHORITY = "$PACKAGE_NAME.provider"
         const val FILE_PROVIDER_SHARED_CACHE_DIRECTORY = "file-provider-shares"
-        const val DISPLAY_NAME = "Cell document.txt"
         const val TRAVERSAL_DISPLAY_NAME = "../../cell.txt"
         const val FILE_CONTENT = "cell content"
     }

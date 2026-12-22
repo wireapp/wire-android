@@ -839,6 +839,10 @@ class GuestLinksTests : BaseUiTest() {
 
         givenILoginThroughStagingDeepLink(teamMember, "Member1")
 
+        step("And I wait until the Wire service notification disappears") {
+            pages.conversationListPage.waitUntilWireServiceNotificationDisappears()
+        }
+
         step("And I add TeamOwnerB as another account") {
             pages.conversationListPage.clickUserProfileButton()
             pages.selfUserProfilePage.apply {

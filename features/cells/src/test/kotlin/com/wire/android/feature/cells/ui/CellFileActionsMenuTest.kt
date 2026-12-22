@@ -47,6 +47,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.OPEN,
                     NodeBottomSheetAction.SHARE,
                     NodeBottomSheetAction.PUBLIC_LINK,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -93,6 +94,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.MOVE,
                     NodeBottomSheetAction.RENAME,
                     NodeBottomSheetAction.DELETE,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -113,6 +115,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.OPEN,
                     NodeBottomSheetAction.SHARE,
                     NodeBottomSheetAction.PUBLIC_LINK,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -142,6 +145,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.MOVE,
                     NodeBottomSheetAction.RENAME,
                     NodeBottomSheetAction.DELETE,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -169,6 +173,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.MOVE,
                     NodeBottomSheetAction.RENAME,
                     NodeBottomSheetAction.DELETE,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -469,6 +474,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.SHARE,
                     NodeBottomSheetAction.PUBLIC_LINK,
                     NodeBottomSheetAction.REMOVE_OFFLINE_ACCESS,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -494,6 +500,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.MOVE,
                     NodeBottomSheetAction.RENAME,
                     NodeBottomSheetAction.DELETE,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -585,6 +592,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.OPEN,
                     NodeBottomSheetAction.SHARE,
                     NodeBottomSheetAction.PUBLIC_LINK,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -610,6 +618,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.MOVE,
                     NodeBottomSheetAction.RENAME,
                     NodeBottomSheetAction.DELETE,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -666,6 +675,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.OPEN,
                     NodeBottomSheetAction.SHARE,
                     NodeBottomSheetAction.PUBLIC_LINK,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -691,6 +701,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.MOVE,
                     NodeBottomSheetAction.RENAME,
                     NodeBottomSheetAction.DELETE,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )
@@ -713,6 +724,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.SHARE,
                     NodeBottomSheetAction.PUBLIC_LINK,
                     NodeBottomSheetAction.MAKE_AVAILABLE_OFFLINE,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items.map { it.action }
             )
@@ -750,7 +762,7 @@ class CellFileActionsMenuTest {
 
             // THEN - all sharing / management actions are removed, only Open remains
             assertEquals(
-                listOf(NodeBottomSheetAction.OPEN),
+                listOf(NodeBottomSheetAction.OPEN, NodeBottomSheetAction.DETAILS),
                 items
             )
         }
@@ -824,6 +836,7 @@ class CellFileActionsMenuTest {
                     NodeBottomSheetAction.OPEN,
                     NodeBottomSheetAction.SHARE,
                     NodeBottomSheetAction.REMOVE_OFFLINE_ACCESS,
+                    NodeBottomSheetAction.DETAILS,
                 ),
                 items
             )

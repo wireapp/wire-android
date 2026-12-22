@@ -53,6 +53,10 @@ enum class FeatureConfigs(val value: String, val configType: ConfigType) {
     TEAM_APP_LOCK_TIMEOUT("team_app_lock_timeout", ConfigType.INT),
     ENABLE_CROSSPLATFORM_BACKUP("enable_crossplatform_backup", ConfigType.BOOLEAN),
     ENABLE_NEW_REGISTRATION("enable_new_registration", ConfigType.BOOLEAN),
+    /**
+     * Enables read receipts in MLS group conversations: shows the read receipt options, and enables targeted and
+     * transient MLS messages in Kalium so that read receipts are sent only to the sender of the read messages.
+     */
     MLS_READ_RECEIPTS_ENABLED("mls_read_receipts_enabled", ConfigType.BOOLEAN),
     EMM_SUPPORT_ENABLED("emm_support_enabled", ConfigType.BOOLEAN),
 
@@ -120,6 +124,7 @@ enum class FeatureConfigs(val value: String, val configType: ConfigType) {
     CHANNELS_HISTORY_OPTIONS_ENABLED("channels_history_options_enabled", ConfigType.BOOLEAN),
 
     USE_NEW_LOGIN_FOR_DEFAULT_BACKEND("use_new_login_for_default_backend", ConfigType.BOOLEAN),
+
     /**
      * Anonymous Analytics
      */
@@ -140,8 +145,6 @@ enum class FeatureConfigs(val value: String, val configType: ConfigType) {
      * Controls how long the sync connection stays alive after receiving a push notification
      */
     BACKGROUND_NOTIFICATION_STAY_ALIVE_SECONDS("background_notification_stay_alive_seconds", ConfigType.INT),
-
-    IS_BUBBLE_UI_ENABLED("is_bubble_ui_enabled", ConfigType.BOOLEAN),
 
     COLLABORA_INTEGRATION_ENABLED("collabora_integration", ConfigType.BOOLEAN),
 

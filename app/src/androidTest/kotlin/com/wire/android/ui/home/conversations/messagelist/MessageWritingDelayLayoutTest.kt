@@ -52,13 +52,10 @@ class MessageWritingDelayLayoutTest {
     val rule = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun groupedBubbleShowsWritingDelayNextToTimestamp() = assertInline(bubbles = true, grouped = true)
+    fun groupedBubbleShowsWritingDelayNextToTimestamp() = assertInline(grouped = true)
 
     @Test
-    fun legacyHeaderShowsWritingDelayNextToTimestamp() = assertInline(bubbles = false, grouped = false)
-
-    @Test
-    fun groupedLegacyMessageShowsWritingDelayNextToTimestamp() = assertInline(bubbles = false, grouped = true)
+    fun ungroupedBubbleShowsWritingDelayNextToTimestamp() = assertInline(grouped = false)
 
     @Test
     fun writingDateUsesTheLocalesMonthAndDayOrderWhenSendingCrossesLocalMidnight() {
@@ -74,7 +71,7 @@ class MessageWritingDelayLayoutTest {
         assertEquals("23:50", germanTimestamp.time)
     }
 
-    private fun assertInline(bubbles: Boolean, grouped: Boolean) {
+    private fun assertInline(grouped: Boolean) {
         val writingDelayLabel = delayedMessage.writingDelayLabel() as UIText.StringResource
         assertEquals(R.string.message_written_at_date_and_time, writingDelayLabel.resId)
         val label = writingDelayLabel.asString(rule.activity.resources)
@@ -88,7 +85,6 @@ class MessageWritingDelayLayoutTest {
                         conversationDetailsData = ConversationDetailsData.None(null),
                         showAuthor = !grouped,
                         useSmallBottomPadding = grouped,
-                        isBubbleUiEnabled = bubbles
                     )
                 }
             }

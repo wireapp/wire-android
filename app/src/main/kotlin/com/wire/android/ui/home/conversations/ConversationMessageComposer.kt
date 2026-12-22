@@ -99,7 +99,6 @@ internal fun ConversationMessageComposer(
     currentTimeInMillisFlow: Flow<Long> = flow {},
     showHistoryLoadingIndicator: Boolean = false,
     showsEncryptionNotice: Boolean = false,
-    isBubbleUiEnabled: Boolean = false,
     isWireCellsEnabled: Boolean = false,
     isDriveOffboarded: Boolean = false,
     initialLoading: Boolean = false,
@@ -163,7 +162,6 @@ internal fun ConversationMessageComposer(
                 currentTimeInMillisFlow = currentTimeInMillisFlow,
                 showHistoryLoadingIndicator = showHistoryLoadingIndicator,
                 showsEncryptionNotice = showsEncryptionNotice,
-                isBubbleUiEnabled = isBubbleUiEnabled,
                 isWireCellsEnabled = isWireCellsEnabled,
             )
         },

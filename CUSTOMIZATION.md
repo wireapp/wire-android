@@ -5,10 +5,9 @@ Some customers want a custom APK, with their own logo and other build-time custo
 In order to do keep these customizations private, we do not store customer-specific customizations
 in this repository.
 
-We support fetching a "customization" directory from another git repository during build time, or,
-for local development, copying it from a local folder instead.
+We support fetching a "customization" directory from another git repository during build time.
 
-In order to fetch from a git repository, the following values must be set as environment variables or
+In order to fetch from this repository, the following values must be set as environment variables or
 in the `local.properties` file during Gradle configuration:
 
 | Variable          | Description                                                                                                        |
@@ -20,20 +19,10 @@ in the `local.properties` file during Gradle configuration:
 | CUSTOM_FOLDER     | Name/path of the "customization root" directory. Represented below as "customizationRoot", but it can be whatever. |
 | CLIENT_FOLDER     | Name of the custom build directory within the "CUSTOM_FOLDER"                                                      |
 
-Alternatively, instead of a git repository, a local folder can be used as the customization source.
-This is useful for local development, when iterating on customization files without needing to push
-them to a repository first. To use a local folder, set only `CUSTOM_LOCAL_FOLDER`, instead of
-`CUSTOM_REPOSITORY`/`CUSTOM_BRANCH`/`GRGIT_USER`/`GRGIT_PASSWORD`/`CUSTOM_FOLDER`/`CLIENT_FOLDER`:
-
-| Variable            | Description                                                                                                                       |
-|---------------------|---------------------------------------------------------------------------------------------------------------------------------------|
-| CUSTOM_LOCAL_FOLDER | Path to the local build folder (i.e. the same folder that would be at "CUSTOM_FOLDER/CLIENT_FOLDER" in a git repository). Relative paths are resolved from the project root. |
-
-Unlike the git repository case, `CUSTOM_FOLDER` and `CLIENT_FOLDER` are not needed (and are ignored)
-when `CUSTOM_LOCAL_FOLDER` is set: it must point directly at the folder containing `custom-reloaded.json`.
-
-The local folder is simply copied over on every Gradle configuration, instead of being checked out
-from git. Setting both `CUSTOM_REPOSITORY` and `CUSTOM_LOCAL_FOLDER` at the same time is an error.
+To iterate locally without pushing, point `CUSTOM_REPOSITORY` at a local clone of the customization
+repository (e.g. `CUSTOM_REPOSITORY=/path/to/custom-repo`) and keep the other variables as usual.
+`GRGIT_USER` must still be set, but can be any value. The build clones the repository, so changes
+need to be committed locally to be picked up.
 
 > [!NOTE]
 > This CUSTOM_FOLDER and CLIENT_FOLDER were made to keep compatibility with the old Android app.
@@ -140,6 +129,14 @@ Without the customization, the app would have a picture of a monkey as `file1.pn
 `prod` flavor, and a picture of a cat for the other flavors.
 With the customization, the `file1.png` will be overwritten with the picture of a dog for all
 flavors.
+
+### Logo colors
+
+By default, the in-app logo (`ic_wire_logo`) is tinted with a theme color. Set
+`"logo_uses_drawable_colors": true` in `custom-reloaded.json` to display it in the drawable's own colors.
+
+The splash screen is not affected by this flag: it uses a separate drawable, `ic_launcher_wire_logo`,
+which is never tinted at runtime. To customize it, override that file, in both `drawable` and `drawable-v31`.
 
 ### Strings
 

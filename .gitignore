@@ -131,7 +131,6 @@ app/version.txt
 # Ignore Allure test result artifacts
 allure-results/
 allure-results.tar
-
 AGENTS.md
 CLAUDE.md
 # Agent skills: ignore all of them except the ones the team shares.
@@ -140,5 +139,3 @@ CLAUDE.md
 /.agents/skills/*
 !/.agents/skills/android-release/
 !/.agents/skills/android-release/**
-
-.qwen/

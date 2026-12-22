@@ -183,9 +183,9 @@ enum class FeatureConfigs(val value: String, val configType: ConfigType) {
     MULTI_FACTOR_AUTHENTICATION_ENABLED("multi_factor_authentication_enabled", ConfigType.BOOLEAN),
 
     /**
-     * When true, the Wire logo (splash, welcome, login, app-lock screens and home drawer) is
+     * When true, the in-app Wire logo (welcome, login, app-lock screens and home drawer) is
      * drawn using the colors baked into its own drawable instead of being tinted at runtime to a
-     * single theme color.
+     * single theme color. The splash screen uses a separate drawable and is not affected.
      */
     LOGO_USES_DRAWABLE_COLORS("logo_uses_drawable_colors", ConfigType.BOOLEAN),
 }

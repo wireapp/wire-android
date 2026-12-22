@@ -43,5 +43,4 @@ fun Logo(modifier: Modifier = Modifier) {
  * The tint to apply to [R.drawable.ic_wire_logo] when drawn as an [androidx.compose.material3.Icon],
  * respecting [BuildConfig.LOGO_USES_DRAWABLE_COLORS]. [Color.Unspecified] leaves the drawable's own colors untouched.
  */
-@Composable
 fun wireLogoTint(tint: Color): Color = if (BuildConfig.LOGO_USES_DRAWABLE_COLORS) Color.Unspecified else tint

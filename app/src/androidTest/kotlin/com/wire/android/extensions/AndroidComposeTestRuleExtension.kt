@@ -26,16 +26,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.wire.android.ui.WireActivity
 
 fun AndroidComposeTestRule<ActivityScenarioRule<WireActivity>, WireActivity>.assertNodeWithTextExist(@StringRes resId: Int) {
     onNodeWithText(activity.getString(resId)).assertIsDisplayed()
-}
-
-fun AndroidComposeTestRule<ActivityScenarioRule<WireActivity>, WireActivity>.performClickWithNodeWithText(@StringRes resId: Int) {
-    onNodeWithText(activity.getString(resId)).performClick()
 }
 
 fun AndroidComposeTestRule<ActivityScenarioRule<WireActivity>, WireActivity>.waitUntilNodeCount(

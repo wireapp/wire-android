@@ -21,16 +21,13 @@ import android.app.Application
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.work.testing.WorkManagerTestInitHelper
 import co.touchlab.kermit.platformLogWriter
-import com.wire.android.extensions.performClickWithNodeWithText
 import com.wire.android.extensions.waitUntilExists
 import com.wire.android.feature.AccountSwitchUseCase
 import com.wire.android.feature.SwitchAccountParam
@@ -46,9 +43,7 @@ import com.wire.kalium.common.logger.CoreLogger
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -71,22 +66,6 @@ class WireActivityTest {
     val ruleChain: RuleChain = RuleChain
         .outerRule(appInitializationRule)
         .around(composeTestRule)
-
-    @Ignore // TODO add other api mocks to not have flaky test
-    @Test
-    fun loginTest() = runTest {
-        composeTestRule.waitUntilExists(R.string.label_login)
-        composeTestRule.performClickWithNodeWithText(R.string.label_login)
-
-        composeTestRule.waitUntilExists(R.string.login_title)
-
-        composeTestRule.onNodeWithTag("userIdentifierInput").performTextInput("test@wire.com")
-        composeTestRule.onNodeWithTag("PasswordInput").performTextInput("password")
-
-        composeTestRule.onNodeWithTag("loginButton").performClick()
-
-        composeTestRule.waitUntilExists(R.string.migration_title, timeoutMillis = 10_000)
-    }
 
     @Test
     fun givenLoggedOutDialogWithoutNavHost_whenConfirming_thenActivityRecreatesNavigationGraph() {

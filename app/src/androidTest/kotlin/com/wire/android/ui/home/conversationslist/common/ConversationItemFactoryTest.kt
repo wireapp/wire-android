@@ -31,6 +31,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
+import com.wire.android.extensions.KeyboardInputModeRule
 import com.wire.android.model.BadgeEventType
 import com.wire.android.ui.WireTestTheme
 import com.wire.android.ui.home.conversations.model.UILastMessageContent
@@ -47,7 +48,10 @@ import org.junit.Test
 
 class ConversationItemFactoryTest {
 
-    @get:Rule
+    @get:Rule(order = 0)
+    val keyboardInputModeRule = KeyboardInputModeRule()
+
+    @get:Rule(order = 1)
     val composeTestRule by lazy { createComposeRule() }
 
     @Test

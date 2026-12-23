@@ -80,3 +80,7 @@
 # InputMerger is created reflectively via getDeclaredConstructor() and may lose a visible no-arg ctor after shrinking.
 -keep class androidx.work.OverwritingInputMerger { <init>(); *; }
 -keep class androidx.work.ArrayCreatingInputMerger { <init>(); *; }
+
+# The log policy logs exception class names instead of messages.
+# Keep those names readable in minified builds.
+-keepnames class * extends java.lang.Throwable

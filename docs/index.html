@@ -1256,12 +1256,12 @@ not require the build job. See the <a href="../../scripts/dev/README_FIREBASE_DI
             </div>
             
             <div class="panel panel-default">
-                <div class="panel-heading adr-pending">
+                <div class="panel-heading adr-accepted">
                     <h4 class="panel-title">
                         <a data-toggle="collapse" href="#collapse22">23. Log data policy</a>
 
                         
-                        <i class="adr-icon fas fa-fw fa-hourglass-half"></i>
+                        <i class="adr-icon fas fa-fw fa-check"></i>
                         
 
                     </h4>
@@ -1270,7 +1270,7 @@ not require the build job. See the <a href="../../scripts/dev/README_FIREBASE_DI
                     <div class="panel-body"><h1>23. Log data policy</h1>
 <p>Date: 2026-11-25</p>
 <h2>Status</h2>
-<p>Proposed</p>
+<p>Accepted</p>
 <h2>Context</h2>
 <p>What a log may contain was never written down. Kalium writes most of the logs and owns the shared logger, so it records the policy in <a href="https://github.com/wireapp/kalium/blob/develop/docs/adr/0020-log-data-policy.md">ADR 0020</a>. It sets the rules for credentials, IDs, hosts and domains, URL paths and query values, exception messages and content. Hosts, domains and URL paths are logged in clear. Only IDs, credentials and content are hidden.</p>
 <p>The app adds its own log writers and decides where logs go. It needs to say which sinks exist, who owns each one, and how they follow the policy.</p>

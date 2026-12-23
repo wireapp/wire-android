@@ -30,7 +30,7 @@ enum class FeatureConfigs(val value: String, val configType: ConfigType) {
     /**
      * General APP Coordinates
      */
-    APP_NAME("application_name", ConfigType.STRING), // Currently not being used (?)
+    APP_NAME("application_name", ConfigType.STRING),
     APPLICATION_ID("application_id", ConfigType.STRING), // Currently not being used (?)
     USER_ID("application_user_id", ConfigType.STRING),
     PRIVATE_BUILD("application_is_private_build", ConfigType.BOOLEAN),
@@ -181,4 +181,11 @@ enum class FeatureConfigs(val value: String, val configType: ConfigType) {
     EVERYONE_MENTION_ENABLED("everyone_mention_enabled", ConfigType.BOOLEAN),
 
     MULTI_FACTOR_AUTHENTICATION_ENABLED("multi_factor_authentication_enabled", ConfigType.BOOLEAN),
+
+    /**
+     * When true, the in-app Wire logo (welcome, login, app-lock screens and home drawer) is
+     * drawn using the colors baked into its own drawable instead of being tinted at runtime to a
+     * single theme color. The splash screen uses a separate drawable and is not affected.
+     */
+    LOGO_USES_DRAWABLE_COLORS("logo_uses_drawable_colors", ConfigType.BOOLEAN),
 }

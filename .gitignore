@@ -120,6 +120,7 @@ app/version.txt
 *~
 \#*#
 /secrets.json
+/custom
 # Claude Code: ignore the folder's contents, but share the android-release skill.
 # The skill link has no trailing slash on purpose. Git sees a symlink as a file.
 /.claude/*

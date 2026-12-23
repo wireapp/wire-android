@@ -13,10 +13,16 @@ in the `local.properties` file during Gradle configuration:
 | Variable          | Description                                                                                                        |
 |-------------------|--------------------------------------------------------------------------------------------------------------------|
 | CUSTOM_REPOSITORY | URL to the Git repository that contains all customizations                                                         |
+| CUSTOM_BRANCH     | Branch of CUSTOM_REPOSITORY to check out                                                                           |
 | GRGIT_USER        | Git credentials: username for checking out the repository                                                          |
 | GRGIT_PASSWORD    | Git credentials: password for checking out the repository                                                          |
 | CUSTOM_FOLDER     | Name/path of the "customization root" directory. Represented below as "customizationRoot", but it can be whatever. |
 | CLIENT_FOLDER     | Name of the custom build directory within the "CUSTOM_FOLDER"                                                      |
+
+To iterate locally without pushing, point `CUSTOM_REPOSITORY` at a local clone of the customization
+repository (e.g. `CUSTOM_REPOSITORY=/path/to/custom-repo`) and keep the other variables as usual.
+`GRGIT_USER` must still be set, but can be any value. The build clones the repository, so changes
+need to be committed locally to be picked up.
 
 > [!NOTE]
 > This CUSTOM_FOLDER and CLIENT_FOLDER were made to keep compatibility with the old Android app.
@@ -123,6 +129,14 @@ Without the customization, the app would have a picture of a monkey as `file1.pn
 `prod` flavor, and a picture of a cat for the other flavors.
 With the customization, the `file1.png` will be overwritten with the picture of a dog for all
 flavors.
+
+### Logo colors
+
+By default, the in-app logo (`ic_wire_logo`) is tinted with a theme color. Set
+`"logo_uses_drawable_colors": true` in `custom-reloaded.json` to display it in the drawable's own colors.
+
+The splash screen is not affected by this flag: it uses a separate drawable, `ic_launcher_wire_logo`,
+which is never tinted at runtime. To customize it, override that file, in both `drawable` and `drawable-v31`.
 
 ### Strings
 

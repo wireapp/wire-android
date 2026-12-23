@@ -112,13 +112,15 @@ internal inline fun <reified S> PreviewProvider.findPreviewOr(provideViewModel: 
     }
 }
 
-val espresso
-    get() = try {
+// Looked up once: outside of tests the lookup always fails with an exception, too costly to repeat on every recomposition.
+val espresso: Boolean by lazy {
+    try {
         Class.forName("androidx.test.espresso.Espresso")
         true
     } catch (e: ClassNotFoundException) {
         false
     }
+}
 
 /**
  * Interface for arguments for scoped ViewModels.

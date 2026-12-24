@@ -95,7 +95,7 @@ class AvatarPickerViewModel @Inject constructor(
                     pictureState = PictureState.Empty
                 }
             } catch (e: Exception) {
-                appLogger.e("There was an error loading the user avatar", e)
+                appLogger.e("There was an error loading the user avatar: ${e::class.simpleName}")
                 initialPictureLoadingState = InitialPictureLoadingState.None
             }
         }
@@ -143,7 +143,7 @@ class AvatarPickerViewModel @Inject constructor(
                     }
                 }
             } catch (e: FileNotFoundException) {
-                appLogger.e("[AvatarPickerViewModel] Could not find a file", e)
+                appLogger.e("[AvatarPickerViewModel] Could not find a file: ${e::class.simpleName}")
                 showInfoMessage(InfoMessageType.ImageProcessError)
             }
         }

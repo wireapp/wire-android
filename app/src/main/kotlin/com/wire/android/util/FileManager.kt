@@ -59,7 +59,8 @@ class FileManager @Inject constructor(@ApplicationContext private val context: C
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            appLogger.e("There was an error while saving the file to the Downloads folder", e)
+            val detail = if (e is DownloadsSaveException) "${e::class.simpleName}: ${e.message}" else e::class.simpleName
+            appLogger.e("There was an error while saving the file to the Downloads folder: $detail")
             onError()
             return@withContext
         }
@@ -162,10 +163,10 @@ class FileManager @Inject constructor(@ApplicationContext private val context: C
             }
             AssetBundle(assetKey, mimeType, assetDestinationPath, assetSize, assetFileName, attachmentType, audioWavesMask)
         } catch (e: IOException) {
-            appLogger.e("There was an error while obtaining the file from disk", e)
+            appLogger.e("There was an error while obtaining the file from disk: ${e::class.simpleName}")
             null
         } catch (e: Exception) {
-            appLogger.e("There was an error while handling file from disk", e)
+            appLogger.e("There was an error while handling file from disk: ${e::class.simpleName}")
             null
         }
     }
@@ -180,7 +181,7 @@ class FileManager @Inject constructor(@ApplicationContext private val context: C
      * If an unsupported scheme is found, an [IllegalArgumentException] is thrown.
      */
     fun checkValidSchema(uri: Uri) {
-        appLogger.d("Validating Uri schema for path: ${uri.path} with scheme: ${uri.scheme}")
+        appLogger.d("Validating Uri scheme: ${uri.scheme}")
         require(ContentResolver.SCHEME_CONTENT.equals(uri.scheme, ignoreCase = true)) {
             "Only content URIs are supported"
         }

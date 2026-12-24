@@ -309,7 +309,7 @@ class BackupAndRestoreViewModel @Inject constructor(
         try {
             if (kaliumFileSystem.exists(workdir)) kaliumFileSystem.deleteContents(workdir)
         } catch (exception: IOException) {
-            appLogger.e("Failed to delete created backup folder", exception)
+            appLogger.e("Failed to delete created backup folder: ${exception::class.simpleName}")
         }
     }
 
@@ -317,7 +317,7 @@ class BackupAndRestoreViewModel @Inject constructor(
         try {
             deleteImportedBackupFile()
         } catch (exception: IOException) {
-            appLogger.e("Failed to delete imported backup file", exception)
+            appLogger.e("Failed to delete imported backup file: ${exception::class.simpleName}")
         }
     }
 

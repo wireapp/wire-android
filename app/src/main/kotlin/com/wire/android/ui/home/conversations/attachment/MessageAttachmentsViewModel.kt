@@ -289,7 +289,7 @@ class MessageAttachmentsViewModel @AssistedInject constructor(
     private fun showAttachment(attachment: AttachmentDraftUi) {
         val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(attachment.fileName.fileExtension() ?: "")
         fileManager.openWithExternalApp(attachment.localFilePath.toPath(), attachment.fileName, mimeType) {
-            appLogger.e("Failed to open: ${attachment.localFilePath}", tag = "MessageAttachmentsViewModel")
+            appLogger.e("Failed to open the attachment", tag = "MessageAttachmentsViewModel")
         }
     }
 

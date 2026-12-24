@@ -40,11 +40,14 @@ jobs:
 
       - name: Set up Java and Gradle
         uses: ./.github/actions/setup-java-gradle
+        with:
+          # The emulator job builds the same APKs, so use the task outputs it saved on develop.
+          build-cache-name: ui-tests
 
+      # gradle.properties builds one module at a time with 3 workers; the runner has 8 cores.
       - name: Build app and test APKs
         run: |
-          ./gradlew generateVersionFile
-          ./gradlew :app:assembleDevDebug :app:assembleDevDebugAndroidTest
+          ./gradlew --parallel --max-workers=8 :app:assembleDevDebug :app:assembleDevDebugAndroidTest
           mkdir apks
           cp app/build/outputs/apk/dev/debug/*.apk apks/app.apk
           cp app/build/outputs/apk/androidTest/dev/debug/*.apk apks/test.apk

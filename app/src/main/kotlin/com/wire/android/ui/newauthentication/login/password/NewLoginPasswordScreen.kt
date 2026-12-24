@@ -125,7 +125,7 @@ internal fun NewLoginPasswordRouteScreen(
                 loginPasswordPath = navArgs.loginPasswordPath,
                 userHandle = PreFilledUserIdentifierType.PreFilled(loginEmailViewModel.userIdentifierTextState.text.toString())
             )
-            onAction(NewLoginPasswordScreenAction.VerificationRequired(verificationCodeNavArgs))
+            val _ = onAction(NewLoginPasswordScreenAction.VerificationRequired(verificationCodeNavArgs))
         }
     }
 
@@ -138,16 +138,15 @@ internal fun NewLoginPasswordRouteScreen(
         passwordTextState = loginEmailViewModel.passwordTextState,
         onLoginButtonClick = loginEmailViewModel::login,
         onCreateAccount = {
-            if (ENABLE_NEW_REGISTRATION) {
-                onAction(
-                    NewLoginPasswordScreenAction.CreateAccountSelector(
-                        serverConfig = loginEmailViewModel.serverConfig,
-                        email = loginEmailViewModel.userIdentifierTextState.text.toString(),
-                    )
+            val action = if (ENABLE_NEW_REGISTRATION) {
+                NewLoginPasswordScreenAction.CreateAccountSelector(
+                    serverConfig = loginEmailViewModel.serverConfig,
+                    email = loginEmailViewModel.userIdentifierTextState.text.toString(),
                 )
             } else {
-                onAction(NewLoginPasswordScreenAction.CreatePersonalAccount(loginEmailViewModel.serverConfig))
+                NewLoginPasswordScreenAction.CreatePersonalAccount(loginEmailViewModel.serverConfig)
             }
+            val _ = onAction(action)
         },
         canNavigateBack = canNavigateBack,
         navigateBack = loginEmailViewModel::cancelLogin,
@@ -452,7 +451,7 @@ internal fun LoginStateNavigationAndDialogs(
         if (isStateCompleted && isDomainClaimedByOrg is DomainClaimedByOrg.Claimed) {
             emailAlreadyInUseClaimedDomainDialogState.show(isDomainClaimedByOrg)
         } else {
-            handleLoginStateNavigation(state)
+            val _ = handleLoginStateNavigation(state)
         }
     }
     if (state is LoginState.Error.DialogError) {
@@ -462,7 +461,7 @@ internal fun LoginStateNavigationAndDialogs(
         dialogState = emailAlreadyInUseClaimedDomainDialogState,
         onDismiss = {
             emailAlreadyInUseClaimedDomainDialogState.dismiss()
-            handleLoginStateNavigation(state)
+            val _ = handleLoginStateNavigation(state)
         }
     )
 }

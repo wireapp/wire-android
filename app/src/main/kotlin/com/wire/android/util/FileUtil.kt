@@ -367,7 +367,7 @@ fun Context.getUrisOfFilesInDirectory(dir: File): ArrayList<Uri> {
 
     val files = ArrayList<Uri>()
 
-    dir.listFiles()?.map {
+    dir.listFiles()?.forEach {
         val uri = shareableFileProviderUri(it)
         files.add(uri)
     }

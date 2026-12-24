@@ -145,18 +145,17 @@ private fun NetworkSection(network: NetworkDiagnostics) {
 
     val addressesLabel = stringResource(R.string.debug_settings_network_resolved_addresses)
     when (val addresses = network.addresses) {
-        is AddressResolution.Resolved -> if (addresses.addresses.isEmpty()) {
+        is AddressResolution.Resolved if addresses.addresses.isEmpty() ->
             SettingsItem(title = addressesLabel, text = unknown)
-        } else {
-            addresses.addresses.forEach { resolved ->
-                SettingsItem(
-                    title = stringResource(
-                        R.string.debug_settings_network_resolved_address,
-                        stringResource(resolved.version.labelRes())
-                    ),
-                    text = resolved.address,
-                )
-            }
+
+        is AddressResolution.Resolved -> addresses.addresses.forEach { resolved ->
+            SettingsItem(
+                title = stringResource(
+                    R.string.debug_settings_network_resolved_address,
+                    stringResource(resolved.version.labelRes())
+                ),
+                text = resolved.address,
+            )
         }
 
         AddressResolution.NoActiveNetwork -> SettingsItem(

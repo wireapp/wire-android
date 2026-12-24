@@ -77,7 +77,7 @@ class NetworkSettingsViewModel
                             }
                             is ObservePersistentWebSocketConnectionStatusUseCase.Result.Success -> {
                                 it.persistentWebSocketStatusListFlow.collect {
-                                    it.map { persistentWebSocketStatus ->
+                                    it.forEach { persistentWebSocketStatus ->
                                         if (persistentWebSocketStatus.userId == userId) {
                                             networkSettingsState =
                                                 networkSettingsState.copy(

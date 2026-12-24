@@ -121,7 +121,7 @@ fun ConversationParticipantItem(
                 if (showVerificationLabels && uiParticipant.isMLSVerified) MLSVerifiedIcon()
                 if (showVerificationLabels && uiParticipant.isProteusVerified) ProteusVerifiedIcon()
                 if (showVerificationLabels && BuildConfig.DEVELOPER_FEATURES_ENABLED) {
-                    uiParticipant.supportedProtocolList.map {
+                    uiParticipant.supportedProtocolList.forEach {
                         ProtocolLabel(
                             protocolName = it.name,
                             Modifier.padding(start = dimensions().spacing4x)

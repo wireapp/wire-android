@@ -75,7 +75,7 @@ fun MarkdownTable(
                 shape = RoundedCornerShape(dimensions().spacing16x)
             )
     ) {
-        tableData.map { row ->
+        tableData.forEach { row ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

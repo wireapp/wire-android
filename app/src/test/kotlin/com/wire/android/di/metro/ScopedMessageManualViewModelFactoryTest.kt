@@ -117,7 +117,7 @@ class ScopedMessageManualViewModelFactoryTest {
         val result = factory.isFileSharingEnabledViewModel()
 
         assertSame(arrangement.isFileSharingEnabledViewModel, result)
-        verify(exactly = 1) { arrangement.isFileSharingEnabledProvider() }
+        verify(exactly = 1) { val _ = arrangement.isFileSharingEnabledProvider() }
     }
 
     @Test
@@ -128,7 +128,7 @@ class ScopedMessageManualViewModelFactoryTest {
         val result = factory.recordAudioViewModel()
 
         assertSame(arrangement.recordAudioViewModel, result)
-        verify(exactly = 1) { arrangement.recordAudioProvider() }
+        verify(exactly = 1) { val _ = arrangement.recordAudioProvider() }
     }
 
     @Test

@@ -70,7 +70,7 @@ fun MarkdownNodeBlockChildren(
     val updatedNodeData = nodeData.copy(mentions = updateMentions)
 
     Column(modifier = modifier) {
-        children.map { node ->
+        children.forEach { node ->
             when (node) {
                 is MarkdownNode.Block.BlockQuote -> MarkdownBlockQuote(node, updatedNodeData, clickable = clickable)
                 is MarkdownNode.Block.IntendedCode -> MarkdownIndentedCodeBlock(indentedCodeBlock = node, nodeData = updatedNodeData)

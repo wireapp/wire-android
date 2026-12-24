@@ -566,6 +566,6 @@ class ConversationAudioMessagePlayer
     }
 
     data class MessageIdWrapper(val conversationId: ConversationId, val messageId: String)
-}
 
-typealias GetAssetMessageKey = Triple<UserId, ConversationId, String>
+    private typealias GetAssetMessageKey = Triple<UserId, ConversationId, String>
+}

@@ -22,7 +22,7 @@ permissions:
 
 env:
   # apksim is pre-1.0 and releases often; bump the tag and the digest together.
-  APKSIM_IMAGE: ghcr.io/aglose/apksim:0.104.0@sha256:f130dfb897398231509a2eff8755ec9fb60ba3500c3db1b468f80ab8d4767bb2
+  APKSIM_IMAGE: ghcr.io/aglose/apksim:0.105.0@sha256:a924d853dabf2c4419ee0344f6b1b4c117133fa615ea4ffffd34535b02300f10
   # Keep in sync with matrix.shard below.
   SHARDS: 4
 

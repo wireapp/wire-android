@@ -47,6 +47,7 @@ import com.wire.android.feature.analytics.model.AnalyticsSettings
 import com.wire.android.navigation.runtime.WireNavigationDiagnostics
 import com.wire.android.notification.DriveUploadNotificationManager
 import com.wire.android.services.OfflineDownloadServiceLauncher
+import com.wire.android.services.ServicesManager
 import com.wire.android.util.AppNameUtil
 import com.wire.android.util.CurrentScreenManager
 import com.wire.android.util.DataDogLogger
@@ -124,6 +125,10 @@ class WireApplication : BaseApp() {
 
     @Inject
     lateinit var workManager: WorkManager
+
+    // Created at start: it drops call events until it listens, and a notification can start the process to answer a call.
+    @Inject
+    lateinit var servicesManager: ServicesManager
 
     /** Creating the graph starts WorkManager, through Kalium's global scope, so its configuration must not need the graph. */
     private val workerFactory = DeferredWorkerFactory { appGraph.wireWorkerFactory }

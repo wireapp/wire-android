@@ -23,6 +23,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.wire.android.di.metro.AppSessionViewModelGraph
+import com.wire.android.ui.reopenConfirmedWireActivitySession
 import com.wire.android.util.ui.WireSessionImageLoader
 import com.wire.kalium.logic.data.logout.LogoutReason
 import com.wire.kalium.logic.data.user.UserId
@@ -60,6 +61,45 @@ class SessionGraphStoreViewModelTest {
         assertSame(expectedGraph, firstGraph)
         assertSame(firstGraph, secondGraph)
         assertEquals(1, creationCount)
+    }
+
+    @Test
+    fun givenSessionEndedWithoutLogoutCallback_whenSameUserLogsInAgain_thenItsGraphIsReplaced() {
+        val userId = UserId("user-one", "wire.test")
+        val endedGraph = mockk<AppSessionViewModelGraph>(relaxed = true)
+        val newGraph = mockk<AppSessionViewModelGraph>(relaxed = true)
+        val graphs = listOf(endedGraph, newGraph).iterator()
+        val openGraphs = mutableSetOf(endedGraph, newGraph)
+        val store = SessionGraphStoreViewModel(
+            createSessionGraph = { graphs.next() },
+            isSessionOpen = openGraphs::contains,
+        )
+        assertSame(endedGraph, store.graphFor(userId))
+
+        openGraphs.remove(endedGraph)
+
+        assertThrows(SessionGraphUnavailableException::class.java) { store.graphFor(userId) }
+        reopenConfirmedWireActivitySession(
+            userId = userId,
+            lifecycle = store::lifecycle,
+            teardown = { store.markRemoved(userId) },
+            markAvailable = store::markAvailable,
+        )
+        assertSame(newGraph, store.graphFor(userId))
+        verify(exactly = 1) { endedGraph.wireSessionImageLoader.shutdown() }
+    }
+
+    @Test
+    fun givenSessionEndsWhileItsGraphIsCreated_whenResolvingGraph_thenGraphIsNotReturned() {
+        val userId = UserId("user-one", "wire.test")
+        val store = SessionGraphStoreViewModel(
+            createSessionGraph = { mockk(relaxed = true) },
+            isSessionOpen = { false },
+        )
+
+        val failure = assertThrows(SessionGraphUnavailableException::class.java) { store.graphFor(userId) }
+
+        assertEquals(SessionGraphStoreViewModel.Lifecycle.INVALIDATING, failure.lifecycle)
     }
 
     @Test

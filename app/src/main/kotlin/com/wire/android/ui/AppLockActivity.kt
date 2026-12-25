@@ -35,6 +35,7 @@ import com.wire.android.navigation.navigation3.WireNav3Host
 import com.wire.android.navigation.navigation3.rememberWireNavigation3Runtime
 import com.wire.android.navigation.runtime.MetroWireEntryEnvironment
 import com.wire.android.navigation.runtime.SessionGraphStoreViewModel
+import com.wire.android.navigation.runtime.UnlessLoggedOut
 import com.wire.android.navigation.runtime.wireSessionGraphStoreViewModel
 import com.wire.android.ui.common.setupOrientationForDevice
 import com.wire.android.ui.common.snackbar.LocalSnackbarHostState
@@ -61,9 +62,8 @@ class AppLockActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         wireApplicationGraph.inject(this)
         super.onCreate(savedInstanceState)
-        val sessionId = intent.getStringExtra(EXTRA_USER_ID)
+        val userId = intent.getStringExtra(EXTRA_USER_ID)
             ?.let(qualifiedIdMapper::fromStringToQualifiedID)
-            ?.let { WireSessionId(it.value, it.domain) }
             ?: run {
                 appLogger.e("appLock: missing session user id, closing app lock activity")
                 finish()
@@ -84,7 +84,7 @@ class AppLockActivity : BaseActivity() {
             .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
             BiometricManager.BIOMETRIC_SUCCESS
         val startRoute = resolveAppLockStartRoute(
-            sessionId = sessionId,
+            sessionId = WireSessionId(userId.value, userId.domain),
             setTeamAppLock = setTeamAppLock,
             canAuthenticateWithBiometrics = canAuthenticateWithBiometrics,
         )
@@ -98,10 +98,12 @@ class AppLockActivity : BaseActivity() {
         setupOrientationForDevice()
         enableEdgeToEdge()
         setContent {
-            AppLockNavigation3Root(
-                appGraph = this@AppLockActivity.wireApplicationGraph,
-                startRoute = startRoute,
-            )
+            UnlessLoggedOut(userId, wireApplicationGraph, onLoggedOut = ::restartAfterLogout) {
+                AppLockNavigation3Root(
+                    appGraph = this@AppLockActivity.wireApplicationGraph,
+                    startRoute = startRoute,
+                )
+            }
         }
     }
 

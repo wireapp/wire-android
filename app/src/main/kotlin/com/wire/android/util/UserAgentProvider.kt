@@ -19,13 +19,8 @@ package com.wire.android.util
 
 import android.content.Context
 import android.os.Build
-import com.wire.android.di.ApplicationContext
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
 
-@SingleIn(AppScope::class)
-class UserAgentProvider @Inject constructor(@ApplicationContext private val context: Context) {
+class UserAgentProvider(private val context: Context) {
 
     val defaultUserAgent =
         "Wire/${AppNameUtil.createAppName()}/${context.getGitBuildId()}/${getAndroidVersion()}"

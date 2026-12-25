@@ -17,10 +17,6 @@
  */
 package com.wire.android.di.accountScoped
 
-import com.wire.android.di.CurrentAccount
-import com.wire.android.di.KaliumCoreLogic
-import com.wire.kalium.logic.CoreLogic
-import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.call.CallsScope
 import com.wire.kalium.logic.feature.call.usecase.EndCallOnConversationChangeUseCase
 import com.wire.kalium.logic.feature.call.usecase.EndCallUseCase
@@ -61,12 +57,6 @@ import dev.zacsweers.metro.Provides
 @BindingContainer
 @Suppress("TooManyFunctions")
 class CallsModule {
-
-    @Provides
-    fun providesCallsScope(
-        @KaliumCoreLogic coreLogic: CoreLogic,
-        @CurrentAccount currentAccount: UserId
-    ): CallsScope = coreLogic.getSessionScope(currentAccount).calls
 
     @Provides
     fun provideGetIncomingCallsUseCase(callsScope: CallsScope): GetIncomingCallsUseCase =

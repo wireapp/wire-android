@@ -40,7 +40,6 @@ import com.wire.kalium.logic.feature.auth.ValidatePasswordResult
 import com.wire.kalium.logic.feature.auth.ValidatePasswordUseCase
 import com.wire.kalium.logic.feature.backup.BackupFileFormat
 import com.wire.kalium.logic.feature.backup.CreateBackupResult
-import com.wire.kalium.logic.feature.backup.CreateBackupUseCase
 import com.wire.kalium.logic.feature.backup.CreateMPBackupUseCase
 import com.wire.kalium.logic.feature.backup.RestoreBackupResult
 import com.wire.kalium.logic.feature.backup.RestoreBackupResult.BackupRestoreFailure.BackupIOFailure
@@ -48,10 +47,11 @@ import com.wire.kalium.logic.feature.backup.RestoreBackupResult.BackupRestoreFai
 import com.wire.kalium.logic.feature.backup.RestoreBackupResult.BackupRestoreFailure.InvalidPassword
 import com.wire.kalium.logic.feature.backup.RestoreBackupResult.BackupRestoreFailure.InvalidUserId
 import com.wire.kalium.logic.feature.backup.RestoreBackupResult.Failure
-import com.wire.kalium.logic.feature.backup.RestoreBackupUseCase
 import com.wire.kalium.logic.feature.backup.RestoreMPBackupUseCase
 import com.wire.kalium.logic.feature.backup.VerifyBackupResult
 import com.wire.kalium.logic.feature.backup.VerifyBackupUseCase
+import com.wire.kalium.logic.feature.backup.legacy.CreateLegacyBackupUseCase
+import com.wire.kalium.logic.feature.backup.legacy.RestoreLegacyBackupUseCase
 import io.mockk.MockKAnnotations
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -616,7 +616,7 @@ class BackupAndRestoreViewModelTest {
         }
 
         @MockK
-        lateinit var importBackup: RestoreBackupUseCase
+        lateinit var importBackup: RestoreLegacyBackupUseCase
 
         @MockK
         lateinit var importMpBackup: RestoreMPBackupUseCase
@@ -625,7 +625,7 @@ class BackupAndRestoreViewModelTest {
         lateinit var createMpBackupFile: CreateMPBackupUseCase
 
         @MockK
-        lateinit var createBackupFile: CreateBackupUseCase
+        lateinit var createBackupFile: CreateLegacyBackupUseCase
 
         @MockK
         private lateinit var verifyBackup: VerifyBackupUseCase

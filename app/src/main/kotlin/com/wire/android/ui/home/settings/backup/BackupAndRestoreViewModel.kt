@@ -39,7 +39,6 @@ import com.wire.kalium.logic.feature.auth.ValidatePasswordResult
 import com.wire.kalium.logic.feature.auth.ValidatePasswordUseCase
 import com.wire.kalium.logic.feature.backup.BackupFileFormat
 import com.wire.kalium.logic.feature.backup.CreateBackupResult
-import com.wire.kalium.logic.feature.backup.CreateBackupUseCase
 import com.wire.kalium.logic.feature.backup.CreateMPBackupUseCase
 import com.wire.kalium.logic.feature.backup.RestoreBackupResult
 import com.wire.kalium.logic.feature.backup.RestoreBackupResult.BackupRestoreFailure.BackupIOFailure
@@ -47,10 +46,11 @@ import com.wire.kalium.logic.feature.backup.RestoreBackupResult.BackupRestoreFai
 import com.wire.kalium.logic.feature.backup.RestoreBackupResult.BackupRestoreFailure.IncompatibleBackup
 import com.wire.kalium.logic.feature.backup.RestoreBackupResult.BackupRestoreFailure.InvalidPassword
 import com.wire.kalium.logic.feature.backup.RestoreBackupResult.BackupRestoreFailure.InvalidUserId
-import com.wire.kalium.logic.feature.backup.RestoreBackupUseCase
 import com.wire.kalium.logic.feature.backup.RestoreMPBackupUseCase
 import com.wire.kalium.logic.feature.backup.VerifyBackupResult
 import com.wire.kalium.logic.feature.backup.VerifyBackupUseCase
+import com.wire.kalium.logic.feature.backup.legacy.CreateLegacyBackupUseCase
+import com.wire.kalium.logic.feature.backup.legacy.RestoreLegacyBackupUseCase
 import com.wire.kalium.util.DateTimeUtil
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -63,9 +63,9 @@ import okio.Path
 import dev.zacsweers.metro.Inject
 @Suppress("LongParameterList", "TooManyFunctions")
 class BackupAndRestoreViewModel @Inject constructor(
-    private val importBackup: RestoreBackupUseCase,
+    private val importBackup: RestoreLegacyBackupUseCase,
     private val importMpBackup: RestoreMPBackupUseCase,
-    private val createBackupFile: CreateBackupUseCase,
+    private val createBackupFile: CreateLegacyBackupUseCase,
     private val createMpBackupFile: CreateMPBackupUseCase,
     private val verifyBackup: VerifyBackupUseCase,
     private val validatePassword: ValidatePasswordUseCase,

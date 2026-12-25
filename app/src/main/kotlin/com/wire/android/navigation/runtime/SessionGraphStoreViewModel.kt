@@ -237,14 +237,14 @@ internal class SessionGraphStoreViewModel(
      * Releases an Activity-local graph without invalidating the underlying Kalium session.
      *
      * Call activities use this when a reused singleTop/singleInstance Activity receives an intent
-     * for another valid account. Unlike [markRemoved], this deliberately leaves no tombstone.
+     * for another valid account. Unlike [markRemoved], this leaves no tombstone while the session is open.
     */
     internal fun release(userId: UserId) {
         val graphToDispose = synchronized(this) {
             if (cleared) return
             when (val entry = entries[userId]) {
                 is Entry.Active -> {
-                    entries.remove(userId)
+                    if (isSessionOpen(entry.graph)) entries.remove(userId) else entries[userId] = Entry.Removed
                     entry.graph
                 }
 

@@ -30,6 +30,11 @@ import org.junit.jupiter.api.Test
 class DeferredWorkerFactoryTest {
 
     @Test
+    fun givenDeferredFactory_whenNoWorkerStarted_thenRealFactoryIsNotCreated() {
+        DeferredWorkerFactory { error("The real factory must not be created yet") }
+    }
+
+    @Test
     fun givenDeferredFactory_whenWorkersStart_thenRealFactoryIsCreatedOnceAndCreatesThem() {
         val context = mockk<Context>()
         val parameters = mockk<WorkerParameters>()
@@ -42,7 +47,6 @@ class DeferredWorkerFactoryTest {
             createdFactories++
             realFactory
         }
-        assertEquals(0, createdFactories)
 
         assertSame(worker, factory.createWorker(context, WORKER_CLASS, parameters))
         assertSame(worker, factory.createWorker(context, WORKER_CLASS, parameters))

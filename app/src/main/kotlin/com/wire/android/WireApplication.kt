@@ -53,9 +53,9 @@ import com.wire.android.util.DataDogLogger
 import com.wire.android.util.logging.LogFileWriter
 import com.wire.android.util.getGitBuildId
 import com.wire.android.util.lifecycle.SyncLifecycleManager
+import com.wire.android.workmanager.DeferredWorkerFactory
 import com.wire.android.workmanager.worker.enqueueAssetUploadObserver
 import com.wire.android.workmanager.worker.observeAnyUploadInProgress
-import com.wire.android.workmanager.DeferredWorkerFactory
 import com.wire.kalium.common.logger.CoreLogger
 import com.wire.kalium.logger.KaliumLogLevel
 import com.wire.kalium.logger.KaliumLogger

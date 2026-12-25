@@ -115,6 +115,8 @@ interface AppSessionViewModelGraph :
     @get:CurrentAccount
     val currentAccount: UserId
 
+    val session: UserSessionScope
+
     override val viewModelScopeKey: String
         get() = currentAccount.toString()
 

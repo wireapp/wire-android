@@ -31,6 +31,7 @@ import com.wire.android.di.metro.createSessionViewModelGraph
 import com.wire.kalium.logic.data.logout.LogoutReason
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.auth.LogoutCallback
+import kotlinx.coroutines.isActive
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
 
@@ -56,6 +57,8 @@ internal class SessionGraphStoreViewModel(
     private val createSessionGraph: (UserId) -> AppSessionViewModelGraph,
     private val registerLogoutCallback: ((LogoutCallback) -> Unit)? = null,
     private val unregisterLogoutCallback: ((LogoutCallback) -> Unit)? = null,
+    // Another logout callback can fail before ours runs, so the session itself decides whether its graph is usable.
+    private val isSessionOpen: (AppSessionViewModelGraph) -> Boolean = { true },
 ) : ViewModel() {
 
     /*
@@ -83,6 +86,7 @@ internal class SessionGraphStoreViewModel(
         createSessionGraph = appGraph::createSessionViewModelGraph,
         registerLogoutCallback = appGraph.coreLogic.getGlobalScope().logoutCallbackManager::register,
         unregisterLogoutCallback = appGraph.coreLogic.getGlobalScope().logoutCallbackManager::unregister,
+        isSessionOpen = { it.session.isActive },
     )
 
     private val entries = mutableMapOf<UserId, Entry>()
@@ -106,7 +110,7 @@ internal class SessionGraphStoreViewModel(
         val result = synchronized(this) {
             if (cleared) throw unavailable(Lifecycle.REMOVED)
             when (val entry = entries[userId]) {
-                is Entry.Active -> return entry.graph
+                is Entry.Active -> return entry.graph.orThrowIfEnded()
                 is Entry.Invalidating,
                 is Entry.Releasing,
                 Entry.Removed -> throw unavailable(lifecycleFor(entry))
@@ -119,7 +123,7 @@ internal class SessionGraphStoreViewModel(
             }
         }
 
-        if (!createsGraph) return result.awaitGraph()
+        if (!createsGraph) return result.awaitGraph().orThrowIfEnded()
 
         val graph = try {
             appLogger.i("WireActivity creating lifecycle-retained session graph for $REDACTED_SESSION_LABEL")
@@ -155,7 +159,7 @@ internal class SessionGraphStoreViewModel(
                 null -> Lifecycle.REMOVED
             }
         }
-        if (unavailableLifecycle == null) return graph
+        if (unavailableLifecycle == null) return graph.orThrowIfEnded()
 
         val failure = unavailable(unavailableLifecycle)
         result.completeExceptionally(failure)
@@ -277,9 +281,12 @@ internal class SessionGraphStoreViewModel(
         }
     }
 
+    private fun AppSessionViewModelGraph.orThrowIfEnded(): AppSessionViewModelGraph =
+        takeIf(isSessionOpen) ?: throw unavailable(Lifecycle.INVALIDATING)
+
     private fun lifecycleFor(entry: Entry): Lifecycle = when (entry) {
-        is Entry.Creating,
-        is Entry.Active -> Lifecycle.ACTIVE
+        is Entry.Creating -> Lifecycle.ACTIVE
+        is Entry.Active -> if (isSessionOpen(entry.graph)) Lifecycle.ACTIVE else Lifecycle.INVALIDATING
         is Entry.Invalidating -> Lifecycle.INVALIDATING
         is Entry.Releasing,
         Entry.Removed -> Lifecycle.REMOVED

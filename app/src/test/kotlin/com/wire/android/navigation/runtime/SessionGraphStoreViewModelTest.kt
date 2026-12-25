@@ -90,11 +90,32 @@ class SessionGraphStoreViewModelTest {
     }
 
     @Test
-    fun givenSessionEndsWhileItsGraphIsCreated_whenResolvingGraph_thenGraphIsNotReturned() {
+    fun givenSessionEndedWithoutLogoutCallback_whenItsGraphIsReleased_thenLoggedOutAccountIsNotOpenedAgain() {
         val userId = UserId("user-one", "wire.test")
+        var isOpen = true
         val store = SessionGraphStoreViewModel(
             createSessionGraph = { mockk(relaxed = true) },
-            isSessionOpen = { false },
+            isSessionOpen = { isOpen },
+        )
+        store.graphFor(userId)
+
+        isOpen = false
+        store.release(userId)
+
+        assertEquals(SessionGraphStoreViewModel.Lifecycle.REMOVED, store.lifecycle(userId))
+        assertThrows(SessionGraphUnavailableException::class.java) { store.graphFor(userId) }
+    }
+
+    @Test
+    fun givenSessionEndsWhileItsGraphIsCreated_whenResolvingGraph_thenGraphIsNotReturned() {
+        val userId = UserId("user-one", "wire.test")
+        var isOpen = true
+        val store = SessionGraphStoreViewModel(
+            createSessionGraph = {
+                isOpen = false
+                mockk(relaxed = true)
+            },
+            isSessionOpen = { isOpen },
         )
 
         val failure = assertThrows(SessionGraphUnavailableException::class.java) { store.graphFor(userId) }

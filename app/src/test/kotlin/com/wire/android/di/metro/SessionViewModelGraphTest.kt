@@ -20,6 +20,8 @@ package com.wire.android.di.metro
 import android.content.Context
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.wire.android.config.CoroutineTestExtension
+import com.wire.android.navigation.runtime.SessionGraphStoreViewModel
+import com.wire.android.navigation.runtime.SessionGraphUnavailableException
 import com.wire.android.ui.home.settings.account.displayname.ChangeDisplayNameViewModel
 import com.wire.kalium.logic.CoreLogic
 import com.wire.kalium.logic.data.user.UserId
@@ -32,6 +34,9 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 
@@ -89,6 +94,18 @@ class SessionViewModelGraphTest {
         coVerify(exactly = 1) { getOtherSelf() }
     }
 
+    @Test
+    fun givenSessionIsCancelled_whenResolvingItsGraph_thenStoreRefusesIt() {
+        val sessionJob = SupervisorJob()
+        every { coreLogic.getSessionScope(USER_ID) } returns sessionWith(getSelf, sessionJob)
+        val store = SessionGraphStoreViewModel(appGraph)
+        store.graphFor(USER_ID)
+
+        sessionJob.cancel()
+
+        assertThrows(SessionGraphUnavailableException::class.java) { store.graphFor(USER_ID) }
+    }
+
     private fun AppSessionViewModelGraph.createViewModel() =
         metroViewModelFactory.create(ChangeDisplayNameViewModel::class, CreationExtras.Empty)
 
@@ -96,7 +113,8 @@ class SessionViewModelGraphTest {
         coEvery { this@mockk() } returns null
     }
 
-    private fun sessionWith(getSelfUser: GetSelfUserUseCase) = mockk<UserSessionScope>(relaxed = true) {
+    private fun sessionWith(getSelfUser: GetSelfUserUseCase, job: Job = SupervisorJob()) = mockk<UserSessionScope>(relaxed = true) {
+        every { coroutineContext } returns job
         every { users.getSelfUser } returns getSelfUser
     }
 

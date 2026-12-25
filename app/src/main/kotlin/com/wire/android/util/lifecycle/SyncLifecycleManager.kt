@@ -59,7 +59,7 @@ class SyncLifecycleManager @Inject constructor(
      * Should be called only once on a global level
      */
     suspend fun observeAppLifecycle() {
-        coreLogic.getGlobalScope().observeAllValidSessionsFlow()
+        coreLogic.getGlobalScope().session.allSessionsFlow()
             .map { result ->
                 when (result) {
                     is GetAllSessionsResult.Success -> result.sessions

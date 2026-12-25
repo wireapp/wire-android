@@ -18,7 +18,6 @@
 package com.wire.android.ui.home.messagecomposer.recordaudio
 
 import com.wire.android.di.ApplicationContext
-import com.wire.android.di.KaliumCoreLogic
 import dev.zacsweers.metro.Inject
 
 import android.content.Context
@@ -74,7 +73,7 @@ class RecordAudioViewModel @Inject constructor(
     private val currentScreenManager: CurrentScreenManager,
     private val audioMediaRecorder: AudioMediaRecorder,
     private val globalDataStore: GlobalDataStore,
-    @KaliumCoreLogic private val audioNormalizedLoudnessBuilder: AudioNormalizedLoudnessBuilder,
+    private val audioNormalizedLoudnessBuilder: AudioNormalizedLoudnessBuilder,
     private val audioFocusHelper: AudioFocusHelper,
     private val dispatchers: DispatcherProvider,
     private val kaliumFileSystem: KaliumFileSystem

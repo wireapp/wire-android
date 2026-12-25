@@ -64,6 +64,7 @@ import com.wire.android.util.deeplink.DeepLinkResult
 import com.wire.android.util.deeplink.LoginType
 import com.wire.android.util.newServerConfig
 import com.wire.kalium.common.error.NetworkFailure
+import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.logic.CoreLogic
 import com.wire.kalium.logic.configuration.server.ServerConfig
 import com.wire.kalium.logic.data.auth.AccountInfo
@@ -87,6 +88,7 @@ import com.wire.kalium.logic.feature.conversation.CheckConversationInviteCodeUse
 import com.wire.kalium.logic.feature.server.GetServerConfigResult
 import com.wire.kalium.logic.feature.server.GetServerConfigUseCase
 import com.wire.kalium.logic.feature.server.IsCrossBackendLoginBlockedUseCase
+import com.wire.kalium.logic.feature.server.ServerConfigForAccountUseCase
 import com.wire.kalium.logic.feature.session.CurrentSessionFlowUseCase
 import com.wire.kalium.logic.feature.session.CurrentSessionResult
 import com.wire.kalium.logic.feature.session.DoesValidSessionExistResult
@@ -94,7 +96,6 @@ import com.wire.kalium.logic.feature.session.DoesValidSessionExistUseCase
 import com.wire.kalium.logic.feature.session.GetAllSessionsResult
 import com.wire.kalium.logic.feature.session.ObserveSessionsUseCase
 import com.wire.kalium.logic.feature.user.ObserveSelfUserUseCase
-import com.wire.kalium.logic.feature.user.SelfServerConfigUseCase
 import com.wire.kalium.logic.feature.user.screenshotCensoring.ObserveScreenshotCensoringConfigResult
 import com.wire.kalium.logic.feature.user.screenshotCensoring.ObserveScreenshotCensoringConfigUseCase
 import com.wire.kalium.logic.feature.user.webSocketStatus.ObservePersistentWebSocketConnectionStatusUseCase
@@ -105,6 +106,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -1048,9 +1050,9 @@ class WireActivityViewModelTest {
     }
 
     @Test
-    fun givenRemovedClient_whenRecoveringLogin_thenPreserveAndConsumeItsServerConfig() = runTest {
+    fun givenRemovedClient_whenRecoveringLogin_thenPreserveAndConsumeItsServerConfigWithoutOpeningItsSession() = runTest {
         val serverConfig = newServerConfig(42)
-        val (_, viewModel) = Arrangement()
+        val (arrangement, viewModel) = Arrangement()
             .withInvalidCurrentSession(logoutReason = LogoutReason.REMOVED_CLIENT)
             .withServerConfigForUser(USER_ID, serverConfig)
             .arrange()
@@ -1061,6 +1063,7 @@ class WireActivityViewModelTest {
                 PendingRemovedClientRecovery(USER_ID, serverConfig.links)
         viewModel.consumeSessionRecoveryServerLinks() shouldBeEqualTo serverConfig.links
         viewModel.globalAppState.pendingRemovedClientRecovery shouldBeEqualTo null
+        verify(exactly = 0) { arrangement.coreLogic.getSessionScope(any()) }
     }
 
     @Test
@@ -1398,6 +1401,8 @@ class WireActivityViewModelTest {
             coEvery { currentSessionFlow() } returns flowOf()
             coEvery { coreLogic.getGlobalScope().session.currentSession() } returns CurrentSessionResult.Failure.SessionNotFound
             coEvery { getServerConfigUseCase(any()) } returns GetServerConfigResult.Success(newServerConfig(1).links)
+            coEvery { serverConfigForAccount(any()) } returns
+                    ServerConfigForAccountUseCase.Result.Failure(StorageFailure.DataNotFound)
             coEvery { deepLinkProcessor(any(), any()) } returns DeepLinkResult.Unknown
             coEvery { observeSessionsUseCase.invoke() } returns flowOf(GetAllSessionsResult.Failure.NoSessionFound)
             every { observeSyncStateUseCaseProviderFactory.create(any()).observeSyncState } returns observeSyncStateUseCase
@@ -1437,6 +1442,9 @@ class WireActivityViewModelTest {
         lateinit var getServerConfigUseCase: GetServerConfigUseCase
 
         @MockK
+        private lateinit var serverConfigForAccount: ServerConfigForAccountUseCase
+
+        @MockK
         lateinit var deepLinkProcessor: DeepLinkProcessor
 
         @MockK
@@ -1452,7 +1460,7 @@ class WireActivityViewModelTest {
         private lateinit var observeSyncStateUseCaseProviderFactory: ObserveSyncStateUseCaseProvider.Factory
 
         @MockK
-        private lateinit var coreLogic: CoreLogic
+        lateinit var coreLogic: CoreLogic
 
         @MockK
         lateinit var servicesManager: ServicesManager
@@ -1506,6 +1514,7 @@ class WireActivityViewModelTest {
                 currentSessionFlow = lazyOf(currentSessionFlow),
                 doesValidSessionExist = lazyOf(doesValidSessionExist),
                 getServerConfigUseCase = lazyOf(getServerConfigUseCase),
+                serverConfigForAccount = lazyOf(serverConfigForAccount),
                 deepLinkProcessor = lazyOf(deepLinkProcessor),
                 observeSessions = lazyOf(observeSessionsUseCase),
                 accountSwitch = lazyOf(switchAccount),
@@ -1569,8 +1578,7 @@ class WireActivityViewModelTest {
         }
 
         fun withServerConfigForUser(userId: UserId, serverConfig: ServerConfig): Arrangement = apply {
-            coEvery { coreLogic.getSessionScope(userId).users.serverLinks() } returns
-                    SelfServerConfigUseCase.Result.Success(serverConfig)
+            coEvery { serverConfigForAccount(userId) } returns ServerConfigForAccountUseCase.Result.Success(serverConfig)
         }
 
         fun withDefaultServerConfig(serverConfig: ServerConfig.Links): Arrangement = apply {

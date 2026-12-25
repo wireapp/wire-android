@@ -52,6 +52,7 @@ class SessionViewModelGraphTest {
         kaliumConfigs = KaliumConfigs(),
         coreLogic = coreLogic,
         globalScope = mockk(relaxed = true),
+        sessions = mockk(relaxed = true),
     )
 
     @Test

@@ -24,7 +24,6 @@ import com.wire.android.di.KaliumCoreLogic
 import com.wire.android.di.AppModule
 import com.wire.android.di.CoroutinesDispatchersModule
 import com.wire.android.di.CoroutinesScopesModule
-import com.wire.android.di.CurrentSessionModule
 import com.wire.android.di.LogWriterModule
 import com.wire.android.di.ManagedConfigurationsModule
 import com.wire.android.di.createCoreLogic
@@ -52,6 +51,7 @@ import com.wire.android.util.dispatchers.DispatcherProvider
 import com.wire.android.workmanager.WireWorkerFactory
 import com.wire.kalium.logic.CoreLogic
 import com.wire.kalium.logic.GlobalKaliumScope
+import com.wire.kalium.logic.feature.session.SessionScope
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
@@ -64,7 +64,6 @@ import dev.zacsweers.metrox.viewmodel.ViewModelGraph
     scope = AppScope::class,
     bindingContainers = [
         AppModule::class,
-        CurrentSessionModule::class,
         ManagedConfigurationsModule::class,
         LogWriterModule::class,
         CoroutinesScopesModule::class,
@@ -109,6 +108,7 @@ interface WireApplicationGraph : ViewModelGraph {
             @Provides kaliumConfigs: KaliumConfigs,
             @Provides @KaliumCoreLogic coreLogic: CoreLogic,
             @Includes globalScope: GlobalKaliumScope,
+            @Includes sessions: SessionScope,
         ): WireApplicationGraph
     }
 }
@@ -117,11 +117,13 @@ fun createWireApplicationGraph(context: Context): WireApplicationGraph {
     val applicationContext = context.applicationContext
     val kaliumConfigs = createKaliumConfigs()
     val coreLogic = createCoreLogic(applicationContext, kaliumConfigs)
+    val globalScope = coreLogic.getGlobalScope()
     return createGraphFactory<WireApplicationGraph.Factory>().create(
         context = applicationContext,
         kaliumConfigs = kaliumConfigs,
         coreLogic = coreLogic,
-        globalScope = coreLogic.getGlobalScope(),
+        globalScope = globalScope,
+        sessions = globalScope.session,
     )
 }
 

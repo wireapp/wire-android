@@ -20,7 +20,6 @@ package com.wire.android.di.metro
 import com.wire.android.di.CurrentAccount
 import com.wire.android.di.ImageLoadingModule
 import com.wire.android.di.accountScoped.BackupModule
-import com.wire.android.di.accountScoped.CallsModule
 import com.wire.android.di.accountScoped.CellsModule
 import com.wire.android.di.accountScoped.PagingModule
 import com.wire.android.di.accountScoped.SessionModule
@@ -55,6 +54,7 @@ import com.wire.kalium.logic.feature.UserSessionScope
 import com.wire.kalium.logic.feature.app.AppScope as AppsScope
 import com.wire.kalium.logic.feature.backup.legacy.LegacyBackupScope
 import com.wire.kalium.logic.feature.backup.legacy.legacyBackup
+import com.wire.kalium.logic.feature.call.CallsScope
 import com.wire.kalium.logic.feature.channels.ChannelsScope
 import com.wire.kalium.logic.feature.client.ClientScope
 import com.wire.kalium.logic.feature.connection.ConnectionScope
@@ -80,7 +80,6 @@ import dev.zacsweers.metrox.viewmodel.ViewModelGraph
     bindingContainers = [
         SessionModule::class,
         BackupModule::class,
-        CallsModule::class,
         CellsModule::class,
         PagingModule::class,
         WireMetroViewModelBindings::class,
@@ -129,6 +128,7 @@ interface AppSessionViewModelGraph :
             @Provides @CurrentAccount currentAccount: UserId,
             @Includes session: UserSessionScope,
             @Includes apps: AppsScope,
+            @Includes calls: CallsScope,
             @Includes cells: CellsScope,
             @Includes channels: ChannelsScope,
             @Includes client: ClientScope,
@@ -154,6 +154,7 @@ fun WireApplicationGraph.createSessionViewModelGraph(currentAccount: UserId): Ap
         currentAccount = currentAccount,
         session = session,
         apps = session.apps,
+        calls = session.calls,
         cells = session.cells,
         channels = session.channels,
         client = session.client,

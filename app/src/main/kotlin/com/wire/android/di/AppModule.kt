@@ -48,7 +48,6 @@ import com.wire.android.util.ui.UiTextResolver
 import com.wire.kalium.logic.CoreLogic
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
 import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.feature.asset.AudioNormalizedLoudnessBuilder
 import com.wire.kalium.logic.util.RandomPassword
 import com.wire.kalium.network.NetworkStateObserver
 import dev.zacsweers.metro.BindingContainer
@@ -195,12 +194,6 @@ object AppModule {
 
     @Provides
     fun provideNetworkStateObserver(@KaliumCoreLogic coreLogic: CoreLogic): NetworkStateObserver = coreLogic.networkStateObserver
-
-    /** Qualified because the included global scope has an internal member of the same type, which Metro also sees. */
-    @KaliumCoreLogic
-    @Provides
-    fun provideAudioNormalizedLoudnessBuilder(@KaliumCoreLogic coreLogic: CoreLogic): AudioNormalizedLoudnessBuilder =
-        coreLogic.audioNormalizedLoudnessBuilder
 
     @NoSession
     @SingleIn(AppScope::class)

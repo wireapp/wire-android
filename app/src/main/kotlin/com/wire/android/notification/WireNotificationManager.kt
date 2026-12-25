@@ -294,7 +294,7 @@ class WireNotificationManager @Inject constructor(
      */
     @Suppress("NestedBlockDepth")
     private suspend fun checkIfUserIsAuthenticated(userId: String): QualifiedID? =
-        coreLogic.globalScope { getSessions() }.let { sessionsResult ->
+        coreLogic.globalScope { session.allSessions() }.let { sessionsResult ->
             when (sessionsResult) {
                 is GetAllSessionsResult.Success ->
                     sessionsResult.sessions.firstOrNull { it.userId.value == userId }?.userId

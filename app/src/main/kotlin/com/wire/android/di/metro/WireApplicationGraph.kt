@@ -19,15 +19,16 @@ package com.wire.android.di.metro
 
 import android.content.Context
 import com.wire.android.WireApplication
+import com.wire.android.di.ApplicationContext
 import com.wire.android.di.KaliumCoreLogic
 import com.wire.android.di.AppModule
-import com.wire.android.di.CoreLogicModule
 import com.wire.android.di.CoroutinesDispatchersModule
 import com.wire.android.di.CoroutinesScopesModule
-import com.wire.android.di.KaliumConfigsModule
+import com.wire.android.di.CurrentSessionModule
 import com.wire.android.di.LogWriterModule
 import com.wire.android.di.ManagedConfigurationsModule
-import com.wire.android.di.UseCaseModule
+import com.wire.android.di.createCoreLogic
+import com.wire.android.di.createKaliumConfigs
 import com.wire.android.notification.broadcastreceivers.DriveUploadActionReceiver
 import com.wire.android.notification.broadcastreceivers.EndOngoingCallReceiver
 import com.wire.android.notification.broadcastreceivers.IncomingCallActionReceiver
@@ -50,8 +51,11 @@ import com.wire.android.util.NetworkUtil
 import com.wire.android.util.dispatchers.DispatcherProvider
 import com.wire.android.workmanager.WireWorkerFactory
 import com.wire.kalium.logic.CoreLogic
+import com.wire.kalium.logic.GlobalKaliumScope
+import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
+import dev.zacsweers.metro.Includes
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.createGraphFactory
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
@@ -60,10 +64,8 @@ import dev.zacsweers.metrox.viewmodel.ViewModelGraph
     scope = AppScope::class,
     bindingContainers = [
         AppModule::class,
-        CoreLogicModule::class,
-        UseCaseModule::class,
+        CurrentSessionModule::class,
         ManagedConfigurationsModule::class,
-        KaliumConfigsModule::class,
         LogWriterModule::class,
         CoroutinesScopesModule::class,
         CoroutinesDispatchersModule::class,
@@ -102,12 +104,26 @@ interface WireApplicationGraph : ViewModelGraph {
 
     @DependencyGraph.Factory
     interface Factory {
-        fun create(@Provides @com.wire.android.di.ApplicationContext context: Context): WireApplicationGraph
+        fun create(
+            @Provides @ApplicationContext context: Context,
+            @Provides kaliumConfigs: KaliumConfigs,
+            @Provides @KaliumCoreLogic coreLogic: CoreLogic,
+            @Includes globalScope: GlobalKaliumScope,
+        ): WireApplicationGraph
     }
 }
 
-fun createWireApplicationGraph(context: Context): WireApplicationGraph =
-    createGraphFactory<WireApplicationGraph.Factory>().create(context.applicationContext)
+fun createWireApplicationGraph(context: Context): WireApplicationGraph {
+    val applicationContext = context.applicationContext
+    val kaliumConfigs = createKaliumConfigs()
+    val coreLogic = createCoreLogic(applicationContext, kaliumConfigs)
+    return createGraphFactory<WireApplicationGraph.Factory>().create(
+        context = applicationContext,
+        kaliumConfigs = kaliumConfigs,
+        coreLogic = coreLogic,
+        globalScope = coreLogic.getGlobalScope(),
+    )
+}
 
 val Context.wireApplicationGraph: WireApplicationGraph
     get() = (applicationContext as WireApplication).appGraph

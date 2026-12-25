@@ -26,7 +26,9 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
 import androidx.core.app.NotificationManagerCompat
+import androidx.work.WorkManager
 import com.wire.android.BuildConfig
+import com.wire.android.emm.ManagedConfigurationsManager
 import com.wire.android.feature.analytics.AnonymousAnalyticsManager
 import com.wire.android.feature.analytics.AnonymousAnalyticsManagerImpl
 import com.wire.android.mapper.MessageResourceProvider
@@ -37,11 +39,18 @@ import com.wire.android.ui.home.messagecomposer.location.LocationPickerParameter
 import com.wire.android.util.CurrentTimeProvider
 import com.wire.android.util.GetMediaMetadataUseCase
 import com.wire.android.util.GetMediaMetadataUseCaseImpl
+import com.wire.android.util.ImageUtil
 import com.wire.android.util.dispatchers.DefaultDispatcherProvider
 import com.wire.android.util.dispatchers.DispatcherProvider
+import com.wire.android.util.isWebsocketEnabledByDefault
 import com.wire.android.util.ui.AndroidUiTextResolver
 import com.wire.android.util.ui.UiTextResolver
+import com.wire.kalium.logic.CoreLogic
+import com.wire.kalium.logic.data.id.QualifiedIdMapper
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.feature.asset.AudioNormalizedLoudnessBuilder
+import com.wire.kalium.logic.util.RandomPassword
+import com.wire.kalium.network.NetworkStateObserver
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.Named
@@ -52,6 +61,14 @@ import dev.zacsweers.metro.SingleIn
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class CurrentAppVersion
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class NoSession
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class DefaultWebSocketEnabledByDefault
 
 @BindingContainer
 @Suppress("TooManyFunctions")
@@ -175,4 +192,38 @@ object AppModule {
     @Provides
     fun provideNetworkDiagnosticsProvider(@ApplicationContext context: Context): NetworkDiagnosticsProvider =
         NetworkDiagnosticsProvider(context = context)
+
+    @Provides
+    fun provideNetworkStateObserver(@KaliumCoreLogic coreLogic: CoreLogic): NetworkStateObserver = coreLogic.networkStateObserver
+
+    /** Qualified because the included global scope has an internal member of the same type, which Metro also sees. */
+    @KaliumCoreLogic
+    @Provides
+    fun provideAudioNormalizedLoudnessBuilder(@KaliumCoreLogic coreLogic: CoreLogic): AudioNormalizedLoudnessBuilder =
+        coreLogic.audioNormalizedLoudnessBuilder
+
+    @NoSession
+    @SingleIn(AppScope::class)
+    @Provides
+    fun provideNoSessionQualifiedIdMapper(): QualifiedIdMapper = QualifiedIdMapper(null)
+
+    @SingleIn(AppScope::class)
+    @Provides
+    fun provideWorkManager(@ApplicationContext applicationContext: Context): WorkManager = WorkManager.getInstance(applicationContext)
+
+    @DefaultWebSocketEnabledByDefault
+    @Provides
+    fun provideDefaultWebSocketEnabledByDefault(
+        @ApplicationContext context: Context,
+        managedConfigurationsManager: ManagedConfigurationsManager
+    ): Boolean = isWebsocketEnabledByDefault(
+        context,
+        managedConfigurationsManager.persistentWebSocketEnforcedByMDM.value
+    )
+
+    @Provides
+    fun provideImageUtil(): ImageUtil = ImageUtil
+
+    @Provides
+    fun provideRandomPassword(): RandomPassword = RandomPassword()
 }

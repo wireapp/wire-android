@@ -20,6 +20,7 @@ package com.wire.android
 
 import android.app.Activity
 import android.content.ComponentCallbacks2
+import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import android.os.StrictMode
@@ -27,7 +28,10 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.Configuration
+import androidx.work.ListenableWorker
 import androidx.work.WorkManager
+import androidx.work.WorkerFactory
+import androidx.work.WorkerParameters
 import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.platformLogWriter
 import com.wire.android.analytics.ObserveCurrentSessionAnalyticsUseCase
@@ -53,7 +57,6 @@ import com.wire.android.util.DataDogLogger
 import com.wire.android.util.logging.LogFileWriter
 import com.wire.android.util.getGitBuildId
 import com.wire.android.util.lifecycle.SyncLifecycleManager
-import com.wire.android.workmanager.WireWorkerFactory
 import com.wire.android.workmanager.worker.enqueueAssetUploadObserver
 import com.wire.android.workmanager.worker.observeAnyUploadInProgress
 import com.wire.kalium.common.logger.CoreLogger
@@ -98,9 +101,6 @@ class WireApplication : BaseApp() {
     lateinit var syncLifecycleManager: Lazy<SyncLifecycleManager>
 
     @Inject
-    lateinit var wireWorkerFactory: Lazy<WireWorkerFactory>
-
-    @Inject
     lateinit var globalObserversManager: Lazy<GlobalObserversManager>
 
     @Inject
@@ -128,9 +128,20 @@ class WireApplication : BaseApp() {
     @Inject
     lateinit var workManager: WorkManager
 
+    /** Creating the graph starts WorkManager, through Kalium's global scope, so the graph is only read when a worker starts. */
+    private val appWorkerFactory = object : WorkerFactory() {
+        private val delegate by lazy { appGraph.wireWorkerFactory }
+
+        override fun createWorker(
+            appContext: Context,
+            workerClassName: String,
+            workerParameters: WorkerParameters
+        ): ListenableWorker? = delegate.createWorker(appContext, workerClassName, workerParameters)
+    }
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
-            .setWorkerFactory(appGraph.wireWorkerFactory)
+            .setWorkerFactory(appWorkerFactory)
             .setMinimumLoggingLevel(android.util.Log.DEBUG)
             .build()
 

@@ -18,38 +18,25 @@
 package com.wire.android.di.accountScoped
 
 import com.wire.android.BuildConfig
-import com.wire.android.di.CurrentAccount
-import com.wire.android.di.KaliumCoreLogic
 import com.wire.android.ui.home.settings.backup.MPBackupSettings
-import com.wire.kalium.logic.CoreLogic
-import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.feature.backup.BackupScope
-import com.wire.kalium.logic.feature.backup.CreateBackupUseCase
-import com.wire.kalium.logic.feature.backup.CreateObfuscatedCopyUseCase
-import com.wire.kalium.logic.feature.backup.RestoreBackupUseCase
-import com.wire.kalium.logic.feature.backup.VerifyBackupUseCase
-import com.wire.kalium.util.DelicateKaliumApi
+import com.wire.kalium.logic.feature.backup.CreateMPBackupUseCase
+import com.wire.kalium.logic.feature.backup.MultiPlatformBackupScope
+import com.wire.kalium.logic.feature.backup.RestoreMPBackupUseCase
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Provides
 
+/**
+ * The graph includes the legacy backup scope, because only its `verify` recognizes both backup formats.
+ * [MultiPlatformBackupScope] has a `verify` of the same type, so the rest of it is bound here.
+ */
 @BindingContainer
 class BackupModule {
 
     @Provides
-    fun provideBackupScope(@KaliumCoreLogic coreLogic: CoreLogic, @CurrentAccount currentAccount: UserId): BackupScope =
-        coreLogic.getSessionScope(currentAccount).backup
+    fun provideCreateMpBackupUseCase(backupScope: MultiPlatformBackupScope): CreateMPBackupUseCase = backupScope.create
 
     @Provides
-    fun provideCreateBackupUseCase(backupScope: BackupScope): CreateBackupUseCase =
-        backupScope.create
-
-    @Provides
-    fun provideVerifyBackupUseCase(backupScope: BackupScope): VerifyBackupUseCase =
-        backupScope.verify
-
-    @Provides
-    fun provideRestoreBackupUseCase(backupScope: BackupScope): RestoreBackupUseCase =
-        backupScope.restore
+    fun provideRestoreMpBackupUseCase(backupScope: MultiPlatformBackupScope): RestoreMPBackupUseCase = backupScope.restore
 
     @Provides
     fun provideMpBackupSettings(): MPBackupSettings = if (BuildConfig.ENABLE_CROSSPLATFORM_BACKUP) {
@@ -57,9 +44,4 @@ class BackupModule {
     } else {
         MPBackupSettings.Disabled
     }
-
-    @OptIn(DelicateKaliumApi::class)
-    @Provides
-    fun provideOnboardingBackupUseCase(backupScope: BackupScope): CreateObfuscatedCopyUseCase =
-        backupScope.createUnEncryptedCopy
 }

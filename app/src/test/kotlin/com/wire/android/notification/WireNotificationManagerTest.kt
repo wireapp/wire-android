@@ -1405,7 +1405,7 @@ class WireNotificationManagerTest {
             coEvery { userScope.observeSelfUser } returns getSelfUser
             coEvery { markConnectionRequestAsNotified(any()) } returns Unit
             coEvery { syncManager.waitUntilLive() } returns Unit
-            coEvery { globalKaliumScope.getSessions } returns getSessionsUseCase
+            coEvery { globalKaliumScope.session.allSessions } returns getSessionsUseCase
             coEvery { coreLogic.getSessionScope(any()) } returns userSessionScope
             coEvery { coreLogic.getGlobalScope() } returns globalKaliumScope
             coEvery { messageNotificationManager.handleNotification(any(), any(), any()) } returns Unit

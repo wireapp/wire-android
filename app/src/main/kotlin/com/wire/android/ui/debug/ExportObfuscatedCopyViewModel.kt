@@ -72,7 +72,7 @@ class ExportObfuscatedCopyViewModelImpl @OptIn(DelicateKaliumApi::class) @Inject
     override fun createObfuscatedCopy() {
         viewModelScope.launch {
 
-            when (val result = createUnencryptedCopy(null)) {
+            when (val result = createUnencryptedCopy()) {
                 is CreateBackupResult.Success -> {
                     state = state.copy(backupCreationProgress = BackupCreationProgress.Finished(result.backupFileName))
                     latestCreatedBackup = BackupAndRestoreState.CreatedBackup(

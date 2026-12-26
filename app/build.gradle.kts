@@ -218,8 +218,6 @@ dependencies {
     implementation("com.wire.kalium:kalium-cells")
     implementation("com.wire.kalium:kalium-core-libsodium")
     testRuntimeOnly(libs.libsodium.bindings.jvm)
-    androidTestImplementation("com.wire.kalium:kalium-mocks")
-    androidTestImplementation("com.wire.kalium:kalium-network")
 
     fun implementationWithCoverage(dependency: ProjectDependency) {
         implementation(dependency)

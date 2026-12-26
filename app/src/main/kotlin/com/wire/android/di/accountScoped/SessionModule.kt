@@ -1,6 +1,6 @@
 /*
  * Wire
- * Copyright (C) 2024 Wire Swiss GmbH
+ * Copyright (C) 2025 Wire Swiss GmbH
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -17,30 +17,28 @@
  */
 package com.wire.android.di.accountScoped
 
+import com.wire.android.datastore.UserDataStore
+import com.wire.android.datastore.UserDataStoreProvider
 import com.wire.android.di.CurrentAccount
-import com.wire.android.di.KaliumCoreLogic
-import com.wire.kalium.logic.CoreLogic
 import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.feature.team.SyncSelfTeamInfoUseCase
-import com.wire.kalium.logic.feature.team.TeamScope
-import com.wire.kalium.logic.feature.user.IsSelfATeamMemberUseCase
+import com.wire.kalium.logic.feature.auth.AuthenticationScope
+import com.wire.kalium.logic.feature.auth.verification.RequestSecondFactorVerificationCodeUseCase
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Provides
 
 @BindingContainer
-class TeamModule {
+class SessionModule {
 
     @Provides
-    fun provideTeamScope(
+    fun provideCurrentAccountUserDataStore(
         @CurrentAccount currentAccount: UserId,
-        @KaliumCoreLogic coreLogic: CoreLogic
-    ): TeamScope = coreLogic.getSessionScope(currentAccount).team
+        userDataStoreProvider: UserDataStoreProvider
+    ): UserDataStore =
+        userDataStoreProvider.getOrCreate(currentAccount)
 
+    /** Not from an included scope: reading [AuthenticationScope] builds its HTTP client, and only the login screens need it. */
     @Provides
-    fun provideSyncSelfTeamInfoUseCase(teamScope: TeamScope): SyncSelfTeamInfoUseCase =
-        teamScope.syncSelfTeamInfoUseCase
-
-    @Provides
-    fun provideIsSelfATeamMemberUseCase(teamScope: TeamScope): IsSelfATeamMemberUseCase =
-        teamScope.isSelfATeamMember
+    fun provideRequestSecondFactorVerificationCodeUseCase(
+        authenticationScope: AuthenticationScope
+    ): RequestSecondFactorVerificationCodeUseCase = authenticationScope.requestSecondFactorVerificationCode
 }

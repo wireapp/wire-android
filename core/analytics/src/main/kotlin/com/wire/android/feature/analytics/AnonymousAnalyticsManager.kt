@@ -17,16 +17,21 @@
  */
 package com.wire.android.feature.analytics
 
-import android.app.Activity
 import android.content.Context
 import com.wire.android.feature.analytics.handler.AnalyticsMigrationHandler
 import com.wire.android.feature.analytics.handler.AnalyticsPropagationHandler
 import com.wire.android.feature.analytics.model.AnalyticsEvent
 import com.wire.android.feature.analytics.model.AnalyticsResult
 import com.wire.android.feature.analytics.model.AnalyticsSettings
+import com.wire.kalium.logic.data.user.UserId
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
-var globalAnalyticsManager: AnonymousAnalyticsManager = AnonymousAnalyticsManagerStub()
+class AnalyticsSession<T>(
+    val recorder: AnonymousAnalyticsRecorder,
+    val results: Flow<AnalyticsResult<T>>,
+    val events: Flow<AnalyticsEvent> = emptyFlow()
+)
 
 interface AnonymousAnalyticsManager {
 
@@ -34,19 +39,21 @@ interface AnonymousAnalyticsManager {
     fun <T> init(
         context: Context,
         analyticsSettings: AnalyticsSettings,
-        analyticsResultFlow: Flow<AnalyticsResult<T>>,
-        anonymousAnalyticsRecorder: AnonymousAnalyticsRecorder,
+        validAccounts: Flow<Set<UserId>>,
+        activeAccount: Flow<UserId?>,
+        appVisible: Flow<Boolean>,
+        sessionFactory: (UserId?) -> AnalyticsSession<T>,
         migrationHandler: AnalyticsMigrationHandler<T>,
         propagationHandler: AnalyticsPropagationHandler<T>,
     )
 
     fun sendEvent(event: AnalyticsEvent)
 
-    fun onStart(activity: Activity)
+    fun sendEvent(userId: UserId, event: AnalyticsEvent)
 
-    fun onStop(activity: Activity)
+    suspend fun sendRegistrationEvent(event: AnalyticsEvent)
 
-    fun applicationOnCreate()
+    suspend fun completeRegistration()
 
     fun isAnalyticsInitialized(): Boolean
 

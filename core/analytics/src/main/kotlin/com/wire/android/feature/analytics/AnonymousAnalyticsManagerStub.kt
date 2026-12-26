@@ -17,13 +17,12 @@
  */
 package com.wire.android.feature.analytics
 
-import android.app.Activity
 import android.content.Context
 import com.wire.android.feature.analytics.handler.AnalyticsMigrationHandler
 import com.wire.android.feature.analytics.handler.AnalyticsPropagationHandler
 import com.wire.android.feature.analytics.model.AnalyticsEvent
-import com.wire.android.feature.analytics.model.AnalyticsResult
 import com.wire.android.feature.analytics.model.AnalyticsSettings
+import com.wire.kalium.logic.data.user.UserId
 import kotlinx.coroutines.flow.Flow
 
 open class AnonymousAnalyticsManagerStub : AnonymousAnalyticsManager {
@@ -31,20 +30,18 @@ open class AnonymousAnalyticsManagerStub : AnonymousAnalyticsManager {
     override fun <T> init(
         context: Context,
         analyticsSettings: AnalyticsSettings,
-        analyticsResultFlow: Flow<AnalyticsResult<T>>,
-        anonymousAnalyticsRecorder: AnonymousAnalyticsRecorder,
+        validAccounts: Flow<Set<UserId>>,
+        activeAccount: Flow<UserId?>,
+        appVisible: Flow<Boolean>,
+        sessionFactory: (UserId?) -> AnalyticsSession<T>,
         migrationHandler: AnalyticsMigrationHandler<T>,
         propagationHandler: AnalyticsPropagationHandler<T>,
     ) = Unit
 
     override fun sendEvent(event: AnalyticsEvent) = Unit
-
-    override fun onStart(activity: Activity) = Unit
-
-    override fun onStop(activity: Activity) = Unit
-
-    override fun applicationOnCreate() = Unit
-
+    override fun sendEvent(userId: UserId, event: AnalyticsEvent) = Unit
+    override suspend fun sendRegistrationEvent(event: AnalyticsEvent) = Unit
+    override suspend fun completeRegistration() = Unit
     override fun isAnalyticsInitialized(): Boolean = false
     override fun recordView(screen: String) = Unit
     override fun stopView(screen: String) = Unit

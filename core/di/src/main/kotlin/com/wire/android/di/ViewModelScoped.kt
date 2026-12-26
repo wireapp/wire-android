@@ -101,23 +101,14 @@ internal fun defaultViewModelCreationExtras(): CreationExtras {
 
 @Composable
 @PublishedApi
-internal inline fun <reified S> PreviewProvider.findPreviewOr(provideViewModel: @Composable () -> S): S {
-    val errorMessage = "No preview found for ${S::class.qualifiedName} in preview provider ${this::class.qualifiedName}." +
-            " Make sure to add @ViewModelScopedPreview to the ViewModel interface."
-    val preview = previews.firstNotNullOfOrNull { it as? S }
-    return when {
-        LocalInspectionMode.current -> preview ?: error(errorMessage)
-        espresso -> preview ?: provideViewModel()
-        else -> provideViewModel()
-    }
-}
-
-val espresso
-    get() = try {
-        Class.forName("androidx.test.espresso.Espresso")
-        true
-    } catch (e: ClassNotFoundException) {
-        false
+internal inline fun <reified S> PreviewProvider.findPreviewOr(provideViewModel: @Composable () -> S): S =
+    if (LocalInspectionMode.current) {
+        previews.firstNotNullOfOrNull { it as? S } ?: error(
+            "No preview found for ${S::class.qualifiedName} in preview provider ${this::class.qualifiedName}." +
+                    " Make sure to add @ViewModelScopedPreview to the ViewModel interface."
+        )
+    } else {
+        provideViewModel()
     }
 
 /**

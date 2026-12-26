@@ -37,6 +37,7 @@ Needs releases with:
 #### Test Coverage (Optional)
 
 - [ ] I have added automated test to this contribution
+- [ ] If this PR adds a test to `src/androidTest`, I named the emulator reason from the list in [ADR 0022](https://github.com/wireapp/wire-android/blob/develop/docs/adr/0022-test-at-the-lowest-level-that-catches-the-failure.md)
 
 #### How to Test
 

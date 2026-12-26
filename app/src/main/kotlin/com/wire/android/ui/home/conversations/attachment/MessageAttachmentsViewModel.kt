@@ -33,6 +33,7 @@ import com.wire.android.ui.home.conversations.ConversationNavArgs
 import com.wire.android.ui.home.conversations.MessageSharedState
 import com.wire.android.ui.home.conversations.model.AssetBundle
 import com.wire.android.ui.home.conversations.usecase.HandleUriAssetUseCase
+import com.wire.android.util.ImageQuality
 import com.wire.android.ui.sharing.ImportedMediaAsset
 import com.wire.android.util.FileManager
 import com.wire.android.util.GetMediaMetadataUseCase
@@ -59,9 +60,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import okio.Path.Companion.toPath
 import java.io.File
+import com.wire.android.datastore.GlobalDataStore
 import com.wire.android.di.metro.WireAssistedViewModelBinding
 import com.wire.android.ui.home.conversations.ConversationCoreManualViewModelFactoryGroup
 
@@ -75,6 +78,7 @@ class MessageAttachmentsViewModel @AssistedInject constructor(
     private val retryUpload: RetryAttachmentUploadUseCase,
     private val uploadManager: CellUploadManager,
     private val fileManager: FileManager,
+    private val globalDataStore: GlobalDataStore,
     private val sharedState: MessageSharedState,
     private val getMediaMetadata: GetMediaMetadataUseCase,
     @Assisted navigationArgs: ConversationNavArgs,
@@ -96,6 +100,9 @@ class MessageAttachmentsViewModel @AssistedInject constructor(
         private set
 
     var incompatibleFileNameDialogState: IncompatibleFileNameDialogState by mutableStateOf(IncompatibleFileNameDialogState.Hidden)
+        private set
+
+    var imageQualityDialogState: ImageQualityDialogState by mutableStateOf(ImageQualityDialogState.Hidden)
         private set
 
     private val pendingIncompatibleBundles: ArrayDeque<AssetBundle> = ArrayDeque()
@@ -137,17 +144,54 @@ class MessageAttachmentsViewModel @AssistedInject constructor(
         }
     }
 
-    fun onFilesSelected(uriList: List<Uri>) = viewModelScope.launch {
+    fun onFilesSelected(uriList: List<Uri>) {
+        viewModelScope.launch {
+            if (uriList.any(fileManager::isImage) && globalDataStore.askImageQualityFlow().first()) {
+                imageQualityDialogState = ImageQualityDialogState.Visible(uriList)
+            } else {
+                // the quality saved in the settings applies when the user is not asked
+                importFiles(uriList, quality = null)
+            }
+        }
+    }
+
+    fun onImageQualityChosen(quality: ImageQuality) {
+        val state = imageQualityDialogState as? ImageQualityDialogState.Visible ?: return
+        imageQualityDialogState = ImageQualityDialogState.Hidden
+        if (state.isCameraCapture) {
+            viewModelScope.launch { importCameraCapture(state.uris.first(), quality) }
+        } else {
+            importFiles(state.uris, quality)
+        }
+    }
+
+    fun onImageQualityDialogDismissed() {
+        val state = imageQualityDialogState as? ImageQualityDialogState.Visible
+        imageQualityDialogState = ImageQualityDialogState.Hidden
+        if (state?.isCameraCapture == true) {
+            state.uris.forEach(fileManager::deleteCameraCapture)
+        }
+    }
+
+    private fun importFiles(uriList: List<Uri>, quality: ImageQuality?) = viewModelScope.launch {
         uriList.forEach { uri ->
-            handleImportedAsset(uri)?.let { asset ->
+            handleImportedAsset(uri, quality)?.let { asset ->
                 enqueueOrAddAttachment(asset.assetBundle)
             }
         }
     }
 
     fun onCameraCaptured(uri: Uri) = viewModelScope.launch {
+        if (fileManager.isImage(uri) && globalDataStore.askImageQualityFlow().first()) {
+            imageQualityDialogState = ImageQualityDialogState.Visible(listOf(uri), isCameraCapture = true)
+        } else {
+            importCameraCapture(uri, quality = null)
+        }
+    }
+
+    private suspend fun importCameraCapture(uri: Uri, quality: ImageQuality?) {
         val asset = try {
-            handleImportedAsset(uri)
+            handleImportedAsset(uri, quality)
         } finally {
             fileManager.deleteCameraCapture(uri)
         }
@@ -193,8 +237,8 @@ class MessageAttachmentsViewModel @AssistedInject constructor(
         showNextIncompatibleDialog()
     }
 
-    private suspend fun handleImportedAsset(uri: Uri): ImportedMediaAsset? =
-        when (val result = handleUriAsset.invoke(uri, saveToDeviceIfInvalid = false, keepOversizedCopy = true)) {
+    private suspend fun handleImportedAsset(uri: Uri, quality: ImageQuality? = null): ImportedMediaAsset? =
+        when (val result = handleUriAsset.invoke(uri, saveToDeviceIfInvalid = false, keepOversizedCopy = true, imageQuality = quality)) {
             is HandleUriAssetUseCase.Result.Failure.AssetTooLarge -> ImportedMediaAsset(result.assetBundle, result.maxLimitInMB)
             is HandleUriAssetUseCase.Result.Success -> ImportedMediaAsset(result.assetBundle, null)
             is HandleUriAssetUseCase.Result.Failure.Unknown -> null
@@ -323,6 +367,11 @@ sealed interface FailedAttachmentDialogState {
         val attachment: AttachmentDraftUi,
         val showRetryOption: Boolean,
     ) : FailedAttachmentDialogState
+}
+
+sealed interface ImageQualityDialogState {
+    data object Hidden : ImageQualityDialogState
+    data class Visible(val uris: List<Uri>, val isCameraCapture: Boolean = false) : ImageQualityDialogState
 }
 
 sealed interface IncompatibleFileNameDialogState {

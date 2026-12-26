@@ -1,5 +1,5 @@
 # whether Technolinator does analysis at all; default: true
-enable: true
+enable: false
 # whether Technolinator shall comment vulnerability reports to pull-requests
 enablePullRequestReport: false
 analysis:

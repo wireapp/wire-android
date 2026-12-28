@@ -145,5 +145,37 @@
     <string name="meeting_link_refresh_failed_title">Es konnte kein neuer Link erstellt werden</string>
     <string name="meetings_retry">Wiederholen</string>
     <string name="delete_meeting_failure_title">Meeting konnte nicht gelöscht werden</string>
+    <string name="delete_meeting_failure_description">Beim Löschen des Meetings ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.</string>
+    <string name="leave_meeting_failure_title">Meeting konnte nicht verlassen werden</string>
+    <string name="leave_meeting_failure_description">Beim Verlassen des Meetings ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.</string>
+    <string name="new_meeting_setup_failure_title">Die Einrichtung des Meetings konnte nicht abgeschlossen werden</string>
+    <string name="new_meeting_setup_failure_description">Das Meeting wurde gespeichert, aber beim Einrichten der Unterhaltung ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.</string>
+    <string name="new_meeting_add_participants_failure">Das Meeting wurde gespeichert, aber einige Teilnehmer konnten nicht hinzugefügt werden. Bitte versuchen Sie es erneut.</string>
+    <string name="new_meeting_remove_participants_failure">Das Meeting wurde aktualisiert, aber einige Teilnehmer konnten nicht entfernt werden. Bitte versuchen Sie es erneut.</string>
+    <string name="new_meeting_edit_id_missing">Beim Aktualisieren des Meetings ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.</string>
     <string name="delete_meeting_cleanup_failure_title">Meeting gelöscht</string>
+    <string name="delete_meeting_cleanup_failure_description">Das Meeting wurde gelöscht, aber beim lokalen Bereinigen der Unterhaltung ist ein Fehler aufgetreten. Bitte aktualisieren Sie die Meeting-Liste, falls das Meeting weiterhin angezeigt wird.</string>
+    <string name="delete_meeting_not_allowed_title">Meeting konnte nicht gelöscht werden</string>
+    <string name="delete_meeting_not_allowed_description">Dieses Meeting kann nicht mehr gelöscht werden. Es ist möglicherweise bereits beendet oder Sie haben nicht die Berechtigung, es zu löschen.</string>
+    <string name="meeting_participants_failed_summary">**%1$d Teilnehmer** konnten der Gruppe nicht hinzugefügt werden.</string>
+    <string name="meeting_participant_failed_federation">**%1$s** konnte nicht zur Gruppe hinzugefügt werden, da das Backend nicht mit den Backends aller Teilnehmer verbunden ist.</string>
+    <string name="meeting_participant_failed_offline">**%1$s** konnte nicht zur Gruppe hinzugefügt werden, da das Backend von **%2$s** nicht erreicht werden konnte.</string>
+    <string name="meeting_participant_failed_unknown">**%1$s** konnte der Gruppe nicht hinzugefügt werden.</string>
+    <string name="meeting_participant_failed_mls">**%1$s** konnten nicht zur Unterhaltung hinzugefügt werden. Möglicherweise verfügen sie nicht über MLS-fähige Geräte.</string>
+    <plurals name="meeting_participants_failed_federation">
+        <item quantity="one">**%2$s** konnte der Gruppe nicht hinzugefügt werden, da die Backends nicht miteinander verbunden sind.</item>
+        <item quantity="other">**%1$s** und **%2$s** konnten nicht zur Gruppe hinzugefügt werden, da ihre Backends nicht miteinander verbunden sind.</item>
+    </plurals>
+    <plurals name="meeting_participants_failed_offline">
+        <item quantity="one">**%2$s** konnte nicht zur Gruppe hinzugefügt werden, da das Backend von **%3$s** nicht erreicht werden konnte.</item>
+        <item quantity="other">**%1$s** und **%2$s** konnten nicht zur Gruppe hinzugefügt werden, da das Backend von **%3$s** nicht erreicht werden konnte.</item>
+    </plurals>
+    <plurals name="meeting_participants_failed_unknown">
+        <item quantity="one">**%2$s** konnte der Gruppe nicht hinzugefügt werden.</item>
+        <item quantity="other">**%1$s** und **%2$s** konnten nicht zur Gruppe hinzugefügt werden.</item>
+    </plurals>
+    <plurals name="meeting_participants_failed_mls">
+        <item quantity="one">**%2$s** konnten nicht zur Unterhaltung hinzugefügt werden. Möglicherweise verfügen sie nicht über MLS-fähige Geräte.</item>
+        <item quantity="other">**%1$s** und **%2$s** konnten nicht zur Unterhaltung hinzugefügt werden. Möglicherweise verfügen sie nicht über MLS-fähige Geräte.</item>
+    </plurals>
 </resources>

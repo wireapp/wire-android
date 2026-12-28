@@ -52,6 +52,7 @@ import com.wire.android.model.LocalWireSessionImageLoader
 import com.wire.android.navigation.navigation3.rememberWireViewModelStoreProvider
 import com.wire.android.navigation.navigation3.rememberWireSharedViewModelStoreOwner
 import com.wire.android.navigation.navigation3.clearWireViewModelStoreOwner
+import com.wire.android.navigation.runtime.UnlessLoggedOut
 import com.wire.android.navigation.runtime.wireSessionGraphStoreViewModel
 import com.wire.android.ui.BaseActivity
 import com.wire.android.ui.LocalActivity
@@ -126,7 +127,11 @@ abstract class CallActivity : BaseActivity() {
         proximitySensorManager.initialize()
 
         setContent {
-            request?.let { CallActivityRoot(it) }
+            request?.let {
+                UnlessLoggedOut(it.userId, wireApplicationGraph, onLoggedOut = ::finishAndRemoveTask) {
+                    CallActivityRoot(it)
+                }
+            }
         }
     }
 

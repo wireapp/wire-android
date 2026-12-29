@@ -121,9 +121,9 @@ private fun Content(
     previewState: ImagesPreviewState,
     onSendMessages: (List<ImportedMediaAsset>) -> Unit,
     onSelected: (index: Int) -> Unit,
-    onNavigationPressed: () -> Unit = {},
     onRemoveAsset: (index: Int) -> Unit,
-    onImageQualityChanged: (ImageQuality) -> Unit = {},
+    onNavigationPressed: () -> Unit = {},
+    onImageQualityChanged: (ImageQuality) -> Unit = {}
 ) {
     val configuration = LocalConfiguration.current
     val pagerState = rememberPagerState(pageCount = { previewState.assetBundleList.size })

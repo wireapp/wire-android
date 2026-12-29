@@ -23,11 +23,12 @@ import com.wire.android.di.KaliumCoreLogic
 import com.wire.android.ui.home.settings.backup.MPBackupSettings
 import com.wire.kalium.logic.CoreLogic
 import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.feature.backup.BackupScope
-import com.wire.kalium.logic.feature.backup.CreateBackupUseCase
 import com.wire.kalium.logic.feature.backup.CreateObfuscatedCopyUseCase
-import com.wire.kalium.logic.feature.backup.RestoreBackupUseCase
 import com.wire.kalium.logic.feature.backup.VerifyBackupUseCase
+import com.wire.kalium.logic.feature.backup.legacy.CreateLegacyBackupUseCase
+import com.wire.kalium.logic.feature.backup.legacy.LegacyBackupScope
+import com.wire.kalium.logic.feature.backup.legacy.RestoreLegacyBackupUseCase
+import com.wire.kalium.logic.feature.backup.legacy.legacyBackup
 import com.wire.kalium.util.DelicateKaliumApi
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Provides
@@ -36,19 +37,19 @@ import dev.zacsweers.metro.Provides
 class BackupModule {
 
     @Provides
-    fun provideBackupScope(@KaliumCoreLogic coreLogic: CoreLogic, @CurrentAccount currentAccount: UserId): BackupScope =
-        coreLogic.getSessionScope(currentAccount).backup
+    fun provideBackupScope(@KaliumCoreLogic coreLogic: CoreLogic, @CurrentAccount currentAccount: UserId): LegacyBackupScope =
+        coreLogic.getSessionScope(currentAccount).legacyBackup
 
     @Provides
-    fun provideCreateBackupUseCase(backupScope: BackupScope): CreateBackupUseCase =
+    fun provideCreateBackupUseCase(backupScope: LegacyBackupScope): CreateLegacyBackupUseCase =
         backupScope.create
 
     @Provides
-    fun provideVerifyBackupUseCase(backupScope: BackupScope): VerifyBackupUseCase =
+    fun provideVerifyBackupUseCase(backupScope: LegacyBackupScope): VerifyBackupUseCase =
         backupScope.verify
 
     @Provides
-    fun provideRestoreBackupUseCase(backupScope: BackupScope): RestoreBackupUseCase =
+    fun provideRestoreBackupUseCase(backupScope: LegacyBackupScope): RestoreLegacyBackupUseCase =
         backupScope.restore
 
     @Provides
@@ -60,6 +61,8 @@ class BackupModule {
 
     @OptIn(DelicateKaliumApi::class)
     @Provides
-    fun provideOnboardingBackupUseCase(backupScope: BackupScope): CreateObfuscatedCopyUseCase =
-        backupScope.createUnEncryptedCopy
+    fun provideOnboardingBackupUseCase(
+        @KaliumCoreLogic coreLogic: CoreLogic,
+        @CurrentAccount currentAccount: UserId,
+    ): CreateObfuscatedCopyUseCase = coreLogic.getSessionScope(currentAccount).debug.createObfuscatedCopy
 }

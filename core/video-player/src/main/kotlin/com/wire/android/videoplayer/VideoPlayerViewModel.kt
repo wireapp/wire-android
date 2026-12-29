@@ -24,6 +24,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import com.wire.android.appLogger
 import com.wire.android.di.ApplicationContext
 import com.wire.android.di.metro.WireAssistedViewModelBinding
 import dev.zacsweers.metro.Assisted
@@ -84,7 +85,8 @@ class VideoPlayerViewModel @AssistedInject constructor(
         }
 
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-            android.util.Log.e("VideoPlayer", "Playback failed for ${localPath ?: "remote url"}: ${error.errorCodeName}", error)
+            val source = if (localPath != null) "local file" else "remote url"
+            appLogger.e("Playback failed for $source: ${error.errorCodeName}", tag = "VideoPlayer")
             _state.update { it.copy(isPlaying = false, isBuffering = false, hasError = true) }
         }
 

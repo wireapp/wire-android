@@ -2,6 +2,8 @@
 
 Date: 2026-11-25
 
+Revised 2026-12-29: the app chooses the log setting of its builds.
+
 ## Status
 
 Accepted
@@ -14,11 +16,11 @@ The app adds its own log writers and decides where logs go. It needs to say whic
 
 ## Decision
 
-The app follows Kalium's [log data policy](https://github.com/wireapp/kalium/blob/develop/docs/adr/0020-log-data-policy.md). A change to the table goes through the Kalium ADR.
+The app follows Kalium's [log data policy](https://github.com/wireapp/kalium/blob/develop/docs/adr/0020-log-data-policy.md). A change to the table goes through the Kalium ADR. The table is the rule for the public builds and the default of the logger. The app chooses the setting of each build type at compile time, in `src/private` and `src/public`.
 
 App code logs through `AppLogger`, which feeds the same writers as Kalium's `CoreLogger`. Logging is on by default on `dev`, `alpha` and `beta` builds (`logging_enabled` in `default.json`) and off on `prod` and `fdroid` until the user turns it on.
 
-`alpha` (`com.wire.internal`) and `beta` (`com.wire.android.internal`) are internal builds that Wire staff use. They talk to the production backend with real accounts. They may log and send to DataDog, and the log content still follows the policy. `dev` is the developer build, and its default backend is the staging backend. `prod` and `fdroid` are the public builds.
+`alpha` (`com.wire.internal`) and `beta` (`com.wire.android.internal`) are internal builds that Wire staff use. They talk to the production backend with real accounts. `dev` is the developer build, and its default backend is the staging backend. `prod` and `fdroid` are the public builds.
 
 These are the sinks:
 
@@ -30,7 +32,7 @@ These are the sinks:
 | DataDog logs | `DataDogLogger` | Only on `dev`, `alpha` and `beta` builds, and only if logging is on when the app starts. The `public` source set used by `prod` and `fdroid` is a no-op. | App (`src/private`, `src/public`) |
 | DataDog crash reports and RUM | DataDog SDK, set up in `ExternalLoggerManager` | On every `dev`, `alpha` and `beta` build at startup (`WireApplication.initializeApplicationLoggingFrameworks`), whether logging is on or off. It does not go through the log writers. | App (`src/private`) |
 
-Every log writer receives the same message, so the producer must apply the policy before it logs. A sink does not sanitize on its own.
+Every log writer receives the same text. Kalium's logger applies the rules for UUIDs and local paths before the writers, with the setting of the build. The code that logs applies the other rules. A sink does not sanitize on its own.
 
 [ADR 0015](0015-migrate-legacy-diagnostic-logs.md) still applies to retained log files: direct file logging, the legacy snapshot and the single ZIP export.
 
@@ -38,9 +40,7 @@ Every log writer receives the same message, so the producer must apply the polic
 
 Reviews and lint rules for app code point at one table in Kalium. The sink list shows where a leak ends up and who to ask.
 
-`alpha` and `beta` are internal builds on the production backend, and they may log and send to DataDog. Their log content follows the same policy as every other build. Kalium does not know the build type, so nothing relaxes the policy for them.
-
-The log tag breaks the policy today. Kalium builds it from the full user ID and client ID, which the policy allows only as a 7-character hint. The domain in the tag is fine. Every log writer receives the tag. The rolling files and the support ZIP write it out, and `DataDogLogger` also sends `userId` and `clientId` as attributes. This needs a follow-up change in Kalium and in `DataDogLogger`.
+The session tag follows the setting of the build, like the message.
 
 DataDog is attached once, at startup. Turning logging on later does not add it, and turning logging off leaves it attached until the app restarts. This needs a follow-up change so the toggle takes effect at once.
 

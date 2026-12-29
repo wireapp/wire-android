@@ -16,6 +16,8 @@ dependencies {
     implementation(project(":core:di"))
     implementation(project(":core:ui-common"))
 
+    implementation("com.wire.kalium:kalium-logger")
+
     implementation(libs.androidx.core)
     implementation(libs.androidx.appcompat)
     implementation(libs.coroutines.android)

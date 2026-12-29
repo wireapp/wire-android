@@ -50,6 +50,7 @@ import com.wire.android.services.OfflineDownloadServiceLauncher
 import com.wire.android.util.AppNameUtil
 import com.wire.android.util.CurrentScreenManager
 import com.wire.android.util.DataDogLogger
+import com.wire.android.util.SHOW_IDS_AND_LOCAL_PATHS_IN_LOGS
 import com.wire.android.util.logging.LogFileWriter
 import com.wire.android.util.getGitBuildId
 import com.wire.android.util.lifecycle.SyncLifecycleManager
@@ -59,6 +60,7 @@ import com.wire.android.workmanager.worker.observeAnyUploadInProgress
 import com.wire.kalium.common.logger.CoreLogger
 import com.wire.kalium.logger.KaliumLogLevel
 import com.wire.kalium.logger.KaliumLogger
+import com.wire.kalium.logger.LogMasking
 import com.wire.kalium.logic.CoreLogic
 import com.wire.kalium.logic.feature.session.CurrentSessionResult
 import com.wire.kalium.logic.feature.session.GetAllSessionsResult
@@ -215,6 +217,7 @@ class WireApplication : BaseApp() {
     }
 
     private fun initializeMinimalLogging() {
+        LogMasking.showIdsAndLocalPaths = SHOW_IDS_AND_LOCAL_PATHS_IN_LOGS
         val config = minimalLoggerConfig()
         AppLogger.init(config)
         CoreLogger.init(config)

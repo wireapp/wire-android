@@ -58,6 +58,7 @@ import com.wire.android.workmanager.WireWorkerFactory
 import com.wire.android.workmanager.worker.enqueueAssetUploadObserver
 import com.wire.android.workmanager.worker.observeAnyUploadInProgress
 import com.wire.kalium.common.logger.CoreLogger
+import com.wire.kalium.logger.DelicateLogMaskingApi
 import com.wire.kalium.logger.KaliumLogLevel
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logger.LogMasking
@@ -216,6 +217,7 @@ class WireApplication : BaseApp() {
         }
     }
 
+    @OptIn(DelicateLogMaskingApi::class)
     private fun initializeMinimalLogging() {
         LogMasking.showIdsAndLocalPaths = SHOW_IDS_AND_LOCAL_PATHS_IN_LOGS
         val config = minimalLoggerConfig()

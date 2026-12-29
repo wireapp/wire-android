@@ -25,6 +25,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.Severity
 import com.wire.android.appLogger
+import com.wire.kalium.logger.DelicateLogMaskingApi
 import com.wire.kalium.logger.KaliumLogLevel
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logger.LogMasking
@@ -43,6 +44,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
+@OptIn(DelicateLogMaskingApi::class)
 class VideoPlayerViewModelTest {
 
     private val originalAppLogger = appLogger

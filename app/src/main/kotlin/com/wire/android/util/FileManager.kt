@@ -135,7 +135,7 @@ class FileManager @Inject constructor(@ApplicationContext private val context: C
     }
 
     // TODO we should handle those errors more user friendly
-    @Suppress("TooGenericExceptionCaught")
+    @Suppress("TooGenericExceptionCaught", "LongParameterList")
     suspend fun getAssetBundleFromUri(
         attachmentUri: Uri,
         assetDestinationPath: Path,

@@ -26,10 +26,10 @@ import com.wire.android.util.dispatchers.DispatcherProvider
 import com.wire.kalium.logic.data.asset.AttachmentType
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.feature.asset.GetAssetSizeLimitUseCase
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.util.UUID
-import dev.zacsweers.metro.Inject
 
 class HandleUriAssetUseCase @Inject constructor(
     private val getAssetSizeLimit: GetAssetSizeLimitUseCase,
@@ -39,6 +39,7 @@ class HandleUriAssetUseCase @Inject constructor(
     private val globalDataStore: GlobalDataStore,
 ) {
 
+    @Suppress("LongParameterList")
     suspend fun invoke(
         uri: Uri,
         saveToDeviceIfInvalid: Boolean = false,

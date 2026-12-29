@@ -16,11 +16,9 @@ The app adds its own log writers and decides where logs go. It needs to say whic
 
 ## Decision
 
-The app follows Kalium's [log data policy](https://github.com/wireapp/kalium/blob/develop/docs/adr/0020-log-data-policy.md). A change to the table goes through the Kalium ADR. The table is the rule for the public builds and the default of the logger. The app chooses the setting of each build type at compile time, in `src/private` and `src/public`.
+The app follows Kalium's [log data policy](https://github.com/wireapp/kalium/blob/develop/docs/adr/0020-log-data-policy.md). A change to the table goes through the Kalium ADR. The app chooses the logger setting of each build at compile time.
 
-App code logs through `AppLogger`, which feeds the same writers as Kalium's `CoreLogger`. Logging is on by default on `dev`, `alpha` and `beta` builds (`logging_enabled` in `default.json`) and off on `prod` and `fdroid` until the user turns it on.
-
-`alpha` (`com.wire.internal`) and `beta` (`com.wire.android.internal`) are internal builds that Wire staff use. They talk to the production backend with real accounts. `dev` is the developer build, and its default backend is the staging backend. `prod` and `fdroid` are the public builds.
+App code logs through `AppLogger`, which feeds the same writers as Kalium's `CoreLogger`. `logging_enabled` in `default.json` sets whether logging is on by default.
 
 These are the sinks:
 
@@ -29,8 +27,7 @@ These are the sinks:
 | Logcat | `platformLogWriter()` | Always. Warn and above, or verbose when logging is on. | App (`WireApplication`) |
 | Rolling log files | `LogFileWriterImpl` writes `wire_logs.log` and its rolls to `cacheDir/logs` | When logging is on | App (`util/logging`) |
 | Support ZIP | `CompressedLogsArchiveCreator` zips the logs directory, and `LogShareLauncher` shares it | When the user shares logs or reports a bug | App (`util/logging/LogSharing.kt`) |
-| DataDog logs | `DataDogLogger` | Only on `dev`, `alpha` and `beta` builds, and only if logging is on when the app starts. The `public` source set used by `prod` and `fdroid` is a no-op. | App (`src/private`, `src/public`) |
-| DataDog crash reports and RUM | DataDog SDK, set up in `ExternalLoggerManager` | On every `dev`, `alpha` and `beta` build at startup (`WireApplication.initializeApplicationLoggingFrameworks`), whether logging is on or off. It does not go through the log writers. | App (`src/private`) |
+| Remote diagnostics | A third-party service, see the README | Never in Prod and F-Droid builds | App (`src/private`, `src/public`) |
 
 Every log writer receives the same text. Kalium's logger applies the rules for UUIDs and local paths before the writers, with the setting of the build. The code that logs applies the other rules. A sink does not sanitize on its own.
 
@@ -41,9 +38,5 @@ Every log writer receives the same text. Kalium's logger applies the rules for U
 Reviews and lint rules for app code point at one table in Kalium. The sink list shows where a leak ends up and who to ask.
 
 The session tag follows the setting of the build, like the message.
-
-DataDog is attached once, at startup. Turning logging on later does not add it, and turning logging off leaves it attached until the app restarts. This needs a follow-up change so the toggle takes effect at once.
-
-RUM tracks activities with `trackExtras = true`, so it sends `Intent` extras to DataDog on `dev`, `alpha` and `beta` builds even with logging off. An extra that carries an ID or other user data reaches DataDog without passing through the policy.
 
 Logs already on devices and in support bundles, written before the policy, are not rewritten. Whether to change how retained logs and exports work is a later decision. ADR 0015 stays in force until then.

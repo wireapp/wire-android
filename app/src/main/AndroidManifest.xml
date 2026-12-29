@@ -358,6 +358,12 @@
             </intent-filter>
         </receiver>
 
+        <activity
+            android:name=".ui.RestartActivity"
+            android:exported="false"
+            android:process=":restart"
+            android:theme="@style/AppTheme" />
+
         <service
             android:name=".services.RestartService"
             android:exported="false"

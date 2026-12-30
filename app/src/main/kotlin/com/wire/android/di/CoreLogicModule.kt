@@ -20,13 +20,16 @@ package com.wire.android.di
 
 import android.content.Context
 import androidx.work.WorkManager
+import com.wire.android.analytics.toAnalyticsEvent
 import com.wire.android.datastore.UserDataStore
 import com.wire.android.datastore.UserDataStoreProvider
 import com.wire.android.emm.ManagedConfigurationsManager
+import com.wire.android.feature.analytics.AnonymousAnalyticsManager
 import com.wire.android.util.ImageUtil
 import com.wire.android.util.UserAgentProvider
 import com.wire.android.util.isWebsocketEnabledByDefault
 import com.wire.kalium.logic.CoreLogic
+import com.wire.kalium.logic.data.analytics.MetricObserver
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.data.id.FederatedIdMapper
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
@@ -114,7 +117,8 @@ class CoreLogicModule {
     fun provideCoreLogic(
         @ApplicationContext context: Context,
         kaliumConfigs: KaliumConfigs,
-        userAgentProvider: UserAgentProvider
+        userAgentProvider: UserAgentProvider,
+        analyticsManager: AnonymousAnalyticsManager,
     ): CoreLogic {
         val rootPath = context.getDir("accounts", Context.MODE_PRIVATE).path
 
@@ -122,7 +126,8 @@ class CoreLogicModule {
             userAgent = userAgentProvider.defaultUserAgent,
             appContext = context,
             rootPath = rootPath,
-            kaliumConfigs = kaliumConfigs
+            kaliumConfigs = kaliumConfigs,
+            metricObserver = MetricObserver { _, event -> analyticsManager.sendEvent(event.toAnalyticsEvent()) },
         )
     }
 

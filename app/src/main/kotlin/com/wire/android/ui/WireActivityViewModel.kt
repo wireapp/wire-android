@@ -240,6 +240,9 @@ class WireActivityViewModel @Inject constructor(
                     }.getOrNull()
                 }
                 serverLinks?.let(BackendSupportConfig::setCurrentBackend)
+                updateGlobalAppState { state ->
+                    state.copy(isCustomBackend = serverLinks != null && serverLinks.api != ServerConfig.PRODUCTION.api)
+                }
                 val websiteUrl = serverLinks?.website
                     ?: managedConfigurationsManager.currentServerConfig?.website
                     ?: defaultServerConfig.website
@@ -994,6 +997,7 @@ data class GlobalAppState(
     val sessionTransitionReason: SessionTransitionReason? = null,
     val pendingRemovedClientRecovery: PendingRemovedClientRecovery? = null,
     val meetingJoinLink: MeetingJoinLink? = null,
+    val isCustomBackend: Boolean = false,
 )
 
 data class PendingRemovedClientRecovery(

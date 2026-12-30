@@ -103,6 +103,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val CONTROLS_AUTO_HIDE_MS = 3_000L
+private const val LARGE_SCREEN_MIN_WIDTH_DP = 600
 
 /**
  * Reusable full-screen video player. Plays either a local file ([localPath]) or a remote
@@ -156,7 +157,12 @@ internal fun VideoPlayerContent(
     val view = LocalView.current
     val scope = rememberCoroutineScope()
 
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    // Android ignores orientation requests on large screens, so full screen can't rely on rotation there
+    val isLargeScreen = configuration.smallestScreenWidthDp >= LARGE_SCREEN_MIN_WIDTH_DP
+    var isLargeScreenFullScreen by rememberSaveable { mutableStateOf(false) }
+    val isFullScreen = if (isLargeScreen) isLargeScreenFullScreen else isLandscape
 
     var isExiting by remember { mutableStateOf(false) }
 
@@ -211,8 +217,12 @@ internal fun VideoPlayerContent(
         }
     }
 
-    // Toggle the requested orientation; the layout reacts to the resulting configuration change
+    // On phones, toggle the requested orientation; the layout reacts to the resulting configuration change
     fun toggleFullScreen() {
+        if (isLargeScreen) {
+            isLargeScreenFullScreen = !isLargeScreenFullScreen
+            return
+        }
         lockedOrientation = if (isLandscape) {
             ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         } else {
@@ -224,9 +234,9 @@ internal fun VideoPlayerContent(
         context.findActivity()?.requestedOrientation = lockedOrientation
     }
 
-    DisposableEffect(isLandscape) {
+    DisposableEffect(isFullScreen) {
         val controller = context.findActivity()?.window?.let { WindowInsetsControllerCompat(it, view) }
-        if (isLandscape) {
+        if (isFullScreen) {
             controller?.hide(WindowInsetsCompat.Type.systemBars())
             controller?.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -252,7 +262,7 @@ internal fun VideoPlayerContent(
     }
 
     BackHandler {
-        if (isLandscape) {
+        if (isFullScreen) {
             toggleFullScreen()
         } else {
             stopAndNavigateBack()
@@ -262,7 +272,7 @@ internal fun VideoPlayerContent(
     WireScaffold(
         modifier = modifier,
         topBar = {
-            if (!isLandscape && !isExiting) {
+            if (!isFullScreen && !isExiting) {
                 WireCenterAlignedTopAppBar(
                     title = fileName ?: stringResource(R.string.media_player_title),
                     navigationIconType = NavigationIconType.Back(),
@@ -274,7 +284,7 @@ internal fun VideoPlayerContent(
 
         Box(
             modifier = Modifier
-                .padding(if (isLandscape) PaddingValues(0.dp) else innerPadding)
+                .padding(if (isFullScreen) PaddingValues(0.dp) else innerPadding)
                 .fillMaxSize()
                 .background(Color.Black)
                 .clickable(
@@ -485,10 +495,10 @@ internal fun VideoPlayerContent(
                             )
                             Icon(
                                 painter = painterResource(
-                                    if (isLandscape) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen
+                                    if (isFullScreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen
                                 ),
                                 contentDescription = stringResource(
-                                    if (isLandscape) {
+                                    if (isFullScreen) {
                                         R.string.media_player_exit_fullscreen
                                     } else {
                                         R.string.media_player_enter_fullscreen

@@ -145,6 +145,7 @@ import com.wire.android.ui.theme.WireTheme
 import com.wire.android.ui.theme.wireColorScheme
 import com.wire.android.ui.theme.wireTypography
 import com.wire.android.util.ui.PreviewMultipleThemes
+import com.wire.android.util.permission.rememberLocalNetworkPermissionFlow
 import com.wire.android.util.ui.PreviewMultipleThemesForLandscape
 import com.wire.android.util.ui.PreviewMultipleThemesForPortrait
 import com.wire.android.util.ui.PreviewMultipleThemesForSquare
@@ -183,6 +184,11 @@ fun OngoingCallScreen(
         }
     )
     val scaffoldState = rememberBottomSheetScaffoldState(bottomSheetState = sheetState)
+
+    val localNetworkPermissionFlow = rememberLocalNetworkPermissionFlow()
+    LaunchedEffect(Unit) {
+        localNetworkPermissionFlow.launch()
+    }
 
     LaunchedEffect(ongoingCallViewModel.state.flowState) {
         when (ongoingCallViewModel.state.flowState) {

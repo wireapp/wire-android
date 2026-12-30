@@ -958,6 +958,25 @@ class WireActivityViewModelTest {
     }
 
     @Test
+    fun `given current account backend, when observing it, then flag only non production backends as custom`() = runTest {
+        val cloudSession = AccountInfo.Valid(UserId("cloud", "domain"))
+        val selfHostedSession = AccountInfo.Valid(UserId("selfHosted", "domain"))
+        val currentSessionFlow = MutableStateFlow(cloudSession)
+        val (_, viewModel) = Arrangement()
+            .withCurrentSessionFlow(currentSessionFlow.map { CurrentSessionResult.Success(it) })
+            .withServerConfigForUser(cloudSession.userId, newServerConfig(1).copy(links = ServerConfig.PRODUCTION))
+            .withServerConfigForUser(selfHostedSession.userId, newServerConfig(2))
+            .arrange()
+        advanceUntilIdle()
+        viewModel.globalAppState.isCustomBackend shouldBeEqualTo false
+
+        currentSessionFlow.emit(selfHostedSession)
+        advanceUntilIdle()
+
+        viewModel.globalAppState.isCustomBackend shouldBeEqualTo true
+    }
+
+    @Test
     fun `given no current session, when resolving support url, then use default server website`() = runTest {
         val defaultServerConfig = newServerConfig(3).links
         Arrangement()

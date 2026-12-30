@@ -109,8 +109,8 @@ internal fun CommonExtension.configureAndroidKotlinTests() {
     )
 
     // This enables us to share some code between UI and Unit tests!
-    fun AndroidSourceSet.includeCommonTestSourceDir() = java {
-        srcDir("src/commonTest/kotlin")
+    fun AndroidSourceSet.includeCommonTestSourceDir() {
+        kotlin.srcDir("src/commonTest/kotlin")
     }
     sourceSets["test"].includeCommonTestSourceDir()
     sourceSets["androidTest"].includeCommonTestSourceDir()

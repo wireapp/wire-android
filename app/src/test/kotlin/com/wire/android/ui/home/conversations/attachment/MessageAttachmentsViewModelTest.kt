@@ -19,10 +19,12 @@ package com.wire.android.ui.home.conversations.attachment
 
 import android.net.Uri
 import com.wire.android.config.CoroutineTestExtension
+import com.wire.android.datastore.GlobalDataStore
 import com.wire.android.ui.home.conversations.ConversationNavArgs
 import com.wire.android.ui.home.conversations.MessageSharedState
 import com.wire.android.ui.home.conversations.model.AssetBundle
 import com.wire.android.ui.home.conversations.usecase.HandleUriAssetUseCase
+import com.wire.android.util.ImageQuality
 import com.wire.android.util.FileManager
 import com.wire.android.util.GetMediaMetadataUseCase
 import com.wire.kalium.cells.domain.CellUploadManager
@@ -36,11 +38,13 @@ import com.wire.kalium.logic.data.id.ConversationId
 import io.mockk.MockKAnnotations
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okio.Path.Companion.toPath
@@ -102,6 +106,88 @@ class MessageAttachmentsViewModelTest {
         viewModel.onFilesSelected(listOf(mockk()))
 
         verify(exactly = 0) { arrangement.fileManager.deleteCameraCapture(any()) }
+    }
+
+    @Test
+    fun givenPickedImage_whenFilesSelected_thenQualityDialogIsShownAndNothingIsImportedYet() = runTest {
+        val uri = mockk<Uri>()
+        val (arrangement, viewModel) = Arrangement()
+            .withHandleUriAssetSuccess("photo.jpg")
+            .withAddAttachmentSuccess()
+            .arrange()
+        every { arrangement.fileManager.isImage(uri) } returns true
+
+        viewModel.onFilesSelected(listOf(uri))
+
+        assertEquals(ImageQualityDialogState.Visible(listOf(uri)), viewModel.imageQualityDialogState)
+        coVerify(exactly = 0) { arrangement.handleUriAsset.invoke(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun givenAskingDisabled_whenImageSelected_thenNoDialogAndImportUsesSavedQuality() = runTest {
+        val uri = mockk<Uri>()
+        val (arrangement, viewModel) = Arrangement()
+            .withHandleUriAssetSuccess("photo.jpg")
+            .withAddAttachmentSuccess()
+            .arrange()
+        every { arrangement.fileManager.isImage(uri) } returns true
+        every { arrangement.globalDataStore.askImageQualityFlow() } returns flowOf(false)
+
+        viewModel.onFilesSelected(listOf(uri))
+        runCurrent()
+
+        assertEquals(ImageQualityDialogState.Hidden, viewModel.imageQualityDialogState)
+        coVerify(exactly = 1) { arrangement.handleUriAsset.invoke(any(), any(), any(), any(), any(), isNull()) }
+    }
+
+    @Test
+    fun givenQualityDialogShown_whenReducedChosen_thenImageIsImportedWithReducedQuality() = runTest {
+        val uri = mockk<Uri>()
+        val (arrangement, viewModel) = Arrangement()
+            .withHandleUriAssetSuccess("photo.jpg")
+            .withAddAttachmentSuccess()
+            .arrange()
+        every { arrangement.fileManager.isImage(uri) } returns true
+        viewModel.onFilesSelected(listOf(uri))
+
+        viewModel.onImageQualityChosen(ImageQuality.REDUCED)
+
+        assertEquals(ImageQualityDialogState.Hidden, viewModel.imageQualityDialogState)
+        coVerify(exactly = 1) { arrangement.handleUriAsset.invoke(uri, any(), any(), any(), any(), eq(ImageQuality.REDUCED)) }
+    }
+
+    @Test
+    fun givenCameraImageCaptured_whenQualityChosen_thenCaptureIsImportedWithQualityAndDeleted() = runTest {
+        val uri = mockk<Uri>()
+        val (arrangement, viewModel) = Arrangement()
+            .withHandleUriAssetSuccess("photo.jpg")
+            .withAddAttachmentSuccess()
+            .arrange()
+        every { arrangement.fileManager.isImage(uri) } returns true
+
+        viewModel.onCameraCaptured(uri)
+        assertEquals(ImageQualityDialogState.Visible(listOf(uri), isCameraCapture = true), viewModel.imageQualityDialogState)
+        verify(exactly = 0) { arrangement.fileManager.deleteCameraCapture(any()) }
+
+        viewModel.onImageQualityChosen(ImageQuality.ORIGINAL)
+
+        coVerify(exactly = 1) { arrangement.handleUriAsset.invoke(uri, any(), any(), any(), any(), eq(ImageQuality.ORIGINAL)) }
+        verify(exactly = 1) { arrangement.fileManager.deleteCameraCapture(uri) }
+    }
+
+    @Test
+    fun givenCameraImageCaptured_whenQualityDialogDismissed_thenCaptureIsDeleted() = runTest {
+        val uri = mockk<Uri>()
+        val (arrangement, viewModel) = Arrangement()
+            .withHandleUriAssetSuccess("photo.jpg")
+            .withAddAttachmentSuccess()
+            .arrange()
+        every { arrangement.fileManager.isImage(uri) } returns true
+        viewModel.onCameraCaptured(uri)
+
+        viewModel.onImageQualityDialogDismissed()
+
+        verify(exactly = 1) { arrangement.fileManager.deleteCameraCapture(uri) }
     }
 
     @Test
@@ -453,6 +539,9 @@ class MessageAttachmentsViewModelTest {
         lateinit var fileManager: FileManager
 
         @MockK
+        lateinit var globalDataStore: GlobalDataStore
+
+        @MockK
         lateinit var getMediaMetadata: GetMediaMetadataUseCase
 
         private val sharedState = MessageSharedState()
@@ -467,6 +556,8 @@ class MessageAttachmentsViewModelTest {
                 coEvery { observeAttachments(any()) } returns MutableSharedFlow()
                 coEvery { uploadManager.getUploadInfo(any()) } returns null
                 coEvery { getMediaMetadata(any(), any()) } returns null
+                every { fileManager.isImage(any()) } returns false
+                every { globalDataStore.askImageQualityFlow() } returns flowOf(true)
                 isInitialized = true
             }
         }
@@ -474,7 +565,7 @@ class MessageAttachmentsViewModelTest {
         fun withHandleUriAssetSuccess(vararg fileNames: String) = apply {
             initializeMocks()
             uriAssetQueue.addAll(fileNames)
-            coEvery { handleUriAsset.invoke(any(), any(), any(), any(), any()) } answers {
+            coEvery { handleUriAsset.invoke(any(), any(), any(), any(), any(), any()) } answers {
                 val name = uriAssetQueue.removeFirstOrNull() ?: "file.txt"
                 HandleUriAssetUseCase.Result.Success(
                     assetBundle = AssetBundle(
@@ -500,18 +591,18 @@ class MessageAttachmentsViewModelTest {
 
         fun withHandleUriAssetTooLarge(fileName: String) = apply {
             initializeMocks()
-            coEvery { handleUriAsset.invoke(any(), any(), any(), any(), any()) } returns
+            coEvery { handleUriAsset.invoke(any(), any(), any(), any(), any(), any()) } returns
                 HandleUriAssetUseCase.Result.Failure.AssetTooLarge(bundleNamed(fileName), maxLimitInMB = 25)
         }
 
         fun withHandleUriAssetCancelled() = apply {
             initializeMocks()
-            coEvery { handleUriAsset.invoke(any(), any(), any(), any(), any()) } throws CancellationException("cancelled")
+            coEvery { handleUriAsset.invoke(any(), any(), any(), any(), any(), any()) } throws CancellationException("cancelled")
         }
 
         fun withHandleUriAssetUnknownFailure() = apply {
             initializeMocks()
-            coEvery { handleUriAsset.invoke(any(), any(), any(), any(), any()) } returns
+            coEvery { handleUriAsset.invoke(any(), any(), any(), any(), any(), any()) } returns
                 HandleUriAssetUseCase.Result.Failure.Unknown
         }
 
@@ -531,6 +622,7 @@ class MessageAttachmentsViewModelTest {
                 retryUpload = retryUpload,
                 uploadManager = uploadManager,
                 fileManager = fileManager,
+                globalDataStore = globalDataStore,
                 sharedState = sharedState,
                 getMediaMetadata = getMediaMetadata,
             )

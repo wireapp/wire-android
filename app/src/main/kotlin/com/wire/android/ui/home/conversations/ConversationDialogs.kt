@@ -17,6 +17,8 @@ import com.wire.android.ui.common.dialogs.SureAboutMessagingInDegradedConversati
 import com.wire.android.ui.common.dialogs.VisitLinkDialog
 import com.wire.android.ui.common.visbility.VisibilityState
 import com.wire.android.ui.home.conversations.attachment.FailedAttachmentDialogState
+import com.wire.android.ui.home.conversations.attachment.ImageQualityDialogState
+import com.wire.android.util.ImageQuality
 import com.wire.android.ui.home.conversations.attachment.IncompatibleFileNameDialogState
 import com.wire.android.ui.home.conversations.delete.DeleteMessageDialog
 import com.wire.android.ui.home.conversations.delete.DeleteMessageDialogState
@@ -33,6 +35,7 @@ internal data class ConversationDialogsState(
     val sureAboutMessaging: SureAboutMessagingDialogState,
     val failedAttachment: FailedAttachmentDialogState,
     val incompatibleFileName: IncompatibleFileNameDialogState,
+    val imageQuality: ImageQualityDialogState,
 )
 
 @Suppress("LongParameterList")
@@ -54,6 +57,8 @@ internal class ConversationDialogActions(
     val dismissFailedAttachment: () -> Unit,
     val replaceFileNameAutomatically: () -> Unit,
     val dismissIncompatibleFileName: () -> Unit,
+    val chooseImageQuality: (ImageQuality) -> Unit,
+    val dismissImageQuality: () -> Unit,
 )
 
 @Composable
@@ -100,6 +105,14 @@ internal fun ConversationDialogs(
         onRemoveAttachment = actions.removeAttachment,
         onDismiss = actions.dismissFailedAttachment,
     )
+
+    if (state.imageQuality is ImageQualityDialogState.Visible) {
+        ImageQualityDialog(
+            onOriginal = { actions.chooseImageQuality(ImageQuality.ORIGINAL) },
+            onReduced = { actions.chooseImageQuality(ImageQuality.REDUCED) },
+            onDismiss = actions.dismissImageQuality,
+        )
+    }
 
     if (state.incompatibleFileName is IncompatibleFileNameDialogState.Visible) {
         IncompatibleFileNameDialog(

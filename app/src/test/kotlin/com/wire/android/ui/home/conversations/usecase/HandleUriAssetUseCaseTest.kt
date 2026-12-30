@@ -21,9 +21,11 @@ import android.app.Application
 import android.net.Uri
 import androidx.core.net.toUri
 import com.wire.android.config.TestDispatcherProvider
+import com.wire.android.datastore.GlobalDataStore
 import com.wire.android.framework.FakeKaliumFileSystem
 import com.wire.android.ui.home.conversations.model.AssetBundle
 import com.wire.android.util.FileManager
+import com.wire.android.util.ImageQuality
 import com.wire.kalium.logic.data.asset.AttachmentType
 import com.wire.kalium.logic.feature.asset.GetAssetSizeLimitUseCase
 import com.wire.kalium.logic.feature.asset.GetAssetSizeLimitUseCase.AssetSizeLimits.ASSET_SIZE_DEFAULT_LIMIT_BYTES
@@ -33,6 +35,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okio.Path
@@ -66,7 +69,7 @@ class HandleUriAssetUseCaseTest {
             // Then
             assert(result is HandleUriAssetUseCase.Result.Failure.Unknown)
             coVerify(exactly = 0) {
-                arrangement.fileManager.getAssetBundleFromUri(any(), any(), any(), any(), any())
+                arrangement.fileManager.getAssetBundleFromUri(any(), any(), any(), any(), any(), any())
             }
         }
 
@@ -256,6 +259,9 @@ class HandleUriAssetUseCaseTest {
         @MockK
         lateinit var fileManager: FileManager
 
+        @MockK
+        lateinit var globalDataStore: GlobalDataStore
+
         private val fakeKaliumFileSystem = FakeKaliumFileSystem()
         val fileSystem: KaliumFileSystem get() = fakeKaliumFileSystem
         var copiedPath: Path? = null
@@ -263,14 +269,19 @@ class HandleUriAssetUseCaseTest {
 
         init {
             MockKAnnotations.init(this, relaxUnitFun = true)
+            every { globalDataStore.sendImagesInOriginalQualityFlow() } returns flowOf(false)
+        }
+
+        fun withOriginalQualityPreference(enabled: Boolean) = apply {
+            every { globalDataStore.sendImagesInOriginalQualityFlow() } returns flowOf(enabled)
         }
 
         fun withGetAssetBundleFromUri(assetBundle: AssetBundle?) = apply {
-            coEvery { fileManager.getAssetBundleFromUri(any(), any(), any(), any(), any()) } returns assetBundle
+            coEvery { fileManager.getAssetBundleFromUri(any(), any(), any(), any(), any(), any()) } returns assetBundle
         }
 
         fun withCopiedAsset(size: Long) = apply {
-            coEvery { fileManager.getAssetBundleFromUri(any(), any(), any(), any(), any()) } coAnswers {
+            coEvery { fileManager.getAssetBundleFromUri(any(), any(), any(), any(), any(), any()) } coAnswers {
                 val destination = secondArg<Path>()
                 fakeKaliumFileSystem.sink(destination, false).buffer().use { it.writeUtf8("content") }
                 copiedPath = destination
@@ -279,7 +290,7 @@ class HandleUriAssetUseCaseTest {
         }
 
         fun withPartialCopyAndNullBundle() = apply {
-            coEvery { fileManager.getAssetBundleFromUri(any(), any(), any(), any(), any()) } coAnswers {
+            coEvery { fileManager.getAssetBundleFromUri(any(), any(), any(), any(), any(), any()) } coAnswers {
                 val destination = secondArg<Path>()
                 fakeKaliumFileSystem.sink(destination, false).buffer().use { it.writeUtf8("partial") }
                 copiedPath = destination
@@ -312,6 +323,7 @@ class HandleUriAssetUseCaseTest {
             fileManager,
             fakeKaliumFileSystem,
             TestDispatcherProvider(),
+            globalDataStore,
         )
     }
 

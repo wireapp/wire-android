@@ -18,6 +18,7 @@
 package com.wire.android.ui.home.drawer
 
 import com.wire.android.config.CoroutineTestExtension
+import com.wire.android.datastore.GlobalDataStore
 import com.wire.android.framework.TestUser
 import com.wire.android.navigation.HomeDestination
 import com.wire.kalium.logic.data.user.type.UserType
@@ -29,6 +30,7 @@ import com.wire.kalium.logic.feature.user.ObserveIsMeetingsEnabledUseCase
 import com.wire.kalium.logic.feature.user.ObserveSelfUserUseCase
 import io.mockk.MockKAnnotations
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -200,6 +202,9 @@ class HomeDrawerViewModelTest {
         lateinit var observeIsWireMeetingsEnabled: ObserveIsMeetingsEnabledUseCase
 
         @MockK
+        lateinit var globalDataStore: GlobalDataStore
+
+        @MockK
         lateinit var getTeamUrlUseCase: GetTeamUrlUseCase
 
         val unreadArchivedConversationsCountChannel = Channel<Long>(capacity = Channel.UNLIMITED)
@@ -209,6 +214,7 @@ class HomeDrawerViewModelTest {
             coEvery { observeArchivedUnreadConversationsCount() } returns unreadArchivedConversationsCountChannel.consumeAsFlow()
             coEvery { isWireCellsEnabled() } returns false
             coEvery { observeIsWireMeetingsEnabled() } returns flowOf(false)
+            every { globalDataStore.isImageQualityHintSeenFlow() } returns flowOf(true)
             withSelfUserType()
             coEvery { getTeamUrlUseCase() } returns TEAM_URL
         }
@@ -231,6 +237,7 @@ class HomeDrawerViewModelTest {
             getTeamUrl = getTeamUrlUseCase,
             isWireCellsEnabled = isWireCellsEnabled,
             observeIsWireMeetingsEnabled = observeIsWireMeetingsEnabled,
+            globalDataStore = globalDataStore,
         )
 
         companion object {

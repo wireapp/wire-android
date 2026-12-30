@@ -213,6 +213,7 @@ private fun HomeTopBarHeader(
                     conversationsFilterBottomSheetState.show(Unit)
                 },
                 nextFocusRequester = searchFocusRequester,
+                shouldShowMenuIndicator = homeState.shouldShowImageQualityHint,
             )
         }
     }

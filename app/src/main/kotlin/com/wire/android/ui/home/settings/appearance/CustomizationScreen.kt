@@ -71,6 +71,8 @@ fun CustomizationScreen(
         onThemeOptionChanged = viewModel::selectThemeOption,
         onBackPressed = onBackPressed,
         onEnterToSendClicked = viewModel::selectPressEnterToSendOption,
+        onSendImagesInOriginalQualityClicked = viewModel::selectSendImagesInOriginalQuality,
+        onAskImageQualityClicked = viewModel::selectAskImageQuality,
     )
 }
 
@@ -80,6 +82,8 @@ fun CustomizationScreenContent(
     onThemeOptionChanged: (ThemeOption) -> Unit,
     onBackPressed: () -> Unit,
     onEnterToSendClicked: (Boolean) -> Unit,
+    onSendImagesInOriginalQualityClicked: (Boolean) -> Unit,
+    onAskImageQualityClicked: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     lazyListState: LazyListState = rememberLazyListState()
 ) {
@@ -112,6 +116,10 @@ fun CustomizationScreenContent(
                 CustomizationOptionsContent(
                     enterToSendState = state.pressEnterToSentState,
                     enterToSendClicked = onEnterToSendClicked,
+                    sendImagesInOriginalQuality = state.sendImagesInOriginalQuality,
+                    sendImagesInOriginalQualityClicked = onSendImagesInOriginalQualityClicked,
+                    askImageQuality = state.askImageQuality,
+                    askImageQualityClicked = onAskImageQualityClicked,
                 )
             }
         }
@@ -122,6 +130,10 @@ fun CustomizationScreenContent(
 fun CustomizationOptionsContent(
     enterToSendState: Boolean,
     enterToSendClicked: (Boolean) -> Unit,
+    sendImagesInOriginalQuality: Boolean,
+    sendImagesInOriginalQualityClicked: (Boolean) -> Unit,
+    askImageQuality: Boolean,
+    askImageQualityClicked: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -134,6 +146,21 @@ fun CustomizationOptionsContent(
             switchState = SwitchState.Enabled(value = enterToSendState, onCheckedChange = enterToSendClicked),
             arrowType = ArrowType.NONE,
             subtitle = stringResource(id = R.string.press_enter_to_send_text)
+        )
+        GroupConversationOptionsItem(
+            title = stringResource(R.string.send_images_in_original_quality_title),
+            switchState = SwitchState.Enabled(
+                value = sendImagesInOriginalQuality,
+                onCheckedChange = sendImagesInOriginalQualityClicked
+            ),
+            arrowType = ArrowType.NONE,
+            subtitle = stringResource(id = R.string.send_images_in_original_quality_text)
+        )
+        GroupConversationOptionsItem(
+            title = stringResource(R.string.ask_image_quality_title),
+            switchState = SwitchState.Enabled(value = askImageQuality, onCheckedChange = askImageQualityClicked),
+            arrowType = ArrowType.NONE,
+            subtitle = stringResource(id = R.string.ask_image_quality_text)
         )
     }
 }
@@ -209,6 +236,8 @@ fun ThemeOptionItem(
 fun PreviewSettingsScreen() {
     CustomizationScreenContent(
         CustomizationState(),
+        {},
+        {},
         {},
         {},
         {},

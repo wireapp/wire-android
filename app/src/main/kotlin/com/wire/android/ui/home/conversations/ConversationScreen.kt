@@ -592,6 +592,7 @@ internal fun ConversationScreenRouteContent(
             sureAboutMessaging = sendMessageViewModel.sureAboutMessagingDialogState,
             failedAttachment = messageAttachmentsViewModel.failedAttachmentDialogState,
             incompatibleFileName = messageAttachmentsViewModel.incompatibleFileNameDialogState,
+            imageQuality = messageAttachmentsViewModel.imageQualityDialogState,
         ),
         actions = ConversationDialogActions(
             deleteMessage = conversationMessagesViewModel::deleteMessage,
@@ -618,6 +619,8 @@ internal fun ConversationScreenRouteContent(
             dismissFailedAttachment = messageAttachmentsViewModel::onFailedAttachmentDialogDismissed,
             replaceFileNameAutomatically = messageAttachmentsViewModel::onReplaceFileNameAutomatically,
             dismissIncompatibleFileName = messageAttachmentsViewModel::onDismissIncompatibleFileNameDialog,
+            chooseImageQuality = messageAttachmentsViewModel::onImageQualityChosen,
+            dismissImageQuality = messageAttachmentsViewModel::onImageQualityDialogDismissed,
         ),
     )
 }

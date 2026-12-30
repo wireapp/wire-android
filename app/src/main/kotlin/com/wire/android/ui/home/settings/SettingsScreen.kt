@@ -134,6 +134,7 @@ fun SettingsScreenContent(
 
             sectionWithElements(
                 header = UIText.StringResource(R.string.app_settings_screen_title),
+                showIndicator = { it is SettingsItem.Customization && settingsState.shouldShowCustomizationHint },
                 items = buildList {
                     add(SettingsItem.Customization)
                     if (AppSettings) {
@@ -193,6 +194,7 @@ private fun LazyListScope.sectionWithElements(
     header: UIText,
     items: List<SettingsItem>,
     trailingText: ((SettingsItem) -> String?)? = null,
+    showIndicator: (SettingsItem) -> Boolean = { false },
     onItemClicked: (SettingsItem) -> Unit
 ) {
     sectionWithElements(
@@ -209,6 +211,7 @@ private fun LazyListScope.sectionWithElements(
             },
             trailingIcon = if (settingsItem.isClickable) commonR.drawable.ic_arrow_right else null,
             trailingText = trailingText?.invoke(settingsItem),
+            showIndicator = showIndicator(settingsItem),
         )
     }
 }

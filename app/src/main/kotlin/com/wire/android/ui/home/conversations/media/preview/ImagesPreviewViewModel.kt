@@ -23,13 +23,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.wire.android.datastore.GlobalDataStore
 import com.wire.android.ui.home.conversations.usecase.HandleUriAssetUseCase
 import com.wire.android.ui.sharing.ImportedMediaAsset
+import com.wire.android.util.ImageQuality
 import com.wire.android.util.dispatchers.DispatcherProvider
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.wire.android.di.metro.WireAssistedViewModelBinding
@@ -39,7 +42,8 @@ import com.wire.android.ui.home.conversations.ConversationCoreManualViewModelFac
 class ImagesPreviewViewModel @AssistedInject constructor(
     @Assisted private val navigationArgs: ImagesPreviewNavArgs,
     private val handleUriAsset: HandleUriAssetUseCase,
-    private val dispatchers: DispatcherProvider
+    private val dispatchers: DispatcherProvider,
+    private val globalDataStore: GlobalDataStore,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -55,8 +59,15 @@ class ImagesPreviewViewModel @AssistedInject constructor(
     )
         private set
 
+    // Original uris by asset key, needed to import the images again when the quality changes.
+    private val sourceUris = mutableMapOf<String, Uri>()
+
     init {
-        handleAssets()
+        viewModelScope.launch {
+            val quality = if (globalDataStore.sendImagesInOriginalQualityFlow().first()) ImageQuality.ORIGINAL else ImageQuality.REDUCED
+            viewState = viewState.copy(imageQuality = quality, isQualitySelectorEnabled = globalDataStore.askImageQualityFlow().first())
+            importAssets(navigationArgs.assetUriList, quality)
+        }
     }
 
     fun onSelected(index: Int) {
@@ -67,19 +78,39 @@ class ImagesPreviewViewModel @AssistedInject constructor(
         viewState = viewState.copy(assetBundleList = viewState.assetBundleList.removeAt(index))
     }
 
-    private fun handleAssets() {
-        viewState = viewState.copy(isLoading = true)
-        viewModelScope.launch {
-            val assets = navigationArgs.assetUriList.map { handleImportedAsset(it) }
-            viewState = viewState.copy(
-                assetBundleList = assets.filterNotNull().toPersistentList(),
-                isLoading = false
-            )
-        }
+    fun onImageQualityChanged(quality: ImageQuality) {
+        if (quality == viewState.imageQuality || viewState.isLoading || viewState.isChangingQuality) return
+        viewState = viewState.copy(imageQuality = quality, isChangingQuality = true)
+        val uris = viewState.assetBundleList.mapNotNull { sourceUris[it.assetBundle.key] }
+        viewModelScope.launch { reimportAssets(uris, quality) }
     }
 
-    private suspend fun handleImportedAsset(uri: Uri): ImportedMediaAsset? = withContext(dispatchers.io()) {
-        when (val result = handleUriAsset.invoke(uri, saveToDeviceIfInvalid = false)) {
+    // Keeps the current images and selected page on screen while re-importing, to avoid flickering.
+    private suspend fun reimportAssets(uris: List<Uri>, quality: ImageQuality) {
+        val imported = uris.map { uri -> uri to handleImportedAsset(uri, quality) }
+        sourceUris.clear()
+        imported.forEach { (uri, asset) -> asset?.let { sourceUris[it.assetBundle.key] = uri } }
+        val assets = imported.mapNotNull { it.second }.toPersistentList()
+        viewState = viewState.copy(
+            assetBundleList = assets,
+            selectedIndex = viewState.selectedIndex.coerceIn(0, (assets.size - 1).coerceAtLeast(0)),
+            isChangingQuality = false
+        )
+    }
+
+    private suspend fun importAssets(uris: List<Uri>, quality: ImageQuality) {
+        viewState = viewState.copy(isLoading = true)
+        sourceUris.clear()
+        val assets = uris.map { uri -> handleImportedAsset(uri, quality)?.also { sourceUris[it.assetBundle.key] = uri } }
+        viewState = viewState.copy(
+            assetBundleList = assets.filterNotNull().toPersistentList(),
+            selectedIndex = 0,
+            isLoading = false
+        )
+    }
+
+    private suspend fun handleImportedAsset(uri: Uri, quality: ImageQuality): ImportedMediaAsset? = withContext(dispatchers.io()) {
+        when (val result = handleUriAsset.invoke(uri, saveToDeviceIfInvalid = false, imageQuality = quality)) {
             is HandleUriAssetUseCase.Result.Failure.AssetTooLarge -> ImportedMediaAsset(result.assetBundle, result.maxLimitInMB)
 
             HandleUriAssetUseCase.Result.Failure.Unknown -> null

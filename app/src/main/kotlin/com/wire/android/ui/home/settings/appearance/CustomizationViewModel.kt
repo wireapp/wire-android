@@ -33,6 +33,21 @@ class CustomizationViewModel @Inject constructor(
     init {
         observeThemeState()
         observePressEnterToSendState()
+        observeSendImagesInOriginalQuality()
+        observeAskImageQuality()
+        viewModelScope.launch { globalDataStore.setImageQualityHintSeen() }
+    }
+
+    private fun observeAskImageQuality() {
+        viewModelScope.launch {
+            globalDataStore.askImageQualityFlow().collect { state = state.copy(askImageQuality = it) }
+        }
+    }
+
+    private fun observeSendImagesInOriginalQuality() {
+        viewModelScope.launch {
+            globalDataStore.sendImagesInOriginalQualityFlow().collect { state = state.copy(sendImagesInOriginalQuality = it) }
+        }
     }
     private fun observePressEnterToSendState() {
         viewModelScope.launch {
@@ -49,6 +64,18 @@ class CustomizationViewModel @Inject constructor(
             globalDataStore.setEnterToSend(option)
         }
     }
+    fun selectSendImagesInOriginalQuality(enabled: Boolean) {
+        viewModelScope.launch {
+            globalDataStore.setSendImagesInOriginalQuality(enabled)
+        }
+    }
+
+    fun selectAskImageQuality(enabled: Boolean) {
+        viewModelScope.launch {
+            globalDataStore.setAskImageQuality(enabled)
+        }
+    }
+
     fun selectThemeOption(option: ThemeOption) {
         viewModelScope.launch {
             globalDataStore.setThemeOption(option)

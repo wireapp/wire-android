@@ -57,12 +57,14 @@ fun HomeTopBar(
     onOpenConversationFilter: () -> Unit,
     modifier: Modifier = Modifier,
     nextFocusRequester: FocusRequester? = null,
+    shouldShowMenuIndicator: Boolean = false,
 ) {
     WireCenterAlignedTopAppBar(
         title = title,
         modifier = modifier,
         onNavigationPressed = onHamburgerMenuClick,
         navigationIconType = NavigationIconType.Menu,
+        showNavigationIndicator = shouldShowMenuIndicator,
         actions = {
             navigationItem.filterAction?.let { filter ->
                 WireTertiaryIconButton(

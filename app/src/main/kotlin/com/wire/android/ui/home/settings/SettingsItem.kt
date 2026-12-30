@@ -27,12 +27,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.wire.android.R
 import com.wire.android.model.Clickable
 import com.wire.android.ui.common.R as commonR
+import com.wire.android.ui.common.NewFeatureDot
 import com.wire.android.ui.common.clickable
 import com.wire.android.ui.common.dimensions
 import com.wire.android.ui.common.rowitem.RowItemTemplate
@@ -51,6 +53,7 @@ fun SettingsItem(
     wrapTitleContentWidth: Boolean = true,
     @DrawableRes trailingIcon: Int? = null,
     trailingText: String? = null,
+    showIndicator: Boolean = false,
     switchState: SwitchState = SwitchState.None,
     onRowPressed: Clickable = Clickable(false),
     onIconPressed: Clickable? = null
@@ -81,6 +84,13 @@ fun SettingsItem(
                 horizontalArrangement = Arrangement.End,
             ) {
                 SettingsOptionSwitch(switchState = switchState)
+                if (showIndicator) {
+                    NewFeatureDot(
+                        modifier = Modifier
+                            .align(Alignment.CenterVertically)
+                            .padding(end = dimensions().spacing8x)
+                    )
+                }
                 if (trailingText != null) {
                     Row(
                         Modifier

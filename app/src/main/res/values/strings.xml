@@ -1946,6 +1946,16 @@ In group conversations, the group admin can overwrite this setting.</string>
     <string name="press_enter_to_send_title">Press Enter to send</string>
     <string name="press_enter_to_send_text">When this is on, you can send messages with the Enter key on your keyboard.</string>
     <string name="customization_options_header_title">Options</string>
+    <string name="send_images_in_original_quality_title">Send images in original quality</string>
+    <string name="send_images_in_original_quality_text">When this is on, images are sent without being scaled down. Files are bigger and take longer to send.</string>
+    <string name="ask_image_quality_title">Ask for image quality</string>
+    <string name="ask_image_quality_text">Choose Original or Reduced quality each time you send images in a Drive conversation.</string>
+    <string name="image_quality_dialog_title">Image quality</string>
+    <string name="image_quality_dialog_text">Choose how the selected images should be uploaded. You can change this later in Settings > Customization.</string>
+    <string name="image_quality_dialog_original">Original</string>
+    <string name="image_quality_dialog_reduced">Reduced</string>
+    <string name="image_quality_original_label">Original quality</string>
+    <string name="image_quality_reduced_label">Reduced quality</string>
 
     <!-- enterprise configurations -->
     <string name="restriction_server_urls_title">Server endpoints configuration</string>

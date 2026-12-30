@@ -64,6 +64,8 @@ class AppearanceViewModelTest {
             MockKAnnotations.init(this, relaxUnitFun = true)
             coEvery { globalDataStore.setThemeOption(any()) } returns Unit
             every { globalDataStore.selectedThemeOptionFlow() } returns flowOf(ThemeOption.DARK)
+            every { globalDataStore.sendImagesInOriginalQualityFlow() } returns flowOf(false)
+            every { globalDataStore.askImageQualityFlow() } returns flowOf(false)
         }
 
         fun withEnterToSend(result: Flow<Boolean>) = apply {

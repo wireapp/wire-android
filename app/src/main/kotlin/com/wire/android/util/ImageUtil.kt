@@ -78,7 +78,7 @@ object ImageUtil {
     /**
      * Resamples, downscales and normalizes rotation of an image based on its intended [ImageSizeClass] use.
      * Also takes care of removing metadata before resampling if needed.
-     * Works on JPEGS Only.
+     * Works with any image format Android can decode; the result is a PNG if the image has transparency, otherwise a JPEG.
      *
      * @param byteArray the ByteArray representing the image
      * @param sizeClass the indented size class use case

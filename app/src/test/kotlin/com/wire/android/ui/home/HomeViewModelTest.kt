@@ -19,6 +19,7 @@ package com.wire.android.ui.home
 
 import app.cash.turbine.test
 import com.wire.android.config.CoroutineTestExtension
+import com.wire.android.datastore.GlobalDataStore
 import com.wire.android.datastore.UserDataStore
 import com.wire.android.datastore.UserDataStoreProvider
 import com.wire.android.framework.TestUser
@@ -201,6 +202,9 @@ class HomeViewModelTest {
         @MockK
         lateinit var canMigrateFromPersonalToTeam: CanMigrateFromPersonalToTeamUseCase
 
+        @MockK
+        lateinit var globalDataStore: GlobalDataStore
+
         private val viewModel by lazy {
             HomeViewModel(
                 userDataStoreProvider = userDataStoreProvider,
@@ -209,6 +213,7 @@ class HomeViewModelTest {
                 needsToRegisterClient = needsToRegisterClient,
                 observeLegalHoldStatusForSelfUser = observeLegalHoldStatusForSelfUser,
                 canMigrateFromPersonalToTeam = canMigrateFromPersonalToTeam,
+                globalDataStore = globalDataStore,
             )
         }
 
@@ -218,6 +223,7 @@ class HomeViewModelTest {
             withCanMigrateFromPersonalToTeamReturning(true)
             withLegalHoldStatus(flowOf(LegalHoldStateForSelfUser.Disabled))
             every { userDataStoreProvider.getOrCreate(currentAccount) } returns dataStore
+            every { globalDataStore.isImageQualityHintSeenFlow() } returns flowOf(true)
         }
 
         fun withSelfUser(result: Flow<SelfUser>) = apply {

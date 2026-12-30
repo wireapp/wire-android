@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.wire.android.datastore.GlobalDataStore
 import com.wire.android.navigation.HomeDestination
 import com.wire.android.util.EMPTY
 import com.wire.kalium.logic.data.user.type.isTeamAdmin
@@ -45,6 +46,7 @@ class HomeDrawerViewModel @Inject constructor(
     private val getTeamUrl: GetTeamUrlUseCase,
     private val isWireCellsEnabled: IsWireCellsEnabledUseCase,
     private val observeIsWireMeetingsEnabled: ObserveIsMeetingsEnabledUseCase,
+    private val globalDataStore: GlobalDataStore,
 ) : ViewModel() {
     var drawerState by mutableStateOf(HomeDrawerState())
         private set
@@ -70,7 +72,8 @@ class HomeDrawerViewModel @Inject constructor(
                 observeIsWireMeetingsEnabled(),
                 observeArchivedUnreadConversationsCount.value.invoke(),
                 observeTeamManagementUrlForUser(),
-            ) { wireCellsEnabled, wireMeetingsEnabled, unreadArchiveConversationsCount, teamManagementUrl ->
+                globalDataStore.isImageQualityHintSeenFlow(),
+            ) { wireCellsEnabled, wireMeetingsEnabled, unreadArchiveConversationsCount, teamManagementUrl, isHintSeen ->
                 val items = buildList {
                     add(DrawerUiItem.RegularItem(destination = HomeDestination.Conversations))
                     if (wireCellsEnabled) {
@@ -85,7 +88,7 @@ class HomeDrawerViewModel @Inject constructor(
                     )
                 } to buildList {
                     add(DrawerUiItem.RegularItem(destination = HomeDestination.WhatsNew))
-                    add(DrawerUiItem.RegularItem(destination = HomeDestination.Settings))
+                    add(DrawerUiItem.RegularItem(destination = HomeDestination.Settings, showIndicator = !isHintSeen))
                     if (teamManagementUrl.isNotBlank()) {
                         add(
                             DrawerUiItem.DynamicExternalNavigationItem(
@@ -109,7 +112,7 @@ class HomeDrawerViewModel @Inject constructor(
  * Regular, with counter or with external navigation.
  */
 sealed class DrawerUiItem(open val destination: HomeDestination) {
-    data class RegularItem(override val destination: HomeDestination) : DrawerUiItem(destination)
+    data class RegularItem(override val destination: HomeDestination, val showIndicator: Boolean = false) : DrawerUiItem(destination)
     data class UnreadCounterItem(override val destination: HomeDestination, val unreadCount: Long) : DrawerUiItem(destination)
     data class DynamicExternalNavigationItem(override val destination: HomeDestination, val url: String) : DrawerUiItem(destination)
 }

@@ -93,6 +93,7 @@ import com.wire.android.util.SwitchAccountObserver
 import com.wire.android.util.SyncStateObserver
 import com.wire.android.util.debug.FeatureVisibilityFlags
 import com.wire.android.util.debug.LocalFeatureVisibilityFlags
+import com.wire.android.util.permission.rememberLocalNetworkPermissionFlow
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.navigation.WireBackStackMode
 import com.wire.navigation.WireRoute
@@ -600,6 +601,7 @@ private fun WireActivityNavigation3MainContent(
                 onShake = { dependencies.onShake(runtime) },
             )
             HandleWireActivityScreenshotCensoring(dependencies)
+            HandleWireActivityLocalNetworkPermission(viewModel.globalAppState.isCustomBackend)
             WireActivityDialogs(
                 viewModel = viewModel,
                 activityViewModels = activityViewModels,
@@ -614,6 +616,19 @@ private fun WireActivityNavigation3MainContent(
                     viewModel.globalAppState.currentUserId?.toWireSessionId()
                 },
             )
+        }
+    }
+}
+
+// Covers users already logged in to a self-hosted backend, who never see the custom server dialog again
+@Composable
+private fun HandleWireActivityLocalNetworkPermission(isCustomBackend: Boolean) {
+    val permissionFlow = rememberLocalNetworkPermissionFlow()
+    var requested by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(isCustomBackend) {
+        if (isCustomBackend && !requested) {
+            requested = true
+            permissionFlow.launch()
         }
     }
 }

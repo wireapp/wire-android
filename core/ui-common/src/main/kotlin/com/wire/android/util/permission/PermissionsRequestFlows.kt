@@ -20,6 +20,8 @@ package com.wire.android.util.permission
 import android.Manifest
 import android.os.Build
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.collections.immutable.persistentSetOf
 
 @Composable
@@ -33,6 +35,24 @@ fun rememberCameraPermissionFlow(
     onAnyPermissionDenied = onPermissionDenied,
     onAnyPermissionPermanentlyDenied = onPermissionPermanentlyDenied,
 )
+
+/**
+ * Optional permission needed since Android 17 to reach on-premises backends and call peers on the local network.
+ * [onResult] is executed whether or not it's granted, so the caller's action is never blocked.
+ */
+@Composable
+fun rememberLocalNetworkPermissionFlow(onResult: () -> Unit = {}): RequestLauncher {
+    val currentOnResult by rememberUpdatedState(onResult)
+    return rememberCheckPermissionsRequestFlow<Unit>(
+        permissions = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN -> persistentSetOf(Manifest.permission.ACCESS_LOCAL_NETWORK)
+            else -> persistentSetOf()
+        },
+        onAllPermissionsGranted = { currentOnResult() },
+        onAnyPermissionDenied = { currentOnResult() },
+        onAnyPermissionPermanentlyDenied = { currentOnResult() },
+    )
+}
 
 @Composable
 fun rememberRecordAudioPermissionFlow(

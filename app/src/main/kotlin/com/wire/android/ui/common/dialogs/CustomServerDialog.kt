@@ -46,6 +46,7 @@ import com.wire.android.ui.common.wireDialogPropertiesBuilder
 import com.wire.android.ui.theme.WireTheme
 import com.wire.android.ui.theme.wireTypography
 import com.wire.android.util.deeplink.LoginType
+import com.wire.android.util.permission.rememberLocalNetworkPermissionFlow
 import com.wire.android.util.ui.PreviewMultipleThemes
 import com.wire.kalium.logic.configuration.server.ServerConfig
 
@@ -56,6 +57,7 @@ internal fun CustomServerDetailsDialog(
     onConfirm: () -> Unit
 ) {
     var showDetails by remember { mutableStateOf(false) }
+    val localNetworkPermissionFlow = rememberLocalNetworkPermissionFlow(onResult = onConfirm)
     WireDialog(
         title = stringResource(R.string.custom_backend_dialog_title),
         text = stringResource(R.string.custom_backend_dialog_body),
@@ -71,7 +73,7 @@ internal fun CustomServerDetailsDialog(
             state = WireButtonState.Default
         ),
         optionButton1Properties = WireDialogButtonProperties(
-            onClick = onConfirm,
+            onClick = localNetworkPermissionFlow::launch,
             text = stringResource(id = R.string.label_proceed),
             type = WireDialogButtonType.Primary,
             state =

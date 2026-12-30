@@ -166,7 +166,8 @@ abstract class CallActivity : BaseActivity() {
                         "$TAG unavailable call session, closing call activity",
                         sessionGraphResult.exceptionOrNull(),
                     )
-                    finish()
+                    // Recents would keep the old call intent and open the account again.
+                    finishAndRemoveTask()
                 }
             } else {
                 val sessionOwner = rememberWireSharedViewModelStoreOwner(

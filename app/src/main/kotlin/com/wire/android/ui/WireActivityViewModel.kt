@@ -85,13 +85,13 @@ import com.wire.kalium.logic.feature.debug.SynchronizeExternalDataResult
 import com.wire.kalium.logic.feature.server.GetServerConfigResult
 import com.wire.kalium.logic.feature.server.GetServerConfigUseCase
 import com.wire.kalium.logic.feature.server.IsCrossBackendLoginBlockedUseCase
+import com.wire.kalium.logic.feature.server.ServerConfigForAccountUseCase
 import com.wire.kalium.logic.feature.session.CurrentSessionFlowUseCase
 import com.wire.kalium.logic.feature.session.CurrentSessionResult
 import com.wire.kalium.logic.feature.session.DoesValidSessionExistResult
 import com.wire.kalium.logic.feature.session.DoesValidSessionExistUseCase
 import com.wire.kalium.logic.feature.session.GetAllSessionsResult
 import com.wire.kalium.logic.feature.session.ObserveSessionsUseCase
-import com.wire.kalium.logic.feature.user.SelfServerConfigUseCase
 import com.wire.kalium.logic.feature.user.screenshotCensoring.ObserveScreenshotCensoringConfigResult
 import com.wire.kalium.logic.feature.user.webSocketStatus.ObservePersistentWebSocketConnectionStatusUseCase
 import com.wire.navigation.WireNavEntryId
@@ -126,6 +126,7 @@ class WireActivityViewModel @Inject constructor(
     private val currentSessionFlow: Lazy<CurrentSessionFlowUseCase>,
     private val doesValidSessionExist: Lazy<DoesValidSessionExistUseCase>,
     private val getServerConfigUseCase: Lazy<GetServerConfigUseCase>,
+    private val serverConfigForAccount: Lazy<ServerConfigForAccountUseCase>,
     private val deepLinkProcessor: Lazy<DeepLinkProcessor>,
     private val observeSessions: Lazy<ObserveSessionsUseCase>,
     private val accountSwitch: Lazy<AccountSwitchUseCase>,
@@ -231,14 +232,7 @@ class WireActivityViewModel @Inject constructor(
     private fun observeBackendWebsiteUrl() {
         viewModelScope.launch(dispatchers.io()) {
             observeCurrentValidUserId.collectLatest { userId ->
-                val serverLinks = userId?.let {
-                    runCatching {
-                        when (val result = coreLogic.value.getSessionScope(it).users.serverLinks()) {
-                            is SelfServerConfigUseCase.Result.Success -> result.serverLinks.links
-                            is SelfServerConfigUseCase.Result.Failure -> null
-                        }
-                    }.getOrNull()
-                }
+                val serverLinks = userId?.let { serverLinksFor(it) }
                 serverLinks?.let(BackendSupportConfig::setCurrentBackend)
                 val websiteUrl = serverLinks?.website
                     ?: managedConfigurationsManager.currentServerConfig?.website
@@ -408,12 +402,7 @@ class WireActivityViewModel @Inject constructor(
     }
 
     private suspend fun recoverFromRemovedClient(userId: UserId) {
-        val serverLinks = runCatching {
-            when (val result = coreLogic.value.getSessionScope(userId).users.serverLinks()) {
-                is SelfServerConfigUseCase.Result.Success -> result.serverLinks.links
-                is SelfServerConfigUseCase.Result.Failure -> null
-            }
-        }.getOrNull()
+        val serverLinks = serverLinksFor(userId)
         withContext(dispatchers.main()) {
             updateGlobalAppState { state ->
                 state.copy(
@@ -428,6 +417,13 @@ class WireActivityViewModel @Inject constructor(
             }
         }
     }
+
+    /** Read from the global storage: the account may be logged out, and must not be opened again for its server links. */
+    private suspend fun serverLinksFor(userId: UserId): ServerConfig.Links? =
+        when (val result = serverConfigForAccount.value(userId)) {
+            is ServerConfigForAccountUseCase.Result.Success -> result.config.links
+            is ServerConfigForAccountUseCase.Result.Failure -> null
+        }
 
     fun consumeSessionRecoveryServerLinks(): ServerConfig.Links? = synchronized(globalAppStateLock) {
         globalAppState.pendingRemovedClientRecovery?.serverLinks.also {

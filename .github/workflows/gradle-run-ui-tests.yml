@@ -89,7 +89,7 @@ jobs:
           echo "AGP_VERSION=$(sed -n 's/^android-gradlePlugin = "\(.*\)"/\1/p' gradle/libs.versions.toml)" >> "$GITHUB_ENV"
 
       - name: Managed device cache
-        uses: WarpBuilds/cache@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2
+        uses: WarpBuilds/cache@3f75e977ff4d11f4769f77a845103ac838fc6709 # v2
         with:
           path: |
             ~/.android/avd/gradle-managed

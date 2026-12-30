@@ -112,10 +112,6 @@ internal fun SelfUserProfileRouteScreen(
     val legalHoldSubjectDialogState = rememberVisibilityState<Unit>()
     val logoutAction = LocalSelfUserProfileLogoutAction.current
 
-    LaunchedEffect(Unit) {
-        viewModelSelf.checkIfUserAbleToMigrateToTeamAccount()
-    }
-
     SelfUserProfileContent(
         state = viewModelSelf.userProfileState,
         onCloseClick = onClose,

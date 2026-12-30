@@ -85,7 +85,7 @@ To see how they are customised in details, check [the flavour configuration file
 > 
 > Logs on Prod and F-Droid can be enabled within the application, but they are **NOT** uploaded anywhere. Users can export and read the log files manually from the application.
 > 
-> We do not log sensitive content (such as content of messages, encryption keys, etc.) in any way whatsoever. And things like unique identifiers are obfuscated.
+> We do not log sensitive content (such as content of messages, encryption keys, etc.) in any way whatsoever. Prod and F-Droid builds shorten unique identifiers.
 
 ## Build Types
 

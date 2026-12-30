@@ -24,6 +24,7 @@ import com.wire.android.tests.core.BaseUiTest
 import com.wire.android.tests.support.UiAutomatorSetup
 import com.wire.android.tests.support.tags.Category
 import com.wire.android.tests.support.tags.TestCaseId
+import deleteDownloadedFilesContaining
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Test
@@ -46,11 +47,75 @@ class RemoveUserTests : BaseUiTest() {
         device = UiAutomatorSetup.start(UiAutomatorSetup.APP_ALPHA)
     }
 
-    @Suppress("CyclomaticComplexMethod", "LongMethod")
     @TestCaseId("TC-12577")
     @Category("regression", "RC", "removeUser")
     @Test
     fun givenOneOnOneConversation_whenUserIsRemovedFromTeam_thenConversationIsRemovedAfterRelogin() {
+        exchangeMessagesAndRemovePeer()
+        logInAgainWithoutHistory()
+    }
+
+    @Category("regression", "RC", "backup", "removeUser")
+    @Test
+    fun givenDeletedTeamMember_whenRestoringBackupAfterRelogin_thenOneOnOneHistoryIsReadOnly() {
+        exchangeMessagesAndRemovePeer()
+        val peerName = requireNotNull(member2.name)
+        val handle = requireNotNull(member1.uniqueUsername).also { require(it.isNotBlank()) }
+        try {
+            step("Save a backup after the contact was deleted") {
+                openBackupSettings()
+                pages.backupPage.apply {
+                    clickCreateBackupButton()
+                    clickBackUpNowButton()
+                    iSeeBackupConfirmation("Conversations successfully saved")
+                    iTapSaveFileButton()
+                    iTapSaveInOSMenuButton()
+                    iSeeBackupPageHeading()
+                }
+                pages.settingsPage.clickBackButtonOnSettingsPage()
+                pages.settingsPage.clickBackButtonOnSettingsPage()
+                pages.conversationListPage.assertConversationListVisible()
+            }
+
+            logInAgainWithoutHistory()
+
+            step("Restore the saved backup") {
+                openBackupSettings()
+                pages.backupPage.apply {
+                    clickRestoreBackupButton()
+                    clickChooseBackupFileButton()
+                    selectBackupFileInDocumentsUI(clientUserManager, "user2Name")
+                    waitUntilThisTextIsDisplayedOnBackupAlert("Conversations have been restored")
+                    clickOkButtonOnBackupAlert()
+                }
+            }
+
+            step("The deleted contact's chat is visible and both messages are readable") {
+                pages.conversationListPage.apply {
+                    assertConversationListVisible()
+                    assertConversationDeletedStatusVisible(peerName)
+                    tapConversationNameInConversationList(peerName)
+                }
+                pages.conversationViewPage.apply {
+                    assertRestoredBackupMessageIsVisibleInCurrentConversation("Hello!")
+                    assertRestoredBackupMessageIsVisibleInCurrentConversation("Hello to you, too!")
+                    assertSystemMessageVisible("This user is no longer available")
+                }
+            }
+        } finally {
+            deleteDownloadedFilesContaining("Wire-$handle-")
+        }
+    }
+
+    private fun openBackupSettings() {
+        pages.conversationListPage.clickConversationsMenuEntry()
+        pages.conversationListPage.clickSettingsButtonOnMenuEntry()
+        pages.settingsPage.openBackupAndRestoreConversationsMenu()
+        pages.backupPage.iSeeBackupPageHeading()
+    }
+
+    @Suppress("CyclomaticComplexMethod", "LongMethod")
+    private fun exchangeMessagesAndRemovePeer() {
         step("Given There is a team owner TeamOwner with team RemoveUser") {
             backendSetupHelper.createTeamOwnerByAlias(
                 "user1Name",
@@ -163,7 +228,9 @@ class RemoveUserTests : BaseUiTest() {
                 assertConversationVisible(teamOwner.name ?: "")
             }
         }
+    }
 
+    private fun logInAgainWithoutHistory() {
         step("When I open User Profile") {
             pages.conversationListPage.clickUserProfileButton()
             pages.selfUserProfilePage.iSeeUserProfilePage()
@@ -182,7 +249,8 @@ class RemoveUserTests : BaseUiTest() {
         step("Then I do not see conversation Member2 in conversation list") {
             pages.conversationListPage.apply {
                 assertConversationListVisible()
-                assertConversationNotVisible(member2.name ?: "")
+                assertConversationVisible(requireNotNull(teamOwner.name))
+                assertConversationNotVisible(requireNotNull(member2.name))
             }
         }
     }

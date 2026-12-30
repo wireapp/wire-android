@@ -45,6 +45,10 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        exclusiveContent {
+            forRepository { maven("https://maven.countly.com") }
+            filter { includeModule("ly.count.android", "sdk") }
+        }
         maven(url = "https://maven.wire.com")
         maven(url = "https://jitpack.io")
         maven(url = "https://oss.sonatype.org/content/repositories/snapshots")

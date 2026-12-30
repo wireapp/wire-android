@@ -17,449 +17,268 @@
  */
 package com.wire.android.feature.analytics
 
-import android.app.Activity
 import android.content.Context
-import com.wire.android.feature.analytics.handler.AnalyticsMigrationHandler
-import com.wire.android.feature.analytics.handler.AnalyticsPropagationHandler
 import com.wire.android.feature.analytics.model.AnalyticsEvent
 import com.wire.android.feature.analytics.model.AnalyticsProfileProperties
 import com.wire.android.feature.analytics.model.AnalyticsResult
 import com.wire.android.feature.analytics.model.AnalyticsSettings
 import com.wire.kalium.logic.data.analytics.AnalyticsIdentifierResult
-import io.mockk.MockKAnnotations
-import io.mockk.coEvery
+import com.wire.kalium.logic.data.user.UserId
 import io.mockk.every
-import io.mockk.impl.annotations.MockK
 import io.mockk.mockk
-import io.mockk.mockkObject
 import io.mockk.verify
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.consumeAsFlow
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.advanceUntilIdle
+import io.mockk.verifyOrder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 class AnonymousAnalyticsManagerTest {
-
     @Test
-    fun givenAnonymousAnalyticsManager_whenInitializing_thenAnalyticsImplementationIsConfiguredCorrectly() = runTest {
-        // given
-        val (arrangement, manager) = Arrangement()
-            .withAnonymousAnalyticsRecorderConfigure()
-            .arrange()
-
-        arrangement.withAnalyticsResult(Arrangement.existingIdentifierResult)
-
-        // when
-        manager.init(
-            context = arrangement.context,
-            analyticsSettings = Arrangement.analyticsSettings,
-            analyticsResultFlow = arrangement.analyticsResultChannel.consumeAsFlow(),
-            anonymousAnalyticsRecorder = arrangement.anonymousAnalyticsRecorder,
-            migrationHandler = arrangement.migrationHandler,
-            propagationHandler = arrangement.propagationHandler
-        )
-        advanceUntilIdle()
-
-        // then
-        verify(exactly = 1) {
-            arrangement.anonymousAnalyticsRecorder.configure(
-                arrangement.context,
-                Arrangement.analyticsSettings
-            )
-        }
-    }
-
-    @Test
-    fun givenIsEnabledFlowIsTrue_whenSendingAnEvent_thenEventIsSent() = runTest {
-        // given
-        val (arrangement, manager) = Arrangement()
-            .withAnonymousAnalyticsRecorderConfigure()
-            .arrange()
-
-        val event = Arrangement.Companion.DummyEvent(
-            key = "key1",
-            attribute1 = "attr1"
-        )
-
-        arrangement.withAnalyticsResult(Arrangement.existingIdentifierResult)
-
-        // when
-        manager.init(
-            context = arrangement.context,
-            analyticsSettings = Arrangement.analyticsSettings,
-            analyticsResultFlow = arrangement.analyticsResultChannel.consumeAsFlow(),
-            anonymousAnalyticsRecorder = arrangement.anonymousAnalyticsRecorder,
-            migrationHandler = arrangement.migrationHandler,
-            propagationHandler = arrangement.propagationHandler
-        )
-        advanceUntilIdle()
-
-        manager.sendEvent(event)
-        advanceUntilIdle()
-
-        // then
-        verify(exactly = 1) {
-            arrangement.anonymousAnalyticsRecorder.sendEvent(any())
-        }
-    }
-
-    @Test
-    fun givenIsEnabledFlowIsTrue_whenSettingToFalseAndSendingEvent_thenNoEventsAreSent() = runTest {
-        // given
-        val (arrangement, manager) = Arrangement()
-            .withAnonymousAnalyticsRecorderConfigure()
-            .arrange()
-
-        val event = Arrangement.Companion.DummyEvent(
-            key = "key1",
-            attribute1 = "attr1"
-        )
-
-        arrangement.withAnalyticsResult(Arrangement.existingIdentifierResult)
-
-        // when
-        manager.init(
-            context = arrangement.context,
-            analyticsSettings = Arrangement.analyticsSettings,
-            analyticsResultFlow = arrangement.analyticsResultChannel.consumeAsFlow(),
-            anonymousAnalyticsRecorder = arrangement.anonymousAnalyticsRecorder,
-            migrationHandler = arrangement.migrationHandler,
-            propagationHandler = arrangement.propagationHandler
-        )
-
-        manager.sendEvent(event)
-
-        arrangement.withAnalyticsResult(Arrangement.disabledIdentifierResult)
-        advanceUntilIdle()
-
-        manager.sendEvent(event)
-
-        // then
-        verify(exactly = 1) {
-            arrangement.anonymousAnalyticsRecorder.sendEvent(event)
-        }
-    }
-
-    @Test
-    fun givenIsEnabledFlowIsFalse_whenCallingOnStart_thenRecorderOnStartIsNotCalled() = runTest {
-        // given
-        val (arrangement, manager) = Arrangement()
-            .withAnonymousAnalyticsRecorderConfigure()
-            .arrange()
-
-        arrangement.withAnalyticsResult(Arrangement.disabledIdentifierResult)
-
-        // when
-        manager.init(
-            context = arrangement.context,
-            analyticsSettings = Arrangement.analyticsSettings,
-            analyticsResultFlow = arrangement.analyticsResultChannel.consumeAsFlow(),
-            anonymousAnalyticsRecorder = arrangement.anonymousAnalyticsRecorder,
-            migrationHandler = arrangement.migrationHandler,
-            propagationHandler = arrangement.propagationHandler
-        )
-
-        manager.onStart(activity = mockk<Activity>())
-
-        // then
-        verify(exactly = 0) {
-            arrangement.anonymousAnalyticsRecorder.onStart(any())
-        }
-    }
-
-    @Test
-    fun givenIsEnabledFlowIsFalse_whenCallingOnStop_thenRecorderOnStopIsNotCalled() = runTest {
-        // given
-        val (arrangement, manager) = Arrangement()
-            .withAnonymousAnalyticsRecorderConfigure()
-            .arrange()
-
-        arrangement.withAnalyticsResult(Arrangement.disabledIdentifierResult)
-
-        // when
-        manager.init(
-            context = arrangement.context,
-            analyticsSettings = Arrangement.analyticsSettings,
-            analyticsResultFlow = arrangement.analyticsResultChannel.consumeAsFlow(),
-            anonymousAnalyticsRecorder = arrangement.anonymousAnalyticsRecorder,
-            migrationHandler = arrangement.migrationHandler,
-            propagationHandler = arrangement.propagationHandler
-        )
-
-        manager.onStop(activity = mockk<Activity>())
-        advanceUntilIdle()
-
-        // then
-        verify(exactly = 0) {
-            arrangement.anonymousAnalyticsRecorder.onStop()
-        }
-    }
-
-    @Test
-    fun givenIsEnabledFlowIsFalseAndOneActivityStarted_whenTogglingEnabledToTrue_thenCallStartAfterToggled() = runTest {
-        // given
-        val (arrangement, manager) = Arrangement()
-            .withAnonymousAnalyticsRecorderConfigure()
-            .withAnalyticsResult(Arrangement.disabledIdentifierResult)
-            .arrange()
-        val activity: Activity = mockk()
-
-        manager.init(
-            context = arrangement.context,
-            analyticsSettings = Arrangement.analyticsSettings,
-            analyticsResultFlow = arrangement.analyticsResultChannel.consumeAsFlow(),
-            anonymousAnalyticsRecorder = arrangement.anonymousAnalyticsRecorder,
-            migrationHandler = arrangement.migrationHandler,
-            propagationHandler = arrangement.propagationHandler
-        )
-
-        manager.onStart(activity)
-
-        verify(exactly = 0) {
-            arrangement.anonymousAnalyticsRecorder.onStart(activity)
-        }
-
-        // when
-        arrangement.withAnalyticsResult(Arrangement.existingIdentifierResult)
-        advanceUntilIdle()
-
-        // then
-        verify {
-            arrangement.anonymousAnalyticsRecorder.onStart(activity)
-        }
-    }
-
-    @Test
-    fun givenManagerInitialized_whenTogglingEnabledToFalse_thenHaltIsCalled() = runTest {
-        // given
-        val (arrangement, manager) = Arrangement()
-            .withAnonymousAnalyticsRecorderConfigure()
-            .arrange()
-
-        manager.init(
-            context = arrangement.context,
-            analyticsSettings = Arrangement.analyticsSettings,
-            analyticsResultFlow = arrangement.analyticsResultChannel.consumeAsFlow(),
-            anonymousAnalyticsRecorder = arrangement.anonymousAnalyticsRecorder,
-            migrationHandler = arrangement.migrationHandler,
-            propagationHandler = arrangement.propagationHandler
-        )
-
-        // when
-        arrangement.withAnalyticsResult(Arrangement.disabledIdentifierResult)
-        advanceUntilIdle()
-
-        // then
-        verify(exactly = 1) {
-            arrangement.anonymousAnalyticsRecorder.halt()
-        }
-    }
-
-    @Test
-    fun givenManagerInitialized_whenRecordingView_thenScreenIsRecorded() = runTest {
-        // given
-        val (arrangement, manager) = Arrangement()
-            .withAnonymousAnalyticsRecorderConfigure()
-            .arrange()
-
-        val screen = "screen"
-        arrangement.withAnalyticsResult(Arrangement.existingIdentifierResult)
-
-        // when
-        manager.init(
-            context = arrangement.context,
-            analyticsSettings = Arrangement.analyticsSettings,
-            analyticsResultFlow = arrangement.analyticsResultChannel.consumeAsFlow(),
-            anonymousAnalyticsRecorder = arrangement.anonymousAnalyticsRecorder,
-            migrationHandler = arrangement.migrationHandler,
-            propagationHandler = arrangement.propagationHandler
-        )
-        advanceUntilIdle()
-
-        manager.recordView(screen)
-        advanceUntilIdle()
-
-        // then
-        verify(exactly = 1) {
-            arrangement.anonymousAnalyticsRecorder.recordView(any())
-        }
-    }
-
-    @Test
-    fun givenManagerInitialized_whenRecordingViewAndFlagDisabled_thenScreenIsNOTRecorded() = runTest {
-        // given
-        val (arrangement, manager) = Arrangement()
-            .withAnonymousAnalyticsRecorderConfigure()
-            .arrange(shouldTrackViews = false)
-
-        val screen = "screen"
-        arrangement.withAnalyticsResult(Arrangement.existingIdentifierResult)
-
-        // when
-        manager.init(
-            context = arrangement.context,
-            analyticsSettings = Arrangement.analyticsSettings,
-            analyticsResultFlow = arrangement.analyticsResultChannel.consumeAsFlow(),
-            anonymousAnalyticsRecorder = arrangement.anonymousAnalyticsRecorder,
-            migrationHandler = arrangement.migrationHandler,
-            propagationHandler = arrangement.propagationHandler
-        )
-        advanceUntilIdle()
-
-        manager.recordView(screen)
-        advanceUntilIdle()
-
-        // then
-        verify(exactly = 0) {
-            arrangement.anonymousAnalyticsRecorder.recordView(eq(screen))
-        }
-    }
-
-    @Test
-    fun givenManagerInitialized_whenStoppingView_thenScreenIsStoppedToRecord() = runTest {
-        // given
-        val (arrangement, manager) = Arrangement()
-            .withAnonymousAnalyticsRecorderConfigure()
-            .arrange()
-
-        val screen = "screen"
-        arrangement.withAnalyticsResult(Arrangement.existingIdentifierResult)
-
-        // when
-        manager.init(
-            context = arrangement.context,
-            analyticsSettings = Arrangement.analyticsSettings,
-            analyticsResultFlow = arrangement.analyticsResultChannel.consumeAsFlow(),
-            anonymousAnalyticsRecorder = arrangement.anonymousAnalyticsRecorder,
-            migrationHandler = arrangement.migrationHandler,
-            propagationHandler = arrangement.propagationHandler
-        )
-        advanceUntilIdle()
-
-        manager.stopView(screen)
-        advanceUntilIdle()
-
-        // then
-        verify(exactly = 1) {
-            arrangement.anonymousAnalyticsRecorder.stopView(any())
-        }
-    }
-
-    @Test
-    fun givenManagerInitialized_whenApplicationCreated_thenApplicationOnCreateIsRecorded() = runTest {
-        // given
-        val (arrangement, manager) = Arrangement()
-            .withAnonymousAnalyticsRecorderConfigure()
-            .arrange()
-
-        arrangement.withAnalyticsResult(Arrangement.existingIdentifierResult)
-
-        // when
-        manager.init(
-            context = arrangement.context,
-            analyticsSettings = Arrangement.analyticsSettings,
-            analyticsResultFlow = arrangement.analyticsResultChannel.consumeAsFlow(),
-            anonymousAnalyticsRecorder = arrangement.anonymousAnalyticsRecorder,
-            migrationHandler = arrangement.migrationHandler,
-            propagationHandler = arrangement.propagationHandler
-        )
-        advanceUntilIdle()
-
-        manager.applicationOnCreate()
-        advanceUntilIdle()
-
-        // then
-        verify(exactly = 1) {
-            arrangement.anonymousAnalyticsRecorder.applicationOnCreate()
-        }
-    }
-
-    private class Arrangement {
-        @MockK
-        lateinit var context: Context
-
-        @MockK
-        lateinit var anonymousAnalyticsRecorder: AnonymousAnalyticsRecorder
-
-        @MockK
-        lateinit var migrationHandler: AnalyticsMigrationHandler<DummyManager>
-
-        @MockK
-        lateinit var propagationHandler: AnalyticsPropagationHandler<DummyManager>
-
-        val analyticsResultChannel = Channel<AnalyticsResult<DummyManager>>(capacity = Channel.UNLIMITED)
-
-        init {
-            MockKAnnotations.init(this, relaxUnitFun = true)
-
-            every { anonymousAnalyticsRecorder.onStop() } returns Unit
-            every { anonymousAnalyticsRecorder.onStart(any()) } returns Unit
-            every { anonymousAnalyticsRecorder.sendEvent(any()) } returns Unit
-            every { anonymousAnalyticsRecorder.recordView(any()) } returns Unit
-            every { anonymousAnalyticsRecorder.stopView(any()) } returns Unit
-            every { anonymousAnalyticsRecorder.applicationOnCreate() } returns Unit
-            coEvery { anonymousAnalyticsRecorder.setTrackingIdentifierWithMerge(any(), any(), any()) } returns Unit
-            coEvery { anonymousAnalyticsRecorder.setTrackingIdentifierWithoutMerge(any(), any(), any(), any()) } returns Unit
-            withAnonymousAnalyticsDispatcher()
-        }
-
-        private val manager by lazy {
-            AnonymousAnalyticsManagerImpl
-        }
-
-        fun arrange(shouldTrackViews: Boolean = true) = this to manager.apply { VIEW_TRACKING_ENABLED = shouldTrackViews }
-
-        fun withAnonymousAnalyticsRecorderConfigure() = apply {
-            every { anonymousAnalyticsRecorder.configure(any(), any()) } returns Unit
-        }
-
-        fun withAnonymousAnalyticsDispatcher() = apply {
-            mockkObject(AnonymousAnalyticsManagerImpl)
-            every { AnonymousAnalyticsManagerImpl.getDispatcher() } returns UnconfinedTestDispatcher()
-        }
-
-        suspend fun withAnalyticsResult(result: AnalyticsResult<DummyManager>) = apply {
-            analyticsResultChannel.send(result)
-        }
-
-        companion object {
-            const val CURRENT_IDENTIFIER = "abcd-1234"
-            val analyticsSettings = AnalyticsSettings(
-                countlyAppKey = "appKey",
-                countlyServerUrl = "serverUrl",
-                enableDebugLogging = true
-            )
-
-            data class DummyEvent(
-                override val key: String,
-                val attribute1: String
-            ) : AnalyticsEvent {
-                override fun toSegmentation(): Map<String, Any> = mapOf(
-                    "attribute1" to attribute1
-                )
+    fun givenTwoEnabledAccounts_whenCallsEndInBackground_thenEachEventUsesItsOwnRecorder() = runTest {
+        val arrangement = Arrangement(backgroundScope)
+        with(arrangement) {
+            firstAccount.results.value = existing("tracking-a")
+            secondAccount.results.value = existing("tracking-b")
+            runCurrent()
+
+            firstAccount.events.emit(firstEvent)
+            secondAccount.events.emit(secondEvent)
+            runCurrent()
+
+            verify(exactly = 1) { firstAccount.recorder.sendEvent(firstEvent) }
+            verify(exactly = 1) { secondAccount.recorder.sendEvent(secondEvent) }
+            verify(exactly = 0) {
+                firstAccount.recorder.sendEvent(secondEvent)
+                secondAccount.recorder.sendEvent(firstEvent)
+                firstAccount.recorder.beginSession()
+                secondAccount.recorder.beginSession()
             }
+        }
+    }
 
-            interface DummyManager
+    @Test
+    fun givenTwoEnabledAccounts_whenSwitchingForegroundAccount_thenOnlyForegroundTrackingMoves() = runTest {
+        val arrangement = Arrangement(backgroundScope, trackViews = true)
+        with(arrangement) {
+            firstAccount.results.value = existing("tracking-a")
+            secondAccount.results.value = existing("tracking-b")
+            visible.value = true
+            runCurrent()
+            manager.sendEvent(firstEvent)
+            manager.recordView("Conversation")
+            runCurrent()
 
-            private fun dummyManager() = object : DummyManager {}
-            val existingIdentifierResult = AnalyticsResult<DummyManager>(
-                identifierResult = AnalyticsIdentifierResult.ExistingIdentifier(CURRENT_IDENTIFIER),
-                profileProperties = suspend {
-                    AnalyticsProfileProperties(
-                        isTeamMember = true,
-                        teamId = null,
-                        contactsAmount = null,
-                        teamMembersAmount = null,
-                        isEnterprise = null
-                    )
-                },
-                manager = dummyManager()
-            )
-            val disabledIdentifierResult = existingIdentifierResult.copy(
-                identifierResult = AnalyticsIdentifierResult.Disabled
+            activeAccount.value = secondUser
+            runCurrent()
+            manager.sendEvent(secondEvent)
+            manager.stopView("Conversation")
+            runCurrent()
+
+            verify(exactly = 1) { firstAccount.recorder.beginSession() }
+            verify(exactly = 1) { firstAccount.recorder.endSession() }
+            verify(exactly = 1) { secondAccount.recorder.beginSession() }
+            verify(exactly = 1) { firstAccount.recorder.sendEvent(firstEvent) }
+            verify(exactly = 1) { secondAccount.recorder.sendEvent(secondEvent) }
+            verify(exactly = 1) { firstAccount.recorder.recordView("Conversation") }
+            verify(exactly = 1) { secondAccount.recorder.stopView("Conversation") }
+            verify(exactly = 1) { firstAccount.recorder.setTrackingIdentifier("tracking-a", false) }
+            verify(exactly = 1) { secondAccount.recorder.setTrackingIdentifier("tracking-b", false) }
+        }
+    }
+
+    @Test
+    fun givenTwoEnabledAccounts_whenOneOptsOutAndLeaves_thenOtherAccountKeepsRecording() = runTest {
+        val arrangement = Arrangement(backgroundScope)
+        with(arrangement) {
+            firstAccount.results.value = existing("tracking-a")
+            secondAccount.results.value = existing("tracking-b")
+            runCurrent()
+            firstAccount.results.value = result(AnalyticsIdentifierResult.Disabled)
+            runCurrent()
+            manager.sendEvent(firstUser, firstEvent)
+            manager.sendEvent(secondUser, secondEvent)
+            runCurrent()
+            accounts.value = setOf(secondUser)
+            runCurrent()
+            manager.sendEvent(firstUser, firstEvent)
+            runCurrent()
+
+            verify(exactly = 1) { firstAccount.recorder.halt() }
+            verify(exactly = 1) { firstAccount.recorder.stop() }
+            verify(exactly = 0) { firstAccount.recorder.sendEvent(any()) }
+            verify(exactly = 1) { secondAccount.recorder.sendEvent(secondEvent) }
+            verify(exactly = 0) {
+                secondAccount.recorder.halt()
+                secondAccount.recorder.stop()
+            }
+        }
+    }
+
+    @Test
+    fun givenAnAccountIsLoading_whenAnEventArrives_thenItWaitsForThatAccountsSettings() = runTest {
+        val arrangement = Arrangement(backgroundScope)
+        with(arrangement) {
+            manager.sendEvent(secondUser, secondEvent)
+            firstAccount.results.value = existing("tracking-a")
+            runCurrent()
+            verify(exactly = 0) { secondAccount.recorder.sendEvent(any()) }
+
+            secondAccount.results.value = existing("tracking-b")
+            runCurrent()
+            verify(exactly = 1) { secondAccount.recorder.sendEvent(secondEvent) }
+            verify(exactly = 0) { firstAccount.recorder.sendEvent(any()) }
+        }
+    }
+
+    @Test
+    fun givenAnAccountIsInitiallyDisabled_whenItLaterOptsIn_thenOnlyNewEventsAreRecorded() = runTest {
+        val arrangement = Arrangement(backgroundScope)
+        with(arrangement) {
+            manager.sendEvent(firstUser, firstEvent)
+            runCurrent()
+            firstAccount.results.value = result(AnalyticsIdentifierResult.Disabled)
+            runCurrent()
+            firstAccount.results.value = existing("tracking-a")
+            runCurrent()
+            manager.sendEvent(firstUser, secondEvent)
+            runCurrent()
+
+            verify(exactly = 0) { firstAccount.recorder.sendEvent(firstEvent) }
+            verify(exactly = 1) { firstAccount.recorder.sendEvent(secondEvent) }
+        }
+    }
+
+    @Test
+    fun givenRegistrationAndAnEnabledAccount_whenEventsArrive_thenTheyUseSeparateIdentities() = runTest {
+        val arrangement = Arrangement(backgroundScope)
+        with(arrangement) {
+            registration.results.value = result(AnalyticsIdentifierResult.RegistrationIdentifier("registration"))
+            firstAccount.results.value = existing("tracking-a")
+            runCurrent()
+            manager.sendRegistrationEvent(firstEvent)
+            manager.sendEvent(firstUser, secondEvent)
+            runCurrent()
+
+            verify(exactly = 1) { registration.recorder.sendEvent(firstEvent) }
+            verify(exactly = 1) { firstAccount.recorder.sendEvent(secondEvent) }
+            verify(exactly = 0) {
+                registration.recorder.sendEvent(secondEvent)
+                firstAccount.recorder.sendEvent(firstEvent)
+            }
+        }
+    }
+
+    @Test
+    fun givenRegistrationTrackingIsEnabled_whenRegistrationCompletes_thenSendBeforeStopping() = runTest {
+        val arrangement = Arrangement(backgroundScope)
+        with(arrangement) {
+            registration.results.value = result(AnalyticsIdentifierResult.RegistrationIdentifier("registration"))
+            activeAccount.value = null
+            visible.value = true
+            runCurrent()
+
+            manager.sendRegistrationEvent(firstEvent)
+            manager.completeRegistration()
+            manager.sendRegistrationEvent(secondEvent)
+
+            verifyOrder {
+                registration.recorder.sendEvent(firstEvent)
+                registration.recorder.sendEvent(AnalyticsEvent.RegistrationPersonalAccount.CreationCompleted)
+                registration.recorder.endSession()
+                registration.recorder.attemptToSendStoredRequests()
+                registration.recorder.stop()
+            }
+            verify(exactly = 0) {
+                registration.recorder.halt()
+                registration.recorder.sendEvent(secondEvent)
+                firstAccount.recorder.attemptToSendStoredRequests()
+            }
+        }
+    }
+
+    @Test
+    fun givenRegistrationTrackingIsDisabled_whenRegistrationCompletes_thenNoSendIsAttempted() = runTest {
+        val arrangement = Arrangement(backgroundScope)
+        with(arrangement) {
+            registration.results.value = result(AnalyticsIdentifierResult.Disabled)
+            runCurrent()
+
+            manager.completeRegistration()
+
+            verify(exactly = 0) {
+                registration.recorder.sendEvent(any())
+                registration.recorder.attemptToSendStoredRequests()
+                registration.recorder.stop()
+            }
+        }
+    }
+
+    @Test
+    fun givenPropagationIsWaitingForSync_whenEventsArrive_thenBothAccountsCanRecord() = runTest {
+        val arrangement = Arrangement(backgroundScope, propagate = { awaitCancellation() })
+        with(arrangement) {
+            firstAccount.results.value = result(AnalyticsIdentifierResult.NonExistingIdentifier("tracking-a"))
+            secondAccount.results.value = existing("tracking-b")
+            runCurrent()
+            manager.sendEvent(firstUser, firstEvent)
+            manager.sendEvent(secondUser, secondEvent)
+            runCurrent()
+
+            verify(exactly = 1) { firstAccount.recorder.sendEvent(firstEvent) }
+            verify(exactly = 1) { secondAccount.recorder.sendEvent(secondEvent) }
+        }
+    }
+
+    private class Arrangement(
+        scope: CoroutineScope,
+        trackViews: Boolean = false,
+        propagate: suspend () -> Unit = {},
+    ) {
+        val firstUser = UserId("first", "wire.com")
+        val secondUser = UserId("second", "wire.com")
+        val firstEvent = AnalyticsEvent.AppOpen(isTeamMember = false)
+        val secondEvent = AnalyticsEvent.AppOpen(isTeamMember = true)
+        val accounts = MutableStateFlow(setOf(firstUser, secondUser))
+        val activeAccount = MutableStateFlow<UserId?>(firstUser)
+        val visible = MutableStateFlow(false)
+        val firstAccount = Recording()
+        val secondAccount = Recording()
+        val registration = Recording()
+        private val recordings = mapOf(firstUser to firstAccount, secondUser to secondAccount, null to registration)
+
+        val manager = SessionAnalyticsManager(scope, trackViews).apply {
+            init(
+                context = mockk<Context>(),
+                analyticsSettings = AnalyticsSettings("key", "https://countly.example", false),
+                validAccounts = accounts,
+                activeAccount = activeAccount,
+                appVisible = visible,
+                sessionFactory = { user -> recordings.getValue(user).session },
+                migrationHandler = {},
+                propagationHandler = { _, _ -> propagate() },
             )
         }
     }
+
+    private class Recording {
+        val recorder = mockk<AnonymousAnalyticsRecorder>(relaxUnitFun = true) {
+            every { setTrackingIdentifier(any(), any()) } returns TrackingIdentifierUpdate.Applied
+        }
+        val results = MutableStateFlow<AnalyticsResult<Unit>?>(null)
+        val events = MutableSharedFlow<AnalyticsEvent>(extraBufferCapacity = 1)
+        val session = AnalyticsSession(recorder, results.filterNotNull(), events)
+    }
+
+    private fun existing(identifier: String) = result(AnalyticsIdentifierResult.ExistingIdentifier(identifier))
+
+    private fun result(identifier: AnalyticsIdentifierResult) = AnalyticsResult(
+        identifierResult = identifier,
+        profileProperties = { AnalyticsProfileProperties(false, null, null, null, null) },
+        manager = Unit,
+    )
 }

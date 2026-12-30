@@ -29,8 +29,8 @@ class RegistrationAnalyticsManagerUseCase @Inject constructor(
 ) {
 
     suspend fun sendEventIfEnabled(event: AnalyticsEvent) {
-        if (globalDataStore.isAnonymousRegistrationEnabled().firstOrNull() == false) return
+        if (globalDataStore.isAnonymousRegistrationEnabled().firstOrNull() != true) return
 
-        anonymousAnalyticsManager.sendEvent(event)
+        anonymousAnalyticsManager.sendRegistrationEvent(event)
     }
 }

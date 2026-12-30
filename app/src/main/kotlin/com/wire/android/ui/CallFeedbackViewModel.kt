@@ -76,7 +76,8 @@ class CallFeedbackViewModel @Inject constructor(
                 coreLogic.value.getSessionScope(currentUserId!!).calls.observeAskCallFeedbackUseCase()
             }
             .collectLatest { shouldAskFeedback ->
-                if (isAnalyticsAvailable.value.invoke(currentUserId!!)) {
+                val userId = currentUserId ?: return@collectLatest
+                if (isAnalyticsAvailable.value.invoke(userId)) {
                     when (shouldAskFeedback) {
                         is ShouldAskCallFeedbackUseCaseResult.ShouldAskCallFeedback -> {
                             showCallFeedbackFlow.emit(Unit)
@@ -84,8 +85,9 @@ class CallFeedbackViewModel @Inject constructor(
 
                         is ShouldAskCallFeedbackUseCaseResult.ShouldNotAskCallFeedback.CallDurationIsLessThanOneMinute -> {
                             val recentlyEndedCallMetadata =
-                                coreLogic.value.getSessionScope(currentUserId!!).calls.observeRecentlyEndedCallMetadata().first()
+                                coreLogic.value.getSessionScope(userId).calls.observeRecentlyEndedCallMetadata().first()
                             analyticsManager.value.sendEvent(
+                                userId,
                                 with(recentlyEndedCallMetadata) {
                                     AnalyticsEvent.CallQualityFeedback.TooShort(
                                         callDuration = shouldAskFeedback.callDurationInSeconds.toInt(),
@@ -100,8 +102,9 @@ class CallFeedbackViewModel @Inject constructor(
 
                         is ShouldAskCallFeedbackUseCaseResult.ShouldNotAskCallFeedback.NextTimeForCallFeedbackIsNotReached -> {
                             val recentlyEndedCallMetadata =
-                                coreLogic.value.getSessionScope(currentUserId!!).calls.observeRecentlyEndedCallMetadata().first()
+                                coreLogic.value.getSessionScope(userId).calls.observeRecentlyEndedCallMetadata().first()
                             analyticsManager.value.sendEvent(
+                                userId,
                                 with(recentlyEndedCallMetadata) {
                                     AnalyticsEvent.CallQualityFeedback.Muted(
                                         callDuration = shouldAskFeedback.callDurationInSeconds.toInt(),
@@ -123,6 +126,7 @@ class CallFeedbackViewModel @Inject constructor(
             viewModelScope.launch {
                 val recentlyEndedCallMetadata = coreLogic.value.getSessionScope(it).calls.observeRecentlyEndedCallMetadata().first()
                 analyticsManager.value.sendEvent(
+                    it,
                     with(recentlyEndedCallMetadata) {
                         AnalyticsEvent.CallQualityFeedback.Answered(
                             score = rate,
@@ -145,6 +149,7 @@ class CallFeedbackViewModel @Inject constructor(
                 val recentlyEndedCallMetadata = coreLogic.value.getSessionScope(it).calls.observeRecentlyEndedCallMetadata().first()
                 coreLogic.value.getSessionScope(it).calls.updateNextTimeCallFeedback(doNotAsk)
                 analyticsManager.value.sendEvent(
+                    it,
                     with(recentlyEndedCallMetadata) {
                         AnalyticsEvent.CallQualityFeedback.Dismissed(
                             callDuration = callDetails.callDurationInSeconds.toInt(),

@@ -18,6 +18,7 @@
 package com.wire.android.analytics
 
 import com.wire.android.datastore.GlobalDataStore
+import com.wire.android.feature.analytics.AnonymousAnalyticsManager
 import com.wire.android.framework.TestUser
 import com.wire.kalium.logic.CoreLogic
 import com.wire.kalium.logic.feature.UserSessionScope
@@ -25,6 +26,7 @@ import com.wire.kalium.logic.feature.analytics.SetNewUserTrackingIdentifierUseCa
 import io.mockk.MockKAnnotations
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import kotlinx.coroutines.flow.flowOf
@@ -41,13 +43,14 @@ class FinalizeRegistrationAnalyticsMetadataUseCaseTest {
 
         useCase()
 
+        coVerify(exactly = 0) { arrangement.anonymousAnalyticsManager.completeRegistration() }
         coVerify(exactly = 0) { arrangement.coreLogic.getSessionScope(any()) }
         coVerify(exactly = 0) { arrangement.globalDataStore.clearAnonymousRegistrationTrackId() }
         coVerify(exactly = 0) { arrangement.globalDataStore.setAnonymousRegistrationEnabled(any()) }
     }
 
     @Test
-    fun `givenAnonymousDataIsEnabledForRegistration, whenFinalizingRegistration, then cleanup metadata`() = runTest {
+    fun `givenAnonymousDataIsEnabledForRegistration, whenFinalizingRegistration, then complete analytics before cleanup`() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withIsAnonymousRegistrationEnabledResult(true)
             .withAnonymousRegistrationTrackId("trackId")
@@ -55,9 +58,12 @@ class FinalizeRegistrationAnalyticsMetadataUseCaseTest {
 
         useCase()
 
-        coVerify(exactly = 1) { arrangement.coreLogic.getSessionScope(any()) }
-        coVerify(exactly = 1) { arrangement.globalDataStore.clearAnonymousRegistrationTrackId() }
-        coVerify(exactly = 1) { arrangement.globalDataStore.setAnonymousRegistrationEnabled(eq(false)) }
+        coVerifyOrder {
+            arrangement.anonymousAnalyticsManager.completeRegistration()
+            arrangement.coreLogic.getSessionScope(TestUser.SELF_USER_ID)
+            arrangement.globalDataStore.clearAnonymousRegistrationTrackId()
+            arrangement.globalDataStore.setAnonymousRegistrationEnabled(false)
+        }
     }
 
     private class Arrangement {
@@ -67,6 +73,9 @@ class FinalizeRegistrationAnalyticsMetadataUseCaseTest {
 
         @MockK
         lateinit var coreLogic: CoreLogic
+
+        @MockK
+        lateinit var anonymousAnalyticsManager: AnonymousAnalyticsManager
 
         @MockK
         lateinit var userSessionScope: UserSessionScope
@@ -88,6 +97,11 @@ class FinalizeRegistrationAnalyticsMetadataUseCaseTest {
             coEvery { globalDataStore.getAnonymousRegistrationTrackId() } returns trackId
         }
 
-        fun arrange() = this to FinalizeRegistrationAnalyticsMetadataUseCase(globalDataStore, TestUser.SELF_USER_ID, coreLogic)
+        fun arrange() = this to FinalizeRegistrationAnalyticsMetadataUseCase(
+            globalDataStore,
+            TestUser.SELF_USER_ID,
+            coreLogic,
+            anonymousAnalyticsManager
+        )
     }
 }

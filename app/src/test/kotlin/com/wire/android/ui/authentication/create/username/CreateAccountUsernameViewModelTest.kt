@@ -25,7 +25,6 @@ import com.wire.android.analytics.RegistrationAnalyticsManagerUseCase
 import com.wire.android.config.CoroutineTestExtension
 import com.wire.android.config.SnapshotExtension
 import com.wire.android.config.mockUri
-import com.wire.android.feature.analytics.model.AnalyticsEvent
 import com.wire.android.ui.authentication.create.common.handle.HandleUpdateErrorState
 import com.wire.android.util.EMPTY
 import com.wire.kalium.common.error.NetworkFailure
@@ -104,9 +103,6 @@ class CreateAccountUsernameViewModelTest {
         verify(exactly = 1) { arrangement.validateUserHandleUseCase.invoke(username) }
         coVerify(exactly = 1) { arrangement.setUserHandleUseCase.invoke(username) }
         coVerify(exactly = 1) { arrangement.finalizeRegistrationAnalyticsMetadataUseCase.invoke() }
-        coVerify(exactly = 1) {
-            arrangement.anonymousAnalyticsManager.sendEventIfEnabled(eq(AnalyticsEvent.RegistrationPersonalAccount.CreationCompleted))
-        }
         createAccountUsernameViewModel.state.success shouldBeEqualTo true
     }
 

@@ -17,7 +17,6 @@
  */
 package com.wire.android.feature.analytics
 
-import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.os.Build
@@ -32,20 +31,22 @@ import com.wire.android.feature.analytics.model.AnalyticsProfileProperties
 import com.wire.android.feature.analytics.model.AnalyticsSettings
 import ly.count.android.sdk.Countly
 import ly.count.android.sdk.CountlyConfig
-import ly.count.android.sdk.UtilsInternalLimits
+import ly.count.android.sdk.DeviceIdType
 
 class AnonymousAnalyticsRecorderImpl(
     private val appVersion: String,
-    private val appName: String
+    private val appName: String,
+    private val instanceName: String
 ) : AnonymousAnalyticsRecorder {
 
-    private var isConfigured: Boolean = false
+    private val countly: Countly?
+        get() = Countly.getInstance(instanceName)
 
     override fun configure(
         context: Context,
         analyticsSettings: AnalyticsSettings
     ) = wrapCountlyRequest {
-        if (isConfigured) return@wrapCountlyRequest
+        if (isAnalyticsInitialized()) return@wrapCountlyRequest
 
         val countlyConfig = CountlyConfig(
             context,
@@ -54,82 +55,74 @@ class AnonymousAnalyticsRecorderImpl(
         ).apply {
             setApplication(context.applicationContext as Application)
             enableTemporaryDeviceIdMode() // Nothing is sent until a proper ID is placed
+            enableManualSessionControl()
+            enableManualSessionControlHybridMode()
             setLoggingEnabled(analyticsSettings.enableDebugLogging)
         }
 
-        Countly.sharedInstance()?.init(countlyConfig)
+        val instance = Countly.instance(instanceName)
+        instance.init(countlyConfig)
 
         val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
         val globalSegmentations = mapOf<String, String>(
             APP_NAME to AnalyticsEventConstants.APP_NAME_ANDROID,
             APP_VERSION to packageInfo.versionName.orEmpty()
         )
-        Countly.sharedInstance()?.views()?.setGlobalViewSegmentation(globalSegmentations)
-        isConfigured = true
+        instance.views()?.setGlobalViewSegmentation(globalSegmentations)
     }
 
-    override fun onStart(activity: Activity) = wrapCountlyRequest {
-        Countly.sharedInstance()?.onStart(activity)
+    override fun beginSession() = wrapCountlyRequest {
+        countly?.sessions()?.beginSession()
     }
 
-    override fun onStop() = wrapCountlyRequest {
-        Countly.sharedInstance()?.onStop()
+    override fun endSession() = wrapCountlyRequest {
+        countly?.sessions()?.endSession()
     }
 
-    /**
-     * We need to change our segmentation map to [MutableMap] because
-     * Countly is doing additional operations on it.
-     * See [UtilsInternalLimits.removeUnsupportedDataTypes]
-     */
     override fun sendEvent(event: AnalyticsEvent) = wrapCountlyRequest {
-        Countly.sharedInstance()?.events()?.recordEvent(
-            event.key,
-            event.toSegmentation().toMutableMap()
-                .plus(APP_VERSION to appVersion)
-                .plus(APP_NAME to appName)
-                .plus(DEVICE_MODEL to Build.MODEL)
-                .plus(OS_VERSION to Build.VERSION.RELEASE)
-        )
+        val instance = countly ?: return@wrapCountlyRequest
+        val segmentation = event.toSegmentation().toMutableMap().apply {
+            put(APP_VERSION, appVersion)
+            put(APP_NAME, appName)
+            put(DEVICE_MODEL, Build.MODEL)
+            put(OS_VERSION, Build.VERSION.RELEASE)
+        }
+        instance.events()?.recordEvent(event.key, segmentation)
+    }
+
+    override fun attemptToSendStoredRequests() = wrapCountlyRequest {
+        countly?.requestQueue()?.attemptToSendStoredRequests()
     }
 
     override fun halt() = wrapCountlyRequest {
-        isConfigured = false
-        Countly.sharedInstance()?.consent()?.removeConsentAll()
+        val instance = countly ?: return@wrapCountlyRequest
+        instance.halt()
+        Countly.removeInstance(instanceName)
     }
 
-    override suspend fun setTrackingIdentifierWithMerge(
-        identifier: String,
-        analyticsProfileProperties: AnalyticsProfileProperties,
-        migrationComplete: suspend () -> Unit
-    ) {
+    override fun stop() = wrapCountlyRequest {
+        if (countly != null) Countly.removeInstance(instanceName)
+    }
+
+    override fun setTrackingIdentifier(identifier: String, merge: Boolean): TrackingIdentifierUpdate {
+        var update = TrackingIdentifierUpdate.Failed
         wrapCountlyRequest {
-            Countly.sharedInstance()?.deviceId()?.changeWithMerge(identifier)
-        }.also {
-            migrationComplete()
+            val deviceId = countly?.deviceId() ?: return@wrapCountlyRequest
+            val shouldMerge = merge && deviceId.type == DeviceIdType.DEVELOPER_SUPPLIED && deviceId.getID() != identifier
+            if (shouldMerge) {
+                deviceId.changeWithMerge(identifier)
+            } else if (deviceId.getID() != identifier) {
+                deviceId.changeWithoutMerge(identifier)
+            }
+            if (deviceId.getID() == identifier) {
+                update = if (shouldMerge) TrackingIdentifierUpdate.Merged else TrackingIdentifierUpdate.Applied
+            }
         }
-
-        setUserProfileProperties(profileProperties = analyticsProfileProperties)
+        return update
     }
 
-    override suspend fun setTrackingIdentifierWithoutMerge(
-        identifier: String,
-        shouldPropagateIdentifier: Boolean,
-        analyticsProfileProperties: AnalyticsProfileProperties,
-        propagateIdentifier: suspend () -> Unit
-    ) {
-        wrapCountlyRequest {
-            Countly.sharedInstance()?.deviceId()?.changeWithoutMerge(identifier)
-        }
-
-        setUserProfileProperties(profileProperties = analyticsProfileProperties)
-
-        if (shouldPropagateIdentifier) {
-            propagateIdentifier()
-        }
-    }
-
-    private fun setUserProfileProperties(profileProperties: AnalyticsProfileProperties) = wrapCountlyRequest {
-        Countly.sharedInstance()?.userProfile()?.apply {
+    override fun setProfileProperties(profileProperties: AnalyticsProfileProperties) = wrapCountlyRequest {
+        countly?.userProfile()?.apply {
             setProperty(AnalyticsEventConstants.TEAM_IS_TEAM, profileProperties.isTeamMember)
             profileProperties.teamId?.let {
                 setProperty(AnalyticsEventConstants.TEAM_TEAM_ID, it)
@@ -144,23 +137,17 @@ class AnonymousAnalyticsRecorderImpl(
                 setProperty(AnalyticsEventConstants.USER_CONTACTS, it)
             }
         }
-        Countly.sharedInstance()?.userProfile()?.save()
+        countly?.userProfile()?.save()
     }
 
-    override fun isAnalyticsInitialized(): Boolean = Countly.sharedInstance().isInitialized
-
-    override fun applicationOnCreate() = wrapCountlyRequest {
-        if (isConfigured) return@wrapCountlyRequest
-
-        Countly.applicationOnCreate()
-    }
+    override fun isAnalyticsInitialized(): Boolean = countly?.isInitialized == true
 
     override fun recordView(screen: String) = wrapCountlyRequest {
-        Countly.sharedInstance()?.views()?.startAutoStoppedView(screen)
+        countly?.views()?.startAutoStoppedView(screen)
     }
 
     override fun stopView(screen: String) = wrapCountlyRequest {
-        Countly.sharedInstance()?.views()?.stopViewWithName(screen)
+        countly?.views()?.stopViewWithName(screen)
     }
 
     @Suppress("TooGenericExceptionCaught")

@@ -26,6 +26,7 @@ When opening a pull request, please make sure to follow the next guidelines:
 - Make sure to run the tests and linters before submitting the pull request.
 - Add the necessary tests for the changes you are proposing, this will help us ensure that the
   changes are working as expected.
+  Choose the level of each test with [ADR 0022](docs/adr/0022-test-at-the-lowest-level-that-catches-the-failure.md).
 
 > [!NOTE]  
 > We accept only bug fixes and code improvements. We cannot accept new features, UI or UX changes – these are decided by Wire and built by the Wire development team.

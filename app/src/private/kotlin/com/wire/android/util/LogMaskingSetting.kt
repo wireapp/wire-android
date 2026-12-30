@@ -17,4 +17,4 @@
  */
 package com.wire.android.util
 
-internal const val SHOW_IDS_AND_LOCAL_PATHS_IN_LOGS = true
+internal const val IS_LOG_MASKING_RELAXED = true

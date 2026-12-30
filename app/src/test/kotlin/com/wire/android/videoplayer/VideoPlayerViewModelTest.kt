@@ -63,7 +63,7 @@ class VideoPlayerViewModelTest {
             tag = "VideoPlayerViewModelTest",
         )
         // The line must hold no path even in a build that logs paths in full.
-        LogMasking.showIdsAndLocalPaths = true
+        LogMasking.isRelaxed = true
 
         val player = mockk<ExoPlayer>(relaxed = true)
         every { player.addListener(capture(listener)) } returns Unit
@@ -74,7 +74,7 @@ class VideoPlayerViewModelTest {
     @After
     fun tearDown() {
         appLogger = originalAppLogger
-        LogMasking.showIdsAndLocalPaths = false
+        LogMasking.isRelaxed = false
         unmockkAll()
     }
 

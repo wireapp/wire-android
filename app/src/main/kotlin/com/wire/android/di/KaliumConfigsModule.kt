@@ -20,6 +20,7 @@ package com.wire.android.di
 
 import android.os.Build
 import com.wire.android.BuildConfig
+import com.wire.android.util.IS_LOG_MASKING_RELAXED
 import com.wire.kalium.logic.featureFlags.BuildFileRestrictionState
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import dev.zacsweers.metro.BindingContainer
@@ -63,6 +64,7 @@ class KaliumConfigsModule {
             dbInvalidationControlEnabled = BuildConfig.DB_INVALIDATION_CONTROL_ENABLED,
             domainWithFaultyKeysMap = BuildConfig.DOMAIN_REMOVAL_KEYS_FOR_REPAIR,
             isDebug = BuildConfig.DEBUG,
+            isLogMaskingRelaxed = IS_LOG_MASKING_RELAXED,
             blockCrossBackendLogin = BuildConfig.BLOCK_CROSS_BACKEND_LOGIN,
             linkPreviewEnabled = BuildConfig.LINK_PREVIEW_ENABLED,
             drivePermissionsEnabled = BuildConfig.DRIVE_PERMISSIONS_ENABLED,

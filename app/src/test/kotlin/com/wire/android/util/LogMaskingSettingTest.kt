@@ -18,13 +18,14 @@
 package com.wire.android.util
 
 import com.wire.android.BuildConfig
+import com.wire.android.di.KaliumConfigsModule
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 class LogMaskingSettingTest {
 
     @Test
-    fun `given build flavor, then only dev, alpha and beta show IDs and local paths`() {
-        assertEquals(BuildConfig.FLAVOR in setOf("dev", "alpha", "beta"), SHOW_IDS_AND_LOCAL_PATHS_IN_LOGS)
+    fun `given build flavor, when providing Kalium configs, then only dev, alpha and beta relax log masking`() {
+        assertEquals(BuildConfig.FLAVOR in setOf("dev", "alpha", "beta"), KaliumConfigsModule().provideKaliumConfigs().isLogMaskingRelaxed)
     }
 }

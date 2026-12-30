@@ -37,6 +37,7 @@ import com.wire.android.ui.authentication.login.LoginNavArgs
 import com.wire.android.ui.authentication.login.LoginPasswordPath
 import com.wire.android.ui.authentication.login.LoginSavedInputStore
 import com.wire.android.ui.authentication.login.LoginState
+import com.wire.android.ui.authentication.login.PreFilledUserIdentifierType
 import com.wire.android.util.EMPTY
 import com.wire.android.util.newServerConfig
 import com.wire.android.util.ui.CountdownTimer
@@ -47,6 +48,7 @@ import com.wire.kalium.logic.configuration.server.CommonApiVersionType
 import com.wire.kalium.logic.configuration.server.ServerConfig
 import com.wire.kalium.logic.data.auth.AccountInfo
 import com.wire.kalium.logic.data.auth.AccountTokens
+import com.wire.kalium.logic.data.auth.login.ProxyCredentials
 import com.wire.kalium.logic.data.auth.verification.VerifiableAction
 import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
@@ -116,6 +118,35 @@ class LoginEmailViewModelTest {
         loginViewModel.userIdentifierTextState.setTextAndPlaceCursorAtEnd("abc")
         loginViewModel.loginState.loginEnabled shouldBeEqualTo true
         loginViewModel.loginState.flowState.shouldNotBeInstanceOf<LoginState.Loading>()
+    }
+
+    @Test
+    fun `password login requires both proxy fields and passes credentials to Kalium`() = runTest {
+        val links = newServerConfig(8).links.copy(
+            apiProxy = ServerConfig.ApiProxy(needsAuthentication = true, host = "proxy.example.com", port = 1080)
+        )
+        val args = LoginNavArgs(
+            userHandle = PreFilledUserIdentifierType.PreFilled("person@example.com"),
+            loginPasswordPath = LoginPasswordPath(links, isCloudAccountCreationPossible = false)
+        )
+        val (arrangement, viewModel) = Arrangement()
+            .withValidateEmailReturning(true)
+            .withLoginReturning(AuthenticationResult.Failure.InvalidCredentials.InvalidPasswordIdentityCombination)
+            .arrange(args)
+
+        viewModel.passwordTextState.setTextAndPlaceCursorAtEnd("password")
+        viewModel.loginState.loginEnabled shouldBeEqualTo false
+        viewModel.proxyIdentifierTextState.setTextAndPlaceCursorAtEnd("proxy-user")
+        viewModel.loginState.loginEnabled shouldBeEqualTo false
+        viewModel.proxyPasswordTextState.setTextAndPlaceCursorAtEnd("proxy-password")
+        viewModel.loginState.loginEnabled shouldBeEqualTo true
+        coVerify(exactly = 0) { arrangement.autoVersionAuthScopeUseCase(any()) }
+
+        viewModel.login(usernameAllowed = false)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { arrangement.coreLogic.versionedAuthenticationScope(links) }
+        coVerify(exactly = 1) { arrangement.autoVersionAuthScopeUseCase(ProxyCredentials("proxy-user", "proxy-password")) }
     }
 
     @Test
@@ -944,8 +975,10 @@ class LoginEmailViewModelTest {
             coEvery { countdownTimer.start(any(), any(), any()) } returns Unit
         }
 
-        fun arrange() = this to LoginEmailViewModel(
-            LoginNavArgs(loginPasswordPath = LoginPasswordPath(newServerConfig(1).links)),
+        fun arrange(
+            args: LoginNavArgs = LoginNavArgs(loginPasswordPath = LoginPasswordPath(newServerConfig(1).links))
+        ) = this to LoginEmailViewModel(
+            args,
             addAuthenticatedUserUseCase,
             clientScopeProviderFactory,
             savedInputStore,

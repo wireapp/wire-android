@@ -40,6 +40,7 @@ import com.wire.android.ui.authentication.login.LoginViewModelExtension
 import com.wire.android.ui.authentication.login.PreFilledUserIdentifierType
 import com.wire.android.ui.authentication.login.email.LoginEmailViewModel.Companion.USER_IDENTIFIER_SAVED_STATE_KEY
 import com.wire.android.ui.authentication.login.SavedStateLoginSavedInputStore
+import com.wire.android.ui.authentication.login.isProxyAuthRequired
 import com.wire.android.ui.authentication.login.sso.PendingSsoLogin
 import com.wire.android.ui.authentication.login.sso.LoginSSOViewModelExtension
 import com.wire.android.ui.authentication.login.sso.ReplaceRetainedSsoSessionResult
@@ -284,9 +285,6 @@ class NewLoginViewModel(
         }
     }
 
-    /**
-     * Starts the login flow, this will check against BE if email or sso code and relay to the corresponding flow afterwards.
-     */
     fun onLoginStarted() {
         viewModelScope.launch(dispatchers.io()) {
             if (!canUseBackend) {
@@ -295,6 +293,10 @@ class NewLoginViewModel(
             }
             updateLoginFlowState(NewLoginFlowState.Loading)
             val sanitizedInput = userIdentifierTextState.text.trim().toString()
+            if (serverConfig.isProxyAuthRequired && sanitizedInput.startsWith(SSO_CODE_WIRE_PREFIX)) {
+                updateLoginFlowState(NewLoginFlowState.SsoDisabledWithProxy)
+                return@launch
+            }
             when (validateEmailOrSSOCode(sanitizedInput)) {
                 ValidateEmailOrSSOCodeUseCase.Result.InvalidInput -> {
                     updateLoginFlowState(NewLoginFlowState.Error.TextFieldError.InvalidValue)
@@ -302,7 +304,12 @@ class NewLoginViewModel(
                 }
 
                 ValidateEmailOrSSOCodeUseCase.Result.ValidEmail -> {
-                    getEnterpriseLoginFlow(sanitizedInput)
+                    if (serverConfig.isProxyAuthRequired) {
+                        // The password screen collects the credentials required to reach this backend.
+                        openPasswordScreen(sanitizedInput, isCloudAccountCreationPossible = false)
+                    } else {
+                        getEnterpriseLoginFlow(sanitizedInput)
+                    }
                 }
 
                 ValidateEmailOrSSOCodeUseCase.Result.ValidSSOCode -> {
@@ -343,39 +350,33 @@ class NewLoginViewModel(
                             }
 
                             is LoginRedirectPath.Default,
-                            is LoginRedirectPath.NoRegistration -> withContext(dispatchers.main()) {
-                                sendAction(
-                                    NewLoginAction.EmailPassword(
-                                        userIdentifier = email,
-                                        loginPasswordPath = LoginPasswordPath(
-                                            customServerConfig = serverConfig,
-                                            isCloudAccountCreationPossible = loginRedirectPath.isCloudAccountCreationPossible,
-                                        )
-                                    )
-                                )
-                                updateLoginFlowState(NewLoginFlowState.Default)
-                            }
+                            is LoginRedirectPath.NoRegistration ->
+                                openPasswordScreen(email, loginRedirectPath.isCloudAccountCreationPossible)
 
-                            is LoginRedirectPath.ExistingAccountWithClaimedDomain -> withContext(dispatchers.main()) {
-                                sendAction(
-                                    NewLoginAction.EmailPassword(
-                                        userIdentifier = email,
-                                        loginPasswordPath = LoginPasswordPath(
-                                            customServerConfig = serverConfig,
-                                            isCloudAccountCreationPossible = loginRedirectPath.isCloudAccountCreationPossible,
-                                            isDomainClaimedByOrg = DomainClaimedByOrg.Claimed(
-                                                loginRedirectPath.domain
-                                            ),
-                                        )
-                                    )
-                                )
-                                updateLoginFlowState(NewLoginFlowState.Default)
-                            }
+                            is LoginRedirectPath.ExistingAccountWithClaimedDomain -> openPasswordScreen(
+                                email,
+                                loginRedirectPath.isCloudAccountCreationPossible,
+                                DomainClaimedByOrg.Claimed(loginRedirectPath.domain),
+                            )
                         }
                     }
                 }
             }
         )
+    }
+
+    private suspend fun openPasswordScreen(
+        email: String,
+        isCloudAccountCreationPossible: Boolean,
+        domainClaim: DomainClaimedByOrg = DomainClaimedByOrg.NotClaimed,
+    ) = withContext(dispatchers.main()) {
+        val path = LoginPasswordPath(
+            customServerConfig = serverConfig,
+            isCloudAccountCreationPossible = isCloudAccountCreationPossible,
+            isDomainClaimedByOrg = domainClaim,
+        )
+        sendAction(NewLoginAction.EmailPassword(email, path))
+        updateLoginFlowState(NewLoginFlowState.Default)
     }
 
     fun onDismissDialog() {
@@ -402,8 +403,17 @@ class NewLoginViewModel(
         }
     }
 
+    private suspend fun useCustomServer(links: ServerConfig.Links) = withContext(dispatchers.main()) {
+        sendAction(NewLoginAction.CustomConfig(userIdentifierTextState.text.toString(), links))
+        updateLoginFlowState(NewLoginFlowState.Default)
+    }
+
     fun onCustomServerDialogConfirm(customServerConfig: ServerConfig.Links) {
         viewModelScope.launch(dispatchers.io()) {
+            if (customServerConfig.isProxyAuthRequired) {
+                useCustomServer(customServerConfig)
+                return@launch
+            }
             ssoExtension.fetchDefaultSSOCode(
                 serverConfig = customServerConfig,
                 onAuthScopeFailure = { updateLoginFlowState(it.toLoginError()) },
@@ -411,15 +421,10 @@ class NewLoginViewModel(
                 onSuccess = { defaultSSOCode ->
                     appLogger.d("$TAG Successfully fetched default SSO code")
 
-                    when {
-                        defaultSSOCode != null -> {
-                            initiateSSO(customServerConfig, defaultSSOCode)
-                        }
-
-                        else -> withContext(dispatchers.main()) {
-                            sendAction(NewLoginAction.CustomConfig(userIdentifierTextState.text.toString(), customServerConfig))
-                            updateLoginFlowState(NewLoginFlowState.Default)
-                        }
+                    if (defaultSSOCode != null) {
+                        initiateSSO(customServerConfig, defaultSSOCode)
+                    } else {
+                        useCustomServer(customServerConfig)
                     }
                 }
             )
@@ -552,9 +557,11 @@ class NewLoginViewModel(
 
     private fun fetchDefaultSSOCodeIfNeeded(savedStateHandle: SavedStateHandle? = null) {
         viewModelScope.launch(dispatchers.io()) {
+            val links = serverConfig
+            if (links.isProxyAuthRequired) return@launch
             appLogger.d("$TAG Fetching default SSO code for server")
             ssoExtension.fetchDefaultSSOCode(
-                serverConfig = serverConfig,
+                serverConfig = links,
                 onAuthScopeFailure = { error ->
                     appLogger.e("$TAG Failed to create auth scope for SSO settings: $error")
                 },
@@ -562,7 +569,7 @@ class NewLoginViewModel(
                     appLogger.e("$TAG Failed to fetch SSO settings: $error")
                 },
                 onSuccess = { defaultSSOCode ->
-                    if (defaultSSOCode != null && userIdentifierTextState.text.isEmpty()) {
+                    if (defaultSSOCode != null && links == serverConfig && userIdentifierTextState.text.isEmpty()) {
                         appLogger.d("$TAG Successfully fetched default SSO code")
                         withContext(dispatchers.main()) {
                             userIdentifierTextState.setTextAndPlaceCursorAtEnd(defaultSSOCode)

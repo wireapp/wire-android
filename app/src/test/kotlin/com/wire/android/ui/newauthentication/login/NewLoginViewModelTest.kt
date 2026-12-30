@@ -42,6 +42,7 @@ import com.wire.kalium.logic.feature.auth.sso.ValidateSSOCodeUseCase.Companion.S
 import com.wire.kalium.logic.feature.client.RegisterClientResult
 import com.wire.kalium.logic.feature.server.GetServerConfigResult
 import com.wire.kalium.logic.feature.server.GetServerConfigUseCase
+import io.mockk.Called
 import io.mockk.MockKAnnotations
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -103,6 +104,118 @@ class NewLoginViewModelTest {
 
         assertEquals(null, SavedStateLoginSavedInputStore(arrangement.savedStateHandle).pendingSsoLogin)
         assertEquals(null, arrangement.savedStateHandle.get<String>("pending_sso_identity_provider_id"))
+    }
+
+    private val protectedServer = newServerConfig(8).links.copy(
+        apiProxy = ServerConfig.ApiProxy(needsAuthentication = true, host = "proxy.example.com", port = 1080)
+    )
+
+    @Test
+    fun `protected proxy goes from validated email to password without discovery or registration`() = runTest(dispatchers.main()) {
+        val (arrangement, viewModel) = Arrangement()
+            .withNavArgsServerConfig(protectedServer)
+            .withEmailOrSSOCodeValidatorReturning(ValidEmail)
+            .arrange()
+        advanceUntilIdle()
+        viewModel.userIdentifierTextState.setTextAndPlaceCursorAtEnd("  $email  ")
+
+        viewModel.actions.test {
+            viewModel.onLoginStarted()
+            advanceUntilIdle()
+
+            verify { arrangement.validateEmailOrSSOCodeUseCase(email) }
+            verify { arrangement.loginSSOViewModelExtension wasNot Called }
+            assertEquals(
+                NewLoginAction.EmailPassword(email, LoginPasswordPath(protectedServer, isCloudAccountCreationPossible = false)),
+                awaitItem()
+            )
+            assertEquals(NewLoginFlowState.Default, viewModel.state.flowState)
+        }
+    }
+
+    @Test
+    fun `protected proxy still rejects invalid email before password entry`() = runTest(dispatchers.main()) {
+        val (arrangement, viewModel) = Arrangement()
+            .withNavArgsServerConfig(protectedServer)
+            .withUserIdentifierAlreadySet("invalid")
+            .withEmailOrSSOCodeValidatorReturning(ValidateEmailOrSSOCodeUseCase.Result.InvalidInput)
+            .arrange()
+        advanceUntilIdle()
+
+        viewModel.actions.test {
+            viewModel.onLoginStarted()
+            advanceUntilIdle()
+
+            expectNoEvents()
+            verify { arrangement.loginSSOViewModelExtension wasNot Called }
+            assertEquals(NewLoginFlowState.Error.TextFieldError.InvalidValue, viewModel.state.flowState)
+        }
+    }
+
+    @Test
+    fun `protected proxy shows SSO restriction instead of starting SSO`() = runTest(dispatchers.main()) {
+        val (arrangement, viewModel) = Arrangement()
+            .withNavArgsServerConfig(protectedServer)
+            .withUserIdentifierAlreadySet("  $SSO_CODE_WITH_PREFIX  ")
+            .withEmailOrSSOCodeValidatorReturning(ValidateEmailOrSSOCodeUseCase.Result.ValidSSOCode)
+            .arrange()
+
+        viewModel.onLoginStarted()
+        advanceUntilIdle()
+
+        verify { arrangement.loginSSOViewModelExtension wasNot Called }
+        assertEquals(NewLoginFlowState.SsoDisabledWithProxy, viewModel.state.flowState)
+        viewModel.onDismissDialog()
+        advanceUntilIdle()
+        assertEquals(NewLoginFlowState.Default, viewModel.state.flowState)
+    }
+
+    @Test
+    fun `protected proxy skips default SSO after backend setup`() = runTest(dispatchers.main()) {
+        val (arrangement, viewModel) = Arrangement()
+            .withDefaultBackendConfigured(false)
+            .withGetServerConfigReturning(GetServerConfigResult.Success(protectedServer))
+            .arrange()
+
+        viewModel.onBackendConfigLinkEntered("https://example.com/deeplink.json")
+        advanceUntilIdle()
+        viewModel.onBackendConfigSuccessContinue()
+        advanceUntilIdle()
+
+        verify { arrangement.loginSSOViewModelExtension wasNot Called }
+        assertEquals(NewLoginFlowState.Default, viewModel.state.flowState)
+    }
+
+    @Test
+    fun `confirming a protected custom backend skips default SSO discovery`() = runTest(dispatchers.main()) {
+        val (arrangement, viewModel) = Arrangement().withUserIdentifierAlreadySet(email).arrange()
+
+        viewModel.actions.test {
+            viewModel.onCustomServerDialogConfirm(protectedServer)
+            advanceUntilIdle()
+
+            verify { arrangement.loginSSOViewModelExtension wasNot Called }
+            assertEquals(NewLoginAction.CustomConfig(email, protectedServer), awaitItem())
+            assertEquals(NewLoginFlowState.Default, viewModel.state.flowState)
+        }
+    }
+
+    @Test
+    fun `proxy without authentication keeps default SSO and domain discovery`() = runTest(dispatchers.main()) {
+        val server = protectedServer.copy(apiProxy = protectedServer.apiProxy?.copy(needsAuthentication = false))
+        val (arrangement, viewModel) = Arrangement()
+            .withNavArgsServerConfig(server)
+            .withEmailOrSSOCodeValidatorReturning(ValidEmail)
+            .withAuthenticationScopeSuccess()
+            .withGetLoginFlowForDomainReturning(EnterpriseLoginResult.Success(LoginRedirectPath.Default))
+            .arrange()
+        advanceUntilIdle()
+        viewModel.userIdentifierTextState.setTextAndPlaceCursorAtEnd(email)
+        viewModel.onLoginStarted()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { arrangement.loginSSOViewModelExtension.fetchDefaultSSOCode(server, any(), any(), any()) }
+        coVerify(exactly = 1) { arrangement.authenticationScope.getLoginFlowForDomainUseCase(email) }
     }
 
     @Test

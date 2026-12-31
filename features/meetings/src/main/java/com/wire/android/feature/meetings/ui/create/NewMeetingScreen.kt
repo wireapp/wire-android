@@ -124,6 +124,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentSet
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import java.util.Date
@@ -577,23 +578,11 @@ private fun TimeInput(
     VisibilityState(status = datePickerDialogState) {
         WireDatePickerDialog(
             title = datePlaceholder,
-            selectedDateMillis = time.toEpochMilliseconds(),
+            selectedDateMillis = time.toDatePickerMillis(TimeZone.currentSystemDefault()),
             selectableDates = FutureSelectableDates(),
             onDateSelected = { millis ->
                 if (millis != null) {
-                    val timeZone = TimeZone.currentSystemDefault()
-                    val timeDateTime = time.toLocalDateTime(timeZone)
-                    val dateDateTime = Instant.fromEpochMilliseconds(millis).toLocalDateTime(timeZone)
-                    val combinedDateTime = LocalDateTime(
-                        year = dateDateTime.year,
-                        monthNumber = dateDateTime.monthNumber,
-                        dayOfMonth = dateDateTime.dayOfMonth,
-                        hour = timeDateTime.hour,
-                        minute = timeDateTime.minute,
-                        second = 0,
-                        nanosecond = 0
-                    )
-                    onTimeChanged(combinedDateTime.toInstant(timeZone))
+                    onTimeChanged(time.withPickedDay(millis, TimeZone.currentSystemDefault()))
                     datePickerDialogState.dismiss()
                 }
             },
@@ -622,6 +611,24 @@ private fun TimeInput(
             onDismiss = timePickerDialogState::dismiss,
         )
     }
+}
+
+/** The date picker represents a calendar day as midnight UTC, whatever the device's time zone is. */
+internal fun Instant.toDatePickerMillis(timeZone: TimeZone): Long =
+    toLocalDateTime(timeZone).date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
+
+internal fun Instant.withPickedDay(datePickerMillis: Long, timeZone: TimeZone): Instant {
+    val time = toLocalDateTime(timeZone)
+    val day = Instant.fromEpochMilliseconds(datePickerMillis).toLocalDateTime(TimeZone.UTC)
+    return LocalDateTime(
+        year = day.year,
+        monthNumber = day.monthNumber,
+        dayOfMonth = day.dayOfMonth,
+        hour = time.hour,
+        minute = time.minute,
+        second = 0,
+        nanosecond = 0
+    ).toInstant(timeZone)
 }
 
 @Composable

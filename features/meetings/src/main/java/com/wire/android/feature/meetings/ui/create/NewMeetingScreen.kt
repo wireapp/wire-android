@@ -577,23 +577,11 @@ private fun TimeInput(
     VisibilityState(status = datePickerDialogState) {
         WireDatePickerDialog(
             title = datePlaceholder,
-            selectedDateMillis = time.toEpochMilliseconds(),
+            selectedDateMillis = time.toDatePickerMillis(TimeZone.currentSystemDefault()),
             selectableDates = FutureSelectableDates(),
             onDateSelected = { millis ->
                 if (millis != null) {
-                    val timeZone = TimeZone.currentSystemDefault()
-                    val timeDateTime = time.toLocalDateTime(timeZone)
-                    val dateDateTime = Instant.fromEpochMilliseconds(millis).toLocalDateTime(timeZone)
-                    val combinedDateTime = LocalDateTime(
-                        year = dateDateTime.year,
-                        monthNumber = dateDateTime.monthNumber,
-                        dayOfMonth = dateDateTime.dayOfMonth,
-                        hour = timeDateTime.hour,
-                        minute = timeDateTime.minute,
-                        second = 0,
-                        nanosecond = 0
-                    )
-                    onTimeChanged(combinedDateTime.toInstant(timeZone))
+                    onTimeChanged(time.withPickedDay(millis, TimeZone.currentSystemDefault()))
                     datePickerDialogState.dismiss()
                 }
             },

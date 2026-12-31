@@ -19,6 +19,7 @@ package com.wire.android.feature.cells.ui.publiclink.settings.expiration
 
 import app.cash.turbine.test
 import com.wire.android.ui.common.datetime.TimePickerResult
+import com.wire.android.util.uiLinkExpirationDate
 import com.wire.kalium.cells.domain.usecase.publiclink.SetPublicLinkExpirationUseCase
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.left
@@ -35,7 +36,10 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.time.ZoneOffset
+import java.util.TimeZone
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 
 class PublicLinkExpirationScreenViewModelTest {
 
@@ -278,6 +282,42 @@ class PublicLinkExpirationScreenViewModelTest {
             val action = awaitItem()
             assertTrue(action is ShowError)
             assertTrue((action as ShowError).error == ExpirationError.RemoveFailure)
+        }
+    }
+
+    @Test
+    fun `given zones west and east of UTC when a day is picked then the link expires on that day`() = runTest {
+        val systemZone = TimeZone.getDefault()
+        try {
+            mapOf(
+                "America/New_York" to "2050-01-10T15:10:00Z",
+                "Pacific/Auckland" to "2050-01-09T21:10:00Z",
+            ).forEach { (zone, expected) ->
+                TimeZone.setDefault(TimeZone.getTimeZone(zone))
+                var savedExpiration: Long? = null
+                val pickedDay = Instant.parse("2050-01-10T00:00:00Z").toEpochMilliseconds()
+                val (_, viewModel) = Arrangement().apply {
+                    setExpiration = SetPublicLinkExpirationUseCase { _, expiresAt ->
+                        savedExpiration = expiresAt
+                        Unit.right()
+                    }
+                }.arrange()
+
+                viewModel.onDateSelected(pickedDay)
+                viewModel.onTimeSelected(TimePickerResult(10, 10))
+                viewModel.setExpiration()
+
+                assertEquals(Instant.parse(expected).toEpochMilliseconds(), savedExpiration, zone)
+                assertEquals(pickedDay.uiLinkExpirationDate(zoneId = ZoneOffset.UTC), viewModel.state.value.date, zone)
+
+                val (_, reopened) = Arrangement().apply { expiresAt = savedExpiration }.arrange()
+                reopened.actions.test {
+                    reopened.onDateClick()
+                    assertEquals(ShowDatePicker(pickedDay), awaitItem(), zone)
+                }
+            }
+        } finally {
+            TimeZone.setDefault(systemZone)
         }
     }
 

@@ -39,8 +39,10 @@ import kotlin.time.Instant
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import java.time.ZoneOffset
 
 internal class PublicLinkExpirationScreenViewModel @AssistedInject constructor(
     val setExpiration: SetPublicLinkExpirationUseCase,
@@ -55,15 +57,16 @@ internal class PublicLinkExpirationScreenViewModel @AssistedInject constructor(
     var isExpirationSet: Boolean = navArgs.expiresAt != null
         private set
 
-    private var selectedDate: Long? = navArgs.expiresAt
-    private var selectedTime: TimePickerResult? = selectedDate?.asTimePickerResult()
+    // Midnight UTC of the selected day, as the date picker represents it.
+    private var selectedDate: Long? = navArgs.expiresAt?.toDatePickerMillis()
+    private var selectedTime: TimePickerResult? = navArgs.expiresAt?.asTimePickerResult()
 
     private val _state = MutableStateFlow(
         PublicLinkExpirationScreenViewState(
             isEnabled = isExpirationSet,
             isValidExpirationDate = isValidExpirationDate(),
-            date = selectedDate?.uiLinkExpirationDate(),
-            time = selectedDate?.uiLinkExpirationTime(),
+            date = navArgs.expiresAt?.uiLinkExpirationDate(),
+            time = navArgs.expiresAt?.uiLinkExpirationTime(),
         )
     )
 
@@ -83,7 +86,7 @@ internal class PublicLinkExpirationScreenViewModel @AssistedInject constructor(
         val isValid = isValidExpirationDate()
         updateState {
             copy(
-                date = selectedDate.uiLinkExpirationDate(),
+                date = selectedDate.uiLinkExpirationDate(zoneId = ZoneOffset.UTC),
                 isSetButtonEnabled = isValid && selectedTime != null,
                 isValidExpirationDate = isValid
             )
@@ -170,8 +173,7 @@ internal class PublicLinkExpirationScreenViewModel @AssistedInject constructor(
     @Suppress("ReturnCount")
     private fun getExpirationTimestamp(): Long? {
         val localDate = selectedDate?.let {
-            val instant = Instant.fromEpochMilliseconds(it)
-            instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
+            Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.UTC).date
         } ?: return null
 
         val localTime = selectedTime?.let {
@@ -198,6 +200,11 @@ internal class PublicLinkExpirationScreenViewModel @AssistedInject constructor(
         _state.update(block)
     }
 }
+
+private fun Long.toDatePickerMillis(): Long =
+    Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZone.currentSystemDefault()).date
+        .atStartOfDayIn(TimeZone.UTC)
+        .toEpochMilliseconds()
 
 internal sealed class ExpirationError(
     val title: Int? = null,

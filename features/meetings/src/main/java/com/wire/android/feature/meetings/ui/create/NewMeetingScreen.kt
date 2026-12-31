@@ -124,7 +124,6 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentSet
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import java.util.Date
@@ -611,24 +610,6 @@ private fun TimeInput(
             onDismiss = timePickerDialogState::dismiss,
         )
     }
-}
-
-/** The date picker represents a calendar day as midnight UTC, whatever the device's time zone is. */
-internal fun Instant.toDatePickerMillis(timeZone: TimeZone): Long =
-    toLocalDateTime(timeZone).date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
-
-internal fun Instant.withPickedDay(datePickerMillis: Long, timeZone: TimeZone): Instant {
-    val time = toLocalDateTime(timeZone)
-    val day = Instant.fromEpochMilliseconds(datePickerMillis).toLocalDateTime(TimeZone.UTC)
-    return LocalDateTime(
-        year = day.year,
-        monthNumber = day.monthNumber,
-        dayOfMonth = day.dayOfMonth,
-        hour = time.hour,
-        minute = time.minute,
-        second = 0,
-        nanosecond = 0
-    ).toInstant(timeZone)
 }
 
 @Composable

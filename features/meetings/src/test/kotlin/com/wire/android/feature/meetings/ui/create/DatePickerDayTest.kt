@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
-class NewMeetingDatePickerTest {
+class DatePickerDayTest {
 
     @Test
     fun givenZonesWestAndEastOfUtc_whenPickingADay_thenOnlyThatDayChanges() {
